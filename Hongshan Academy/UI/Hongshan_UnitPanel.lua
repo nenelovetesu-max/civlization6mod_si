@@ -1,0 +1,409 @@
+-- Extend the unit panel. The game lays out all command buttons.
+-- 和而不同 (Harmony in Diversity) replaces this panel with its own DL_UnitPanel.lua; when that
+-- file is present, build on it so both mods keep their buttons. Otherwise use the Gathering
+-- Storm panel. (This file loads last, see the modinfo LoadOrder.)
+if GetUnitActionsTable == nil then pcall(include, "DL_UnitPanel") end
+if GetUnitActionsTable == nil then include("UnitPanel_Expansion2") end
+
+-- HD_Utils exports this sorter from UnitPanel. The production and tree tooltips
+-- and the Civilopedia all call the shared export, even from other UI contexts.
+if type(GetSortedAdjacencyBonuses) == "function" then
+    include("HSAAdjacency")
+    local utils = ExposedMembers.DLHD.Utils
+    local sortAdjacencies = utils.GetSortedAdjacencyBonuses
+    function utils.GetSortedAdjacencyBonuses(kind, objectType)
+        if kind ~= "DistrictType" then return sortAdjacencies(kind, objectType) end
+        return HSAAdjacency.WithDistrictRows(sortAdjacencies, kind, objectType)
+    end
+end
+
+-- the wonder on a tile, finished ones included (shared with the plot tooltip)
+include("HSAWonderYields")
+
+-- Manual wonder production for the selected Moliang.
+local moliang = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"]
+-- The mod's own GlobalParameters row is read from GameInfo; the GlobalParameters.NAME
+-- shortcut only holds the base game's values.
+local function ModParameter(name, default)
+    local value
+    pcall(function()
+        local row = GameInfo.GlobalParameters[name]
+        if row then value = tonumber(row.Value) end
+    end)
+    if value == nil then
+        pcall(function() value = tonumber(GlobalParameters[name]) end)
+    end
+    return value or default
+end
+local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
+-- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
+local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 6.25, 1
+
+local function NetWonderCost(base, city, row)
+    local cfg = PlayerConfigurations[city:GetOwner()]
+    if not cfg or cfg:GetLeaderTypeName() ~= "LEADER_HONGSHAN_SI" then return base end
+    local discount = city:GetProperty("HSA_WONDER_DISCOUNT_" .. row.BuildingType)
+    return math.max(1, base - (discount or math.floor(base * 0.20 + 0.5)))
+end
+
+-- The plot index of a wonder's construction site from the build queue, or nil.
+-- Accepts a plot index or a plot object; tries the index first, then the hash.
+local function ConstructionSite(queue, row)
+    for _, key in ipairs({ row.Index, row.Hash }) do
+        local ok, site = pcall(function() return queue:GetConstructionPlot(key) end)
+        if ok and site ~= nil then
+            if type(site) ~= "number" then
+                local okIndex, index = pcall(function() return site:GetIndex() end)
+                site = okIndex and index or nil
+            end
+            if type(site) == "number" and site >= 0 then return site end
+        end
+    end
+    return nil
+end
+
+local function SelectedMoliang()
+    local unit = UI.GetHeadSelectedUnit()
+    if unit and moliang and unit:GetUnitType() == moliang.Index and unit:GetOwner() == Game.GetLocalPlayer() then
+        return unit
+    end
+end
+
+local function RushState(unit, charges)
+    if charges <= 0 then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") end
+    if not Players[unit:GetOwner()]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
+    local plot = Map.GetPlot(unit:GetX(), unit:GetY())
+    local city = plot and Cities.GetPlotPurchaseCity(plot)
+    if city and plot:GetOwner() == unit:GetOwner() and city:GetOwner() == unit:GetOwner() then
+        local queue = city:GetBuildQueue()
+        local row = GameInfo.Buildings[queue:GetCurrentProductionTypeHash()]
+        if row and (row.IsWonder == true or row.IsWonder == 1) and not city:GetBuildings():HasBuilding(row.Index) then
+            local site = ConstructionSite(queue, row)
+            if site == plot:GetIndex() or (site == nil and HSAWonderYields.WonderAt(plot, city) == row.Index) then
+                local cost, progress = queue:GetBuildingCost(row.Index), queue:GetBuildingProgress(row.Index)
+                if cost > progress and progress >= 0 then
+                    local params = {
+                        OnStart = "HSA_MoliangRush", UnitID = unit:GetID(), Charges = charges,
+                        Turn = Game.GetCurrentGameTurn(), CityID = city:GetID(), PlotID = plot:GetIndex(),
+                        WonderID = row.Index, Cost = cost, Progress = progress,
+                        Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
+                    }
+                    local amount = math.min(math.floor(NetWonderCost(cost, city, row) * percent / 100 + 0.5), cost - progress)
+                    local breakdown = HSAWonderYields.Details(plot, false, row.Index)
+                    return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount)
+                        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_EFFECTIVE_WONDER_COST", NetWonderCost(cost, city, row))
+                        .. (breakdown and ("[NEWLINE][NEWLINE]" .. table.concat(breakdown, "[NEWLINE]")) or "")
+                end
+            end
+        end
+    end
+    return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NOT_HERE_TT")
+end
+
+local wonderCommand = GameInfo.UnitCommands["UNITCOMMAND_WONDER_PRODUCTION"]
+
+local retireCommand = GameInfo.UnitCommands["UNITCOMMAND_ACTIVATE_GREAT_PERSON"]
+local signoffCommand = {
+    CategoryInUI = retireCommand and retireCommand.CategoryInUI or "SPECIFIC",
+    Icon = "ICON_HSA_MOLIANG_SIGNOFF",
+    Sound = retireCommand and retireCommand.Sound,
+    HotkeyId = retireCommand and retireCommand.HotkeyId,
+}
+local signoffTag = DB.MakeHash("HSA_MoliangSignoff")
+local signoffButton
+
+-- A finished wonder can no longer be built, so the build queue may report no cost for it.
+-- Use the wonder's cost on this game speed then, as the gameplay script does for the AI.
+local function WonderCost(queue, row)
+    local ok, cost = pcall(function() return queue:GetBuildingCost(row.Index) end)
+    if ok and type(cost) == "number" and cost > 0 then return cost end
+    local mult = 1
+    local okSpeed, speed = pcall(function() return GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()] end)
+    if okSpeed and speed and tonumber(speed.CostMultiplier) then mult = tonumber(speed.CostMultiplier) / 100 end
+    local base = math.floor((tonumber(row.Cost) or 0) * mult + 0.5)
+    if base > 0 then return base end
+    return nil
+end
+local function SignoffState(unit)
+    local charges = unit:GetProperty("HSA_CHARGES") or 0
+    local owner = unit:GetOwner()
+    if not Players[owner]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
+    local plot = Map.GetPlot(unit:GetX(), unit:GetY())
+    local city = plot and Cities.GetPlotPurchaseCity(plot)
+    if not city or plot:GetOwner() ~= owner or city:GetOwner() ~= owner then
+        return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE")
+    end
+    local queue = city:GetBuildQueue()
+    -- v0.6.29: the wonder is found on the tile even when the tile's own marker is missing (some
+    -- mod sets), so a finished wonder offers Sign Off with every charge as overflow
+    local here = HSAWonderYields.WonderAt(plot, city)
+    local finished = here ~= nil and HSAWonderYields.IsCompletedWonder(plot, here, city)
+    local production = not finished and queue and queue:GetCurrentProductionTypeHash() or nil
+    local row = (finished or production ~= nil) and GameInfo.Buildings[finished and here or production] or nil
+    if not row or (row.IsWonder ~= true and row.IsWonder ~= 1) then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
+    local ledger = ""
+    if not finished then
+        local site = ConstructionSite(queue, row)
+        if site ~= plot:GetIndex() and not (site == nil and here == row.Index) then
+            return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE")
+        end
+    end
+    local breakdown = HSAWonderYields.Details(plot, finished, row.Index)
+    if breakdown and #breakdown > 0 then
+        ledger = "[NEWLINE][NEWLINE]" .. Locale.Lookup("LOC_HSA_SIGNOFF_LEDGER")
+            .. "[NEWLINE]" .. table.concat(breakdown, "[NEWLINE]")
+    end
+    if charges <= 0 then
+        return nil, Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. "[NEWLINE]" .. Locale.Lookup(row.Name)
+            .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") .. ledger
+    end
+    local cost = WonderCost(queue, row)
+    if not cost then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
+    local netCost = NetWonderCost(cost, city, row)
+    local per = netCost * SIGNOFF_PCT / 100
+    local progress = finished and 0 or queue:GetBuildingProgress(row.Index)
+    local tip = {}
+    local spent, overflow, excess = 0, charges, 0
+    if not finished then
+        local remaining = cost - progress
+        if remaining <= 0 then
+            -- paid in full, the game finishes it when the turn ends: every charge overflows
+            table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PAID"))
+        else
+            -- 6.25% of the cost per charge, as many charges as the wonder still needs
+            local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
+            spent = math.min(charges, needed)
+            local amount = math.floor(per * spent + 0.5)
+            table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_BUILD", math.min(amount, remaining)))
+            overflow = 0
+            if amount >= remaining then
+                table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_FINISH"))
+                overflow = charges - spent
+            end
+            excess = math.max(0, amount - remaining)
+        end
+    end
+    table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_CHARGE_PREVIEW", spent, overflow))
+    if overflow > 0 then
+        table.insert(tip, Locale.Lookup(finished and "LOC_HSA_FINISHED_ODDS" or "LOC_HSA_SIGNOFF_PREVIEW_ODDS"))
+    end
+    -- overflow refunds count the original cost
+    local refund = excess + math.floor(cost * overflow * SIGNOFF_REFUND_PCT / 100 + 0.5)
+    table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PREVIEW_REFUND", refund))
+    local detail = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. "[NEWLINE]" .. Locale.Lookup(row.Name)
+        .. "[NEWLINE]" .. table.concat(tip, "[NEWLINE]")
+        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_EFFECTIVE_WONDER_COST", netCost)
+        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_SIGNOFF_CONSUME", charges) .. ledger
+    return {
+        OnStart = "HSA_MoliangSignoff", UnitID = unit:GetID(), Charges = charges, Turn = Game.GetCurrentGameTurn(),
+        CityID = city:GetID(), PlotID = plot:GetIndex(), WonderID = row.Index, Cost = cost, Progress = progress,
+        Finished = finished and 1 or 0, Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
+    }, detail
+end
+
+local rushButton
+
+local function CommandState(unit, charges)
+    local params, detail = RushState(unit, charges)
+    local tip = Locale.Lookup("LOC_HSA_UI_RUSH") .. "[NEWLINE]" ..
+        Locale.Lookup("LOC_HSA_UI_CHARGES", charges) .. "[NEWLINE]" .. detail
+    return params, tip
+end
+
+-- Add the charge row to the same list the stock panel uses for range and movement.
+local originalStats = FilterUnitStatsFromUnitData
+if originalStats then
+    function FilterUnitStatsFromUnitData(data, ignore)
+        local rows = originalStats(data, ignore)
+        if data and moliang and data.UnitType == moliang.Index then
+            local unit = Players[data.Owner] and Players[data.Owner]:GetUnits():FindID(data.UnitID)
+            if unit then
+                local strength = 0
+                for _, id in ipairs(unit:GetAbility():GetAbilities() or {}) do
+                    local ability = GameInfo.UnitAbilities[id]
+                    local name = ability and ability.UnitAbilityType or id
+                    if name == "ABILITY_HSA_QIBI" then
+                        strength = strength + 2
+                    elseif name == "ABILITY_HSA_ZIZAI" then
+                        strength = strength + 5
+                    elseif type(name) == "string" then
+                        local era = name:match("^ABILITY_HONGSHAN_MOLIANG_ERA_(%d+)$")
+                        if era then
+                            local args = GameInfo.ModifierArguments
+                            for arg in args() do
+                                if arg.ModifierId == "HSA_MOLIANG_ERA_CS_" .. era and arg.Name == "Amount" then
+                                    strength = strength + tonumber(arg.Value)
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+                local hasRange = false
+                for _, row in ipairs(rows) do
+                    if row.Type == "BaseMoves" then
+                        row.Value = unit:GetMaxMoves()
+                    elseif ignore == nil and (row.Label == "LOC_HUD_UNIT_PANEL_STRENGTH" or row.Label == "LOC_HUD_UNIT_PANEL_RANGED_STRENGTH") then
+                        row.Value = row.Value + strength
+                    end
+                    if row.Label == "LOC_HUD_UNIT_PANEL_ATTACK_RANGE" then hasRange = true end
+                end
+                if not hasRange then
+                    table.insert(rows,{Value=data.Range or moliang.Range or 0,Label="LOC_HUD_UNIT_PANEL_ATTACK_RANGE",FontIcon="[ICON_Range_Large]",IconName="ICON_RANGE"})
+                end
+                table.insert(rows,{Value=unit:GetProperty("HSA_CHARGES") or 0,Label="LOC_HSA_UNIT_STAT_BUILD_CHARGES",FontIcon="[ICON_Charges_Large]",IconName="ICON_BUILD_CHARGES"})
+            end
+        end
+        return rows
+    end
+end
+
+-- Some unit panels discard the ranged command for a melee-class unit. Ask the
+-- engine for legal targets and open the native targeting mode with its operation ID.
+local function RangedAction(unit, actions)
+    local op = GameInfo.UnitOperations and GameInfo.UnitOperations["UNITOPERATION_RANGE_ATTACK"]
+    if not op or not UnitManager.GetOperationTargets then return end
+    local ok, results = pcall(UnitManager.GetOperationTargets, unit, op.Hash)
+    if not ok or type(results) ~= "table" then return end
+    local legal = false
+    local modifiers = results[UnitOperationResults.MODIFIERS]
+    if modifiers ~= nil and type(modifiers) ~= "table" then return end
+    for _, flag in ipairs(modifiers or {}) do
+        if flag == UnitOperationResults.MODIFIER_IS_TARGET then legal=true; break end
+    end
+    local function canAim(u)
+        if u:GetMovesRemaining() <= 0 then return false end
+        local ok, remaining = pcall(function() return u:GetAttacksRemaining() end)
+        return not ok or type(remaining) ~= "number" or remaining > 0
+    end
+    legal = legal and canAim(unit)
+    local function aim()
+        local selected = SelectedMoliang()
+        if selected and selected:GetID() == unit:GetID() and canAim(selected) then
+            UI.SetInterfaceMode(InterfaceModeTypes.RANGE_ATTACK,{[UnitOperationTypes.PARAM_OPERATION_TYPE]=op.Hash})
+        end
+    end
+    local group = actions[op.CategoryInUI] or actions.SPECIFIC
+    for _, action in ipairs(group) do
+        if action.userTag == op.Hash then
+            action.Disabled = not legal
+            if legal then
+                action.CallbackFunc = aim
+            end
+            return
+        end
+    end
+    AddActionToTable(actions,op,not legal,Locale.Lookup(op.Description),op.Hash,aim)
+end
+
+-- Harmony in Diversity skips detailed results for individual build actions.
+-- Ask for the stock preview without changing the action or its callback.
+local function RestoreImprovementPreviews(unit, actions)
+    for _, action in ipairs(actions.BUILD or {}) do
+        local operation = action.userTag
+        if not action.Disabled and IsBuildingImprovement(operation) and action.CallbackVoid1 then
+            local improvement = GameInfo.Improvements[action.CallbackVoid1]
+            if improvement then
+                local parameters = GetBuildImprovementParameters(operation, unit)
+                parameters[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE] = improvement.Index
+                local _, results = UnitManager.CanStartOperation(unit, operation, nil, parameters, true)
+                local descriptions = results and results[UnitOperationResults.ADDITIONAL_DESCRIPTION]
+                for _, description in ipairs(descriptions or {}) do
+                    local line = Locale.Lookup(description)
+                    local tooltip = "[NEWLINE]" .. action.helpString .. "[NEWLINE]"
+                    if line ~= "" and not tooltip:find("[NEWLINE]" .. line .. "[NEWLINE]", 1, true) then
+                        action.helpString = action.helpString .. "[NEWLINE]" .. line
+                    end
+                end
+            end
+        end
+    end
+end
+
+local baseActions = GetUnitActionsTable
+function GetUnitActionsTable(unit)
+    local actions = baseActions(unit)
+    if actions and unit and GameInfo.HD_Improvement_Classification then
+        RestoreImprovementPreviews(unit, actions)
+    end
+    if not actions or not unit or not moliang or unit:GetUnitType() ~= moliang.Index
+       or unit:GetOwner() ~= Game.GetLocalPlayer() then return actions end
+    local charges = unit:GetProperty("HSA_CHARGES") or 0
+    RangedAction(unit, actions)
+    local params, tip = CommandState(unit, charges)
+    local owner, id = unit:GetOwner(), unit:GetID()
+    local function click()
+        local selected = SelectedMoliang()
+        if not selected or selected:GetOwner() ~= owner or selected:GetID() ~= id then return end
+        local live = RushState(selected, selected:GetProperty("HSA_CHARGES") or 0)
+        if live then UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, live) end
+    end
+    -- Use the same category and icon as Qin's builder, with the Moliang's own
+    -- validated action. Never hand a military unit to the builder charge command.
+    if wonderCommand then
+        AddActionToTable(actions, wonderCommand, params == nil, tip, wonderCommand.Hash, click)
+        local category = actions[wonderCommand.CategoryInUI] or actions.SPECIFIC
+        category[#category].HongshanRush = true
+    end
+    local signoff, detail = SignoffState(unit)
+    local function retire()
+        local selected = SelectedMoliang()
+        if not selected or selected:GetOwner() ~= owner or selected:GetID() ~= id then return end
+        local live = SignoffState(selected)
+        if live then UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, live) end
+    end
+    AddActionToTable(actions, signoffCommand, signoff == nil, detail, signoffTag, retire)
+    local category = actions[signoffCommand.CategoryInUI] or actions.SPECIFIC
+    category[#category].HongshanSignoff = true
+    return actions
+end
+
+-- The stock panel pools button instances. Drop our reference as soon as the
+-- stock renderer assigns that instance to a different action.
+local baseButton = AddActionButton
+function AddActionButton(instance, action, ...)
+    if action.HongshanSignoff then
+        signoffButton = instance.UnitActionButton
+    elseif signoffButton == instance.UnitActionButton then
+        signoffButton = nil
+    end
+    if action.HongshanRush then
+        rushButton = instance.UnitActionButton
+    elseif rushButton == instance.UnitActionButton then
+        rushButton = nil
+    end
+    return baseButton(instance, action, ...)
+end
+
+local function RefreshRush()
+    local unit = SelectedMoliang()
+
+    if unit and signoffButton then
+        local params, detail = SignoffState(unit)
+        signoffButton:SetToolTipString(detail)
+        signoffButton:SetDisabled(params == nil)
+        signoffButton:SetAlpha(params and 1 or 0.7)
+    end
+    if not unit or not rushButton then return end
+    local params, tip = CommandState(unit, unit:GetProperty("HSA_CHARGES") or 0)
+    rushButton:SetToolTipString(tip)
+    rushButton:SetDisabled(params == nil)
+    rushButton:SetAlpha(params and 1 or 0.7)
+end
+
+for _, name in ipairs({
+    "LoadScreenClose", "UnitSelectionChanged", "UnitPromoted", "UnitMoveComplete",
+    "UnitPropertyChanged", "CityProductionChanged", "CityProductionUpdated",
+    "LocalPlayerChanged", "LocalPlayerTurnBegin", "LocalPlayerTurnEnd", "GameCoreEventPlaybackComplete",
+    "UnitRemovedFromMap", "UnitFormCorps", "UnitFormArmy"
+}) do
+    if Events[name] then Events[name].Add(RefreshRush) end
+end
+RefreshRush()
+
+if Events.UnitPropertyChanged and Refresh then
+    Events.UnitPropertyChanged.Add(function(owner, id, name)
+        local unit = SelectedMoliang()
+        if name == "HSA_CHARGES" and unit and unit:GetOwner() == owner and unit:GetID() == id then Refresh(owner,id) end
+    end)
+end

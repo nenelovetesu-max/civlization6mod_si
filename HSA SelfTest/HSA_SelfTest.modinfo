@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="fb2d9edb-e916-4e01-927b-1f518934c122" version="4">
+	<Properties>
+		<Name>宏山科学院 自检 (HSA SelfTest, 仅测试用)</Name>
+		<Teaser>仅用于测试宏山科学院 mod：开局自动给科技/市政/金币和测试用墨魉，并把检查结果写入 Lua.log。不要在正式对局中启用。</Teaser>
+		<Description>仅用于测试宏山科学院 mod。会作弊式地授予科技、市政、金币、墨魉和晋升，并在 Lua.log 输出以 HSATEST: 开头的 PASS/FAIL 检查。测试完请停用。</Description>
+		<Authors>test harness</Authors>
+		<AffectsSavedGames>1</AffectsSavedGames>
+		<CompatibleVersions>1.2,2.0</CompatibleVersions>
+	</Properties>
+	<Dependencies>
+		<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" title="Hongshan Academy" />
+	</Dependencies>
+	<ActionCriteria>
+		<Criteria id="HSAT_GS">
+			<RuleSetInUse>RULESET_EXPANSION_2</RuleSetInUse>
+		</Criteria>
+	</ActionCriteria>
+	<InGameActions>
+		<AddGameplayScripts id="HSAT_Gameplay" criteria="HSAT_GS">
+			<Properties><LoadOrder>2000000100</LoadOrder></Properties>
+			<File>Scripts/HSA_SelfTest.lua</File>
+		</AddGameplayScripts>
+		<AddUserInterfaces id="HSAT_UI" criteria="HSAT_GS">
+			<Properties><Context>InGame</Context><LoadOrder>2000000100</LoadOrder></Properties>
+			<File>UI/HSAT_UI.xml</File>
+		</AddUserInterfaces>
+		<AddUserInterfaces id="HSAT_AI" criteria="HSAT_GS">
+			<Properties><Context>InGame</Context></Properties>
+			<File>UI/HSAT_AI.xml</File>
+		</AddUserInterfaces>
+		<ImportFiles id="HSAT_UI_Files" criteria="HSAT_GS">
+			<File>UI/HSAT_UI.lua</File>
+			<File>UI/HSAT_AI.lua</File>
+		</ImportFiles>
+	</InGameActions>
+	<Files>
+		<File>Scripts/HSA_SelfTest.lua</File>
+		<File>UI/HSAT_UI.xml</File>
+		<File>UI/HSAT_UI.lua</File>
+		<File>UI/HSAT_AI.xml</File>
+		<File>UI/HSAT_AI.lua</File>
+	</Files>
+</Mod>

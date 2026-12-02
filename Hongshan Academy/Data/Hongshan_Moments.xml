@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData>
+    <MomentIllustrations>
+        <Row MomentIllustrationType="MOMENT_ILLUSTRATION_UNIQUE_DISTRICT" MomentDataType="MOMENT_DATA_DISTRICT" GameDataType="DISTRICT_HONGSHAN_YUANYUAN" Texture="Moment_Hongshan_Yuanyuan.dds"/>
+        <Row MomentIllustrationType="MOMENT_ILLUSTRATION_UNIQUE_UNIT" MomentDataType="MOMENT_DATA_UNIT" GameDataType="UNIT_HONGSHAN_MOLIANG" Texture="Moment_Hongshan_Moliang.dds"/>
+    </MomentIllustrations>
+</GameData>

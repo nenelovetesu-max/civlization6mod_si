@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SoundBanksInfo Platform="Windows" BasePlatform="Windows" SchemaVersion="10" SoundbankVersion="113">
+	<RootPaths>
+		<ProjectRoot>E:\dsh\wwise\Hongshanaudio\</ProjectRoot>
+		<SourceFilesRoot>E:\dsh\wwise\Hongshanaudio\.cache\Windows\</SourceFilesRoot>
+		<SoundBanksRoot>E:\dsh\wwise\Hongshanaudio\GeneratedSoundBanks\Windows\</SoundBanksRoot>
+		<ExternalSourcesInputFile></ExternalSourcesInputFile>
+		<ExternalSourcesOutputRoot>E:\dsh\wwise\Hongshanaudio\GeneratedSoundBanks\Windows\</ExternalSourcesOutputRoot>
+	</RootPaths>
+	<DialogueEvents/>
+	<StreamedFiles>
+		<File Id="474446781" Language="SFX">
+			<ShortName>BGM1_1642036623-1-192_gap4s.wav</ShortName>
+			<Path>SFX\BGM1_1642036623-1-192_gap4s_E843A46D.wem</Path>
+		</File>
+		<File Id="931865925" Language="SFX">
+			<ShortName>HONGSHAN_Leader.prev.wav</ShortName>
+			<Path>SFX\HONGSHAN_Leader.prev_EE79F7FB.wem</Path>
+		</File>
+	</StreamedFiles>
+	<MediaFilesNotInAnyBank/>
+	<SoundBanks>
+		<SoundBank Id="1187134843" Language="SFX">
+			<ShortName>Hongshan_Music</ShortName>
+			<Path>Hongshan_Music.bnk</Path>
+			<IncludedEvents>
+				<Event Id="182026585" Name="Pause_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="2141051909" Name="Play_Leader_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="3788943115" Name="Play_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="1722318218" Name="Resume_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="2228379699" Name="Start_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="1762960615" Name="Stop_Leader_Music_HONGSHAN_ACADEMY"/>
+				<Event Id="3903586017" Name="Stop_Music_HONGSHAN_ACADEMY"/>
+			</IncludedEvents>
+			<ReferencedStreamedFiles>
+				<File Id="474446781"/>
+				<File Id="931865925"/>
+			</ReferencedStreamedFiles>
+			<IncludedMemoryFiles>
+				<File Id="100963923" Language="SFX">
+					<ShortName>HONGSHAN_Map_gap4s.wav</ShortName>
+					<Path>SFX\HONGSHAN_Map_gap4s_E843A46D.wem</Path>
+				</File>
+				<File Id="133820086" Language="SFX">
+					<ShortName>BGM4_42860414678-1-192_gap4s.wav</ShortName>
+					<Path>SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem</Path>
+				</File>
+				<File Id="422810205" Language="SFX">
+					<ShortName>BGM2_28163705737-1-192_gap4s.wav</ShortName>
+					<Path>SFX\BGM2_28163705737-1-192_gap4s_E843A46D.wem</Path>
+				</File>
+				<File Id="434554666" Language="SFX">
+					<ShortName>BGM3_42752544296-1-192_gap4s.wav</ShortName>
+					<Path>SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem</Path>
+				</File>
+			</IncludedMemoryFiles>
+		</SoundBank>
+	</SoundBanks>
+</SoundBanksInfo>

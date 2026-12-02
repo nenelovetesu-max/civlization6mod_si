@@ -1,0 +1,1130 @@
+-- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-4
+-- 输出以 "HSATEST: " 开头写入 Lua.log。
+-- 与界面端 UI/HSAT_UI.lua 的交接：界面端用 EXECUTE_SCRIPT 发请求（OnStart = HSAT_*，带 Seq），
+-- 本脚本处理后把结果写在首都市中心地块的属性上（下称「看板」）：先写 HSAT_RESULT，再写 HSAT_ACK = Seq。
+-- 每组检查单独捕获错误（出错记 FAIL）；不满足前提的用例记 SKIP 并写明原因，不会空过。
+-- 回合检查在原 mod 完成本回合处理之后进行；原 mod 没处理时只记时序失败，不拿旧状态做精确断言。
+
+local VERSION = "selftest-4"
+local function log(s) print("HSATEST: " .. tostring(s)) end
+local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
+local function idx(tbl, t) local r = GameInfo[tbl] and GameInfo[tbl][t]; return r and r.Index end
+local function Num(v) return tonumber(v) or 0 end
+
+-- 计数与分组 ----------------------------------------------------------------
+local total = { PASS = 0, FAIL = 0, SKIP = 0, WARN = 0 }
+local groups, ORDER = {}, {}
+local function G(name)
+	local g = groups[name]
+	if not g then
+		g = { state = "未运行", PASS = 0, FAIL = 0, SKIP = 0, WARN = 0 }
+		groups[name] = g; ORDER[#ORDER + 1] = name
+	end
+	return g
+end
+local cur = "未分组"
+local function Record(kind, name, detail)
+	local g = G(cur)
+	g[kind] = g[kind] + 1; total[kind] = total[kind] + 1
+	log(kind .. " [" .. cur .. "] " .. tostring(name) .. (detail ~= nil and (" | " .. tostring(detail)) or ""))
+end
+local function check(name, cond, detail) Record(cond and "PASS" or "FAIL", name, detail); return cond and true or false end
+local function skip(name, why) Record("SKIP", name, why) end
+local function warn(name, detail) Record("WARN", name, detail) end
+local function RunGroup(name, fn, ...)
+	local prev = cur; cur = name
+	local g = G(name); if g.state == "未运行" then g.state = "进行中" end
+	local ok, err = pcall(fn, ...)
+	if not ok then Record("FAIL", "脚本出错", err) end
+	if g.state == "进行中" then g.state = "已运行" end
+	cur = prev
+	return ok
+end
+local function Status(tag)
+	local parts = {}
+	for _, n in ipairs(ORDER) do
+		local g = groups[n]
+		parts[#parts + 1] = string.format("%s=%s(P%d F%d S%d W%d)", n, g.state, g.PASS, g.FAIL, g.SKIP, g.WARN)
+	end
+	log(string.format("STATUS 游戏端 %s | PASS %d FAIL %d SKIP %d WARN %d | %s", tag or "",
+		total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
+end
+for _, n in ipairs({ "数据库", "场景搭建", "回合时序", "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益",
+		"奇观抵扣", "奇观尤里卡鼓舞", "金字塔研墨", "造价记账", "界面请求" }) do G(n) end
+
+-- 常量与工具 ----------------------------------------------------------------
+local CIV = "CIVILIZATION_HONGSHAN_ACADEMY"
+local UNIT_ML = idx("Units", "UNIT_HONGSHAN_MOLIANG")
+local ML_HASH = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"] and GameInfo.Units["UNIT_HONGSHAN_MOLIANG"].Hash
+local UNIT_WARRIOR = idx("Units", "UNIT_WARRIOR")
+local YYZ = idx("Districts", "DISTRICT_HONGSHAN_YUANYUAN")
+local WONDER_DISTRICT = idx("Districts", "DISTRICT_WONDER")
+local PYRAMIDS = idx("Buildings", "BUILDING_PYRAMIDS")
+local FEUDALISM = idx("Civics", "CIVIC_FEUDALISM")
+local URBANIZATION = idx("Civics", "CIVIC_URBANIZATION")
+local YIELDS = {}
+for _, y in ipairs({ { "FOOD", "HSA_Y_FOOD" }, { "PRODUCTION", "HSA_Y_PROD" }, { "GOLD", "HSA_Y_GOLD" },
+		{ "SCIENCE", "HSA_Y_SCI" }, { "CULTURE", "HSA_Y_CULT" }, { "FAITH", "HSA_Y_FAITH" } }) do
+	local i = idx("Yields", "YIELD_" .. y[1])
+	if i then YIELDS[#YIELDS + 1] = { key = y[1], index = i, prefix = y[2] } end
+end
+local function YieldIndex(key) for _, y in ipairs(YIELDS) do if y.key == key then return y.index end end end
+local SPEED = 1
+pcall(function() SPEED = GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].CostMultiplier / 100 end)
+
+local function IsHS(pid)
+	if type(pid) ~= "number" or pid < 0 then return false end
+	local c = PlayerConfigurations[pid]
+	return c ~= nil and c:GetCivilizationTypeName() == CIV
+end
+local function IsHumanHS(pid) return IsHS(pid) and Players[pid] ~= nil and S(function() return Players[pid]:IsHuman() end, false) == true end
+local function IsSi(pid)
+	local c = PlayerConfigurations[pid]
+	return c ~= nil and c:GetLeaderTypeName() == "LEADER_HONGSHAN_SI"
+end
+local function Bits(obj, prefix, n)
+	local v = 0
+	for b = 0, n - 1 do
+		if Num(obj:GetProperty(prefix .. "_B" .. b)) >= 1 then v = v + 2 ^ b end
+	end
+	return v
+end
+local function CityName(c) return S(function() return Locale.Lookup(c:GetName()) end, tostring(c:GetName())) end
+local function Capital(player) return S(function() return player:GetCities():GetCapitalCity() end) end
+local function Board(player)
+	local cap = Capital(player)
+	return cap and Map.GetPlot(cap:GetX(), cap:GetY()), cap
+end
+local function SetBoard(player, key, value) local b = Board(player); if b then b:SetProperty(key, value) end end
+local function GetBoard(player, key) local b = Board(player); return b and b:GetProperty(key) end
+local function EraLevel()
+	local e = S(function() return Game.GetEras():GetCurrentEra() end, 0)
+	if e < 0 then e = 0 end
+	return e + 1
+end
+local function Alive(u) return u ~= nil and not S(function() return u:IsDelayedDeath() end, false) end
+local function FindUnit(pid, id)
+	if type(id) ~= "number" or id < 0 then return nil end
+	local u = S(function() return Players[pid]:GetUnits():FindID(id) end)
+	if Alive(u) then return u end
+end
+local function UnitsOn(plot)
+	local list = {}
+	local ok = pcall(function()
+		local units = Map.GetUnitsAt(plot)
+		if units then
+			for u in units:Units() do if Alive(u) then list[#list + 1] = u end end
+		end
+	end)
+	if not ok or #list == 0 then
+		pcall(function() for _, u in ipairs(Units.GetUnitsInPlot(plot)) do if Alive(u) then list[#list + 1] = u end end end)
+	end
+	return list
+end
+local function IsMilitary(u)
+	local row = GameInfo.Units[u:GetType()]
+	return row ~= nil and (Num(row.Combat) > 0 or Num(row.RangedCombat) > 0 or Num(row.Bombard) > 0)
+end
+local function Dist(x1, y1, x2, y2) return Map.GetPlotDistance(x1, y1, x2, y2) end
+local function IsOpen(p)   -- 平地、无地貌：不挡视线
+	return p ~= nil and not p:IsWater() and not p:IsMountain() and not S(function() return p:IsHills() end, true)
+		and S(function() return p:GetFeatureType() end, 0) < 0 and not p:IsNaturalWonder()
+end
+local function IsFree(p)   -- 可以放单位的空陆地
+	return p ~= nil and not p:IsWater() and not p:IsMountain() and not p:IsNaturalWonder()
+		and S(function() return p:GetDistrictType() end, 0) < 0 and S(function() return p:GetWonderType() end, -1) < 0
+		and #UnitsOn(p) == 0
+end
+-- 在 (cx,cy) 周围 radius 内找满足 pred 的空地；满足 strict 的优先，同级里平地无地貌优先
+local function Pick(cx, cy, radius, pred, avoid, strict)
+	local tiers = { {}, {}, {}, {} }
+	for dx = -radius, radius do
+		for dy = -radius, radius do
+			local p = Map.GetPlot(cx + dx, cy + dy)
+			if p and not (avoid and avoid[p:GetIndex()]) and IsFree(p) and pred(p) then
+				local s = strict ~= nil and strict(p)
+				local tier = (s and IsOpen(p)) and 1 or (s and 2) or (IsOpen(p) and 3) or 4
+				local t = tiers[tier]; t[#t + 1] = p
+			end
+		end
+	end
+	for _, t in ipairs(tiers) do if t[1] then return t[1] end end
+end
+local function HasPromo(u, key)
+	local i = idx("UnitPromotions", "PROMOTION_HSA_" .. key)
+	return i ~= nil and S(function() return u:GetExperience():HasPromotion(i) end, false) == true
+end
+local function AbilityCount(u, a) return Num(S(function() return u:GetAbility():GetAbilityCount(a) end, 0)) end
+local function Moliangs(player)
+	local t = {}
+	if not player then return t end
+	local units = S(function() return player:GetUnits() end)
+	if not units then return t end
+	pcall(function()
+		for _, u in units:Members() do
+			if u:GetType() == UNIT_ML and Alive(u) then t[#t + 1] = u end
+		end
+	end)
+	return t
+end
+local function IsDistrictComplete(d) local v = S(function() return d:IsComplete() end, false); return v == true or v == 1 end
+local function IsDistrictPillaged(d) return S(function() return d:IsPillaged() end, false) == true end
+local function CityPlots(city)
+	local list = {}
+	local ok, plots = pcall(function() return city:GetOwnedPlots() end)
+	if ok and type(plots) == "table" then
+		for _, p in pairs(plots) do
+			if type(p) == "number" then p = Map.GetPlotByIndex(p) end
+			if p then list[#list + 1] = p end
+		end
+	end
+	if #list == 0 then
+		pcall(function() for _, i in ipairs(Map.GetCityPlots():GetPurchasedPlots(city)) do list[#list + 1] = Map.GetPlotByIndex(i) end end)
+	end
+	return list
+end
+-- 与原 mod 相同的三级区域枚举回退（和而不同下 CityDistricts:Members() 可能出错）
+local function DistrictsOf(city)
+	local list = {}
+	if pcall(function() for _, d in city:GetDistricts():Members() do list[#list + 1] = d end end) then return list, "城市区域" end
+	list = {}
+	local cid, owner = city:GetID(), Players[city:GetOwner()]
+	if owner and pcall(function()
+		for _, d in owner:GetDistricts():Members() do
+			local c = Cities.GetPlotPurchaseCity(Map.GetPlot(d:GetX(), d:GetY()))
+			if c and c:GetID() == cid then list[#list + 1] = d end
+		end
+	end) then return list, "玩家区域" end
+	list = {}
+	for _, p in ipairs(CityPlots(city)) do
+		if S(function() return p:GetDistrictType() end, -1) >= 0 then
+			local d = S(function() return CityManager.GetDistrictAt(p) end)
+			if d then list[#list + 1] = d end
+		end
+	end
+	return list, "逐格"
+end
+local IMPROVES = {}
+pcall(function()
+	for r in GameInfo.Improvement_ValidResources() do
+		local i, res = idx("Improvements", r.ImprovementType), idx("Resources", r.ResourceType)
+		if i and res then IMPROVES[i] = IMPROVES[i] or {}; IMPROVES[i][res] = true end
+	end
+end)
+local RES_CLASS, RES_HASH = {}, {}
+for r in GameInfo.Resources() do RES_CLASS[r.Index] = r.ResourceClassType; RES_HASH[r.Index] = r.Hash end
+-- 与原 mod 相同的「已开采资源」口径：可见、已改良且未被掠夺、改良设施能开采它
+local function Extracted(player, p)
+	local r, i = p:GetResourceType(), p:GetImprovementType()
+	if r == nil or r < 0 or i == nil or i < 0 or S(function() return p:IsImprovementPillaged() end, false) == true then return nil end
+	local res = player:GetResources()
+	if res and res.IsResourceExtractableAt then
+		local ok, v = pcall(function() return res:IsResourceExtractableAt(p) end)
+		if ok then return v and r or nil end
+	end
+	if res and res.IsResourceVisible and RES_HASH[r] and not S(function() return res:IsResourceVisible(RES_HASH[r]) end, false) then return nil end
+	if IMPROVES[i] and IMPROVES[i][r] then return r end
+end
+-- 缘缘庄的魅力基础住房（读数据库，与原 mod 同口径）
+local YYZ_BASE_HOUSING, YYZ_BANDS = 0, {}
+pcall(function()
+	YYZ_BASE_HOUSING = Num(GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"].Housing)
+	for r in GameInfo.AppealHousingChanges() do
+		if r.DistrictType == "DISTRICT_HONGSHAN_YUANYUAN" then
+			YYZ_BANDS[#YYZ_BANDS + 1] = { min = Num(r.MinimumValue), h = YYZ_BASE_HOUSING + Num(r.AppealChange) }
+		end
+	end
+	table.sort(YYZ_BANDS, function(a, b) return a.min > b.min end)
+end)
+local function AppealHousing(appeal)
+	for _, b in ipairs(YYZ_BANDS) do if appeal >= b.min then return b.h end end
+	if #YYZ_BANDS > 0 then return YYZ_BASE_HOUSING end
+	local h = 2
+	for _, t in ipairs({ -3, -1, 2, 4 }) do if appeal >= t then h = h + 1 end end
+	return h
+end
+local function ManorBaseYield(h) return math.max(1, math.floor(h / 4 + 0.5)) end
+local ARGS = {}
+for r in GameInfo.ModifierArguments() do ARGS[r.ModifierId] = ARGS[r.ModifierId] or {}; ARGS[r.ModifierId][r.Name] = r.Value end
+local function ArgValue(modId, name) return ARGS[modId] and ARGS[modId][name] end
+local function SetOf(list) local t = {}; for _, v in ipairs(list) do t[v] = true end; return t end
+local function Keys(t) local l = {}; for k in pairs(t) do l[#l + 1] = tostring(k) end; table.sort(l); return l end
+local function WonderBaseCost(queue, row)   -- 与原 mod 相同
+	local c = S(function() return queue:GetBuildingCost(row.Index) end)
+	if type(c) == "number" and c > 0 then return c end
+	return math.floor(Num(row.Cost) * SPEED)
+end
+local function IsWonderRow(row) return row ~= nil and (row.IsWonder == true or row.IsWonder == 1) end
+
+-- A. 数据库 ---------------------------------------------------------------
+local function TemplateProject(tbl)
+	for _, t in ipairs({ "PROJECT_ENHANCE_DISTRICT_THEATER", "PROJECT_ENHANCE_DISTRICT_CAMPUS",
+			"PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", "PROJECT_ENHANCE_DISTRICT_HOLY_SITE" }) do
+		if tbl == "Projects" then
+			if GameInfo.Projects[t] then return GameInfo.Projects[t] end
+		else
+			for r in GameInfo.Project_GreatPersonPoints() do if r.ProjectType == t then return r end end
+		end
+	end
+end
+
+local function DBChecks()
+	local u, w = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"], GameInfo.Units["UNIT_WARRIOR"]
+	if not check("墨魉单位存在", u ~= nil) then return end
+	check("墨魉造价200", u.Cost == 200, u.Cost)
+	check("墨魉每个+60（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 60,
+		tostring(u.CostProgressionModel) .. "/" .. tostring(u.CostProgressionParam1))
+	check("墨魉近战25", u.Combat == 25, u.Combat)
+	check("墨魉远程15", u.RangedCombat == 15, u.RangedCombat)
+	check("墨魉射程1", u.Range == 1, u.Range)
+	check("墨魉维护费5", u.Maintenance == 5, u.Maintenance)
+	check("墨魉移动力=勇士+1", w ~= nil and u.BaseMoves == w.BaseMoves + 1, u.BaseMoves)
+	check("墨魉需砌砖", u.PrereqTech == "TECH_MASONRY", u.PrereqTech)
+	check("墨魉用自己的晋升树", u.PromotionClass == "PROMOTION_CLASS_HSA_MOLIANG", u.PromotionClass)
+
+	local wantEdges = SetOf({ "PROMOTION_HSA_DICHEN<-PROMOTION_HSA_ZIZAI", "PROMOTION_HSA_XIAOYAO<-PROMOTION_HSA_DICHEN",
+		"PROMOTION_HSA_QIBI<-PROMOTION_HSA_YANMO", "PROMOTION_HSA_BAIMIAO<-PROMOTION_HSA_QIBI",
+		"PROMOTION_HSA_DIANJING<-PROMOTION_HSA_XIAOYAO", "PROMOTION_HSA_DIANJING<-PROMOTION_HSA_BAIMIAO" })
+	local got, extra, missing = {}, {}, {}
+	for r in GameInfo.UnitPromotionPrereqs() do
+		if r.UnitPromotion:find("^PROMOTION_HSA_") then
+			local k = r.UnitPromotion .. "<-" .. r.PrereqUnitPromotion
+			got[k] = true
+			if not wantEdges[k] then extra[#extra + 1] = k end
+		end
+	end
+	for k in pairs(wantEdges) do if not got[k] then missing[#missing + 1] = k end end
+	check("晋升前置关系与设计完全一致", #missing == 0 and #extra == 0, "缺[" .. table.concat(missing, ",") .. "] 多[" .. table.concat(extra, ",") .. "]")
+
+	local promoMods = {}
+	for r in GameInfo.UnitPromotionModifiers() do
+		promoMods[r.UnitPromotionType] = promoMods[r.UnitPromotionType] or {}
+		promoMods[r.UnitPromotionType][r.ModifierId] = true
+	end
+	local sight = {}
+	for p, mods in pairs(promoMods) do if p:find("^PROMOTION_HSA_") and mods["SPYGLASS_BONUS_SIGHT"] then sight[#sight + 1] = p end end
+	table.sort(sight)
+	check("视野+1 只挂在写意", table.concat(sight, ",") == "PROMOTION_HSA_BAIMIAO", table.concat(sight, ","))
+	local sentryMissing = {}
+	for m in pairs(promoMods["PROMOTION_SENTRY"] or {}) do
+		if not (promoMods["PROMOTION_HSA_BAIMIAO"] or {})[m] then sentryMissing[#sentryMissing + 1] = m end
+	end
+	check("写意 复制了哨兵的看穿树林/雨林效果", promoMods["PROMOTION_SENTRY"] ~= nil and #sentryMissing == 0, "缺 " .. table.concat(sentryMissing, ","))
+	for _, t in ipairs({ { "PROMOTION_HSA_DICHEN", "HSA_PROMO_DICHEN_MOVE" }, { "PROMOTION_HSA_QIBI", "HSA_PROMO_QIBI_MOVE" },
+			{ "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_MOVE" }, { "PROMOTION_HSA_DIANJING", "HSA_PROMO_DIANJING_MOVE" },
+			{ "PROMOTION_HSA_DIANJING", "HSA_DIANJING_EXTRA_ATTACKS" }, { "PROMOTION_HSA_DIANJING", "HSA_PROMO_DIANJING_RANGE" } }) do
+		check("晋升挂载 " .. t[1] .. " -> " .. t[2], (promoMods[t[1]] or {})[t[2]] == true)
+	end
+
+	local abMods = {}
+	for r in GameInfo.UnitAbilityModifiers() do
+		abMods[r.UnitAbilityType] = abMods[r.UnitAbilityType] or {}
+		abMods[r.UnitAbilityType][r.ModifierId] = true
+	end
+	for _, a in ipairs({ "ABILITY_HONGSHAN_MOLIANG_TERRAIN", "ABILITY_HONGSHAN_MOLIANG_WONDER", "ABILITY_HONGSHAN_MOLIANG_SIGNOFF",
+			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI" }) do
+		check("能力存在 " .. a, GameInfo.UnitAbilities[a] ~= nil)
+	end
+	check("自在 +5 挂在能力 ABILITY_HSA_ZIZAI", (abMods["ABILITY_HSA_ZIZAI"] or {})["HSA_PROMO_ZIZAI_CS"] == true and tostring(ArgValue("HSA_PROMO_ZIZAI_CS", "Amount")) == "5",
+		ArgValue("HSA_PROMO_ZIZAI_CS", "Amount"))
+	check("起笔 +2 挂在能力 ABILITY_HSA_QIBI", (abMods["ABILITY_HSA_QIBI"] or {})["HSA_PROMO_QIBI_CS"] == true and tostring(ArgValue("HSA_PROMO_QIBI_CS", "Amount")) == "2",
+		ArgValue("HSA_PROMO_QIBI_CS", "Amount"))
+	if GameInfo.Modifiers["COSSACK_MOVE_AND_ATTACK"] then
+		check("墨魉自带「攻击后可移动」", (abMods["ABILITY_HONGSHAN_MOLIANG_TERRAIN"] or {})["COSSACK_MOVE_AND_ATTACK"] == true)
+	else
+		skip("墨魉自带「攻击后可移动」", "数据库里没有 COSSACK_MOVE_AND_ATTACK")
+	end
+	local eraBad = {}
+	for k = 1, 9 do
+		if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_ERA_" .. k] == nil or tostring(ArgValue("HSA_MOLIANG_ERA_CS_" .. k, "Amount")) ~= tostring(3 * k) then
+			eraBad[#eraBad + 1] = k
+		end
+	end
+	check("点睛 时代战斗力 1..9 = +3k", #eraBad == 0, "有误: " .. table.concat(eraBad, ","))
+	local dustBad = {}
+	for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do
+		if GameInfo.UnitAbilities["ABILITY_HSA_DUST_" .. n] == nil or tostring(ArgValue("HSA_DUST_CS_" .. n, "Amount")) ~= tostring(n) then dustBad[#dustBad + 1] = n end
+	end
+	check("涤尘光环计数能力 1..128", #dustBad == 0, "有误: " .. table.concat(dustBad, ","))
+	check("点睛 额外攻击2次、射程+1", tostring(ArgValue("HSA_DIANJING_EXTRA_ATTACKS", "Amount")) == "2" and tostring(ArgValue("HSA_PROMO_DIANJING_RANGE", "Amount")) == "1")
+
+	-- 缘缘庄
+	local d, nb = GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"], GameInfo.Districts["DISTRICT_NEIGHBORHOOD"]
+	if check("缘缘庄存在", d ~= nil) and nb then
+		check("缘缘庄造价=社区90%（四舍五入）", d.Cost == math.floor(nb.Cost * 0.9 + 0.5), d.Cost .. " / 社区 " .. nb.Cost)
+		check("缘缘庄需封建主义市政", d.PrereqCivic == "CIVIC_FEUDALISM" and d.PrereqTech == nil, tostring(d.PrereqCivic) .. "/" .. tostring(d.PrereqTech))
+		local rep = false
+		for r in GameInfo.DistrictReplaces() do if r.CivUniqueDistrictType == "DISTRICT_HONGSHAN_YUANYUAN" and r.ReplacesDistrictType == "DISTRICT_NEIGHBORHOOD" then rep = true end end
+		check("缘缘庄取代社区", rep)
+	end
+
+	-- 烟火生缘（与 SQL 相同的模板选取）
+	local p = GameInfo.Projects["PROJECT_HONGSHAN_FIREWORKS"]
+	if check("烟火生缘存在", p ~= nil) then
+		local t = TemplateProject("Projects")
+		check("烟火生缘造价=模板项目x2，增长方式相同", t ~= nil and p.Cost == t.Cost * 2 and p.CostProgressionModel == t.CostProgressionModel
+			and p.CostProgressionParam1 == t.CostProgressionParam1, t and (p.Cost .. " / 模板 " .. t.ProjectType .. " " .. t.Cost))
+		check("烟火生缘需缘缘庄", p.PrereqDistrict == "DISTRICT_HONGSHAN_YUANYUAN", p.PrereqDistrict)
+		local conv = {}
+		for r in GameInfo.Project_YieldConversions() do if r.ProjectType == p.ProjectType then conv[#conv + 1] = r.YieldType .. "=" .. r.PercentOfProductionRate end end
+		check("烟火生缘 只把20%生产力转为金币（粮食由脚本给）", table.concat(conv, ",") == "YIELD_GOLD=20", table.concat(conv, ","))
+		local tg = TemplateProject("GP")
+		local want = tg and math.max(1, math.floor(tg.Points * 2 / 3 + 0.5))
+		local gp = {}
+		for r in GameInfo.Project_GreatPersonPoints() do if r.ProjectType == p.ProjectType then gp[r.GreatPersonClassType] = r.Points end end
+		local keys = Keys(gp)
+		check("烟火生缘 大科学家与大工程师点数各 " .. tostring(want), #keys == 2 and gp["GREAT_PERSON_CLASS_SCIENTIST"] == want and gp["GREAT_PERSON_CLASS_ENGINEER"] == want,
+			table.concat(keys, ",") .. " " .. tostring(gp["GREAT_PERSON_CLASS_SCIENTIST"]) .. "/" .. tostring(gp["GREAT_PERSON_CLASS_ENGINEER"]))
+	end
+
+	-- 壤流不息
+	local traitOf, mods = {}, {}
+	for r in GameInfo.TraitModifiers() do traitOf[r.ModifierId] = r.TraitType end
+	for r in GameInfo.Modifiers() do mods[r.ModifierId] = r end
+	check("壤流不息 科技+10%", traitOf["HSA_CIV_SCIENCE"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" and tostring(ArgValue("HSA_CIV_SCIENCE", "Amount")) == "10"
+		and ArgValue("HSA_CIV_SCIENCE", "YieldType") == "YIELD_SCIENCE")
+	local gov = { DISTRICT_CITY_CENTER = true, DISTRICT_GOVERNMENT = true }
+	for r in GameInfo.DistrictReplaces() do if r.ReplacesDistrictType == "DISTRICT_GOVERNMENT" then gov[r.CivUniqueDistrictType] = true end end
+	local walls = SetOf({ "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT", "BUILDING_TSIKHE" })
+	local reqArg = {}
+	for r in GameInfo.RequirementArguments() do if r.Name == "BuildingType" then reqArg[r.RequirementId] = r.Value end end
+	local reqOfSet = {}
+	for r in GameInfo.RequirementSetRequirements() do reqOfSet[r.RequirementSetId] = reqOfSet[r.RequirementSetId] or {}; table.insert(reqOfSet[r.RequirementSetId], r.RequirementId) end
+	local expect, actual, bad = {}, {}, {}
+	for b in GameInfo.Buildings() do
+		if gov[b.PrereqDistrict or ""] and not walls[b.BuildingType] and Num(b.OuterDefenseHitPoints) == 0
+			and not (b.InternalOnly == true or b.InternalOnly == 1) and Num(b.Cost) > 0 and not IsWonderRow(b) then
+			expect[b.BuildingType] = true
+		end
+	end
+	for m, t in pairs(traitOf) do
+		local b = m:match("^HSA_SCI_MOD_(.+)$")
+		if b then
+			actual[b] = true
+			local row = mods[m]
+			local set = row and row.SubjectRequirementSetId
+			local wired = false
+			for _, rq in ipairs(reqOfSet[set or ""] or {}) do if reqArg[rq] == b then wired = true end end
+			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "2" or ArgValue(m, "YieldType") ~= "YIELD_SCIENCE" then bad[#bad + 1] = b .. "(数值/挂载)" end
+			if not wired then bad[#bad + 1] = b .. "(需求未指向该建筑)" end
+			if not expect[b] then bad[#bad + 1] = b .. "(不应计入)" end
+		end
+	end
+	local missing2, coreMissing = {}, {}
+	local CORE = SetOf({ "BUILDING_MONUMENT", "BUILDING_GRANARY", "BUILDING_WATER_MILL", "BUILDING_SEWER" })
+	for b in pairs(expect) do
+		if not actual[b] then missing2[#missing2 + 1] = b; if CORE[b] then coreMissing[#coreMissing + 1] = b end end
+	end
+	check("壤流不息 每座建筑+2%：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
+		"问题: " .. table.concat(bad, ",") .. " 缺本体建筑: " .. table.concat(coreMissing, ","))
+	if #missing2 > #coreMissing then warn("壤流不息 有符合条件但未计入的建筑（多为后加载的 mod 新增）", table.concat(missing2, ",")) end
+
+	-- 专业区域 -80%（本体/GS 专业区域及其特色替代缺一即失败；其余只警告）
+	local BASE_SPEC = SetOf({ "DISTRICT_CAMPUS", "DISTRICT_THEATER", "DISTRICT_HOLY_SITE", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_HARBOR",
+		"DISTRICT_ENCAMPMENT", "DISTRICT_INDUSTRIAL_ZONE", "DISTRICT_ENTERTAINMENT_COMPLEX", "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+		"DISTRICT_AERODROME", "DISTRICT_GOVERNMENT", "DISTRICT_DIPLOMATIC_QUARTER" })
+	for r in GameInfo.DistrictReplaces() do if BASE_SPEC[r.ReplacesDistrictType] then BASE_SPEC[r.CivUniqueDistrictType] = true end end
+	local spec, dpBad, dpMissing, dpCore = {}, {}, {}, {}
+	for dd in GameInfo.Districts() do
+		if (dd.RequiresPopulation == true or dd.RequiresPopulation == 1) and dd.DistrictType ~= "DISTRICT_HONGSHAN_YUANYUAN" then spec[dd.DistrictType] = true end
+	end
+	for dt in pairs(spec) do
+		local m = "HSA_SI_DISTRICT_PRODUCTION_" .. dt
+		if mods[m] == nil then
+			dpMissing[#dpMissing + 1] = dt
+			if BASE_SPEC[dt] then dpCore[#dpCore + 1] = dt end
+		elseif traitOf[m] ~= "TRAIT_LEADER_HONGSHAN_SI" or tostring(ArgValue(m, "Amount")) ~= "-80" or ArgValue(m, "DistrictType") ~= dt then
+			dpBad[#dpBad + 1] = dt
+		end
+	end
+	for _, dt in ipairs({ "DISTRICT_HONGSHAN_YUANYUAN", "DISTRICT_NEIGHBORHOOD" }) do
+		if mods["HSA_SI_DISTRICT_PRODUCTION_" .. dt] then dpBad[#dpBad + 1] = dt .. "(不应受影响)" end
+	end
+	check("专业区域 -80%：本体/GS 专业区域全部覆盖且数值正确", #dpBad == 0 and #dpCore == 0 and next(spec) ~= nil,
+		"问题: " .. table.concat(dpBad, ",") .. " 缺: " .. table.concat(dpCore, ","))
+	if #dpMissing > #dpCore then warn("专业区域 -80% 未覆盖的区域（多为后加载的 mod 新增）", table.concat(dpMissing, ",")) end
+
+	-- 修饰符完整性
+	local dyn, rs, reqs = {}, {}, {}
+	for r in GameInfo.DynamicModifiers() do dyn[r.ModifierType] = true end
+	for r in GameInfo.RequirementSets() do rs[r.RequirementSetId] = true end
+	for r in GameInfo.Requirements() do reqs[r.RequirementId] = true end
+	local nMods, broken = 0, {}
+	for id, r in pairs(mods) do
+		if id:find("^HSA") then
+			nMods = nMods + 1
+			if not dyn[r.ModifierType] then broken[#broken + 1] = id .. "(类型)" end
+			if r.SubjectRequirementSetId and not rs[r.SubjectRequirementSetId] then broken[#broken + 1] = id .. "(主体需求集)" end
+			if r.OwnerRequirementSetId and not rs[r.OwnerRequirementSetId] then broken[#broken + 1] = id .. "(拥有者需求集)" end
+			local target = ArgValue(id, "ModifierId")
+			if target and not mods[target] then broken[#broken + 1] = id .. "->" .. tostring(target) end
+		end
+	end
+	for r in GameInfo.RequirementSetRequirements() do
+		if r.RequirementSetId:find("^HSA") and not reqs[r.RequirementId] then broken[#broken + 1] = r.RequirementSetId .. "->" .. r.RequirementId end
+	end
+	for _, tbl in ipairs({ "TraitModifiers", "UnitPromotionModifiers", "UnitAbilityModifiers", "BuildingModifiers", "DistrictModifiers", "ImprovementModifiers" }) do
+		if GameInfo[tbl] then
+			for r in GameInfo[tbl]() do
+				if r.ModifierId and r.ModifierId:find("^HSA") and not mods[r.ModifierId] then broken[#broken + 1] = tbl .. ":" .. r.ModifierId end
+			end
+		end
+	end
+	check("修饰符完整性（" .. nMods .. " 个 HSA 修饰符）", #broken == 0, #broken .. " 处: " .. table.concat(broken, "; ", 1, math.min(#broken, 30)))
+end
+
+-- B. 测试场景 -------------------------------------------------------------
+local function FreeIDs(player)
+	local t = {}
+	for _, u in ipairs(Moliangs(player)) do if u:GetProperty("HSA_FREE") == 1 then t[#t + 1] = u:GetID() end end
+	return t
+end
+local function Promote(u, keys)
+	local exp, done, failed = u:GetExperience(), {}, {}
+	for _, k in ipairs(keys) do
+		local pi = idx("UnitPromotions", "PROMOTION_HSA_" .. k)
+		local ok, err = pcall(function() exp:SetPromotion(pi) end)
+		if ok and HasPromo(u, k) then done[#done + 1] = k else failed[#failed + 1] = k .. "(" .. tostring(err) .. ")" end
+	end
+	u:SetProperty("HSAT_PROMOS", table.concat(done, ","))
+	return done, failed
+end
+local function PlaceAt(pid, unitType, p)
+	local u = S(function() return UnitManager.InitUnit(pid, unitType, p:GetX(), p:GetY()) end)
+	if u and (u:GetX() ~= p:GetX() or u:GetY() ~= p:GetY()) then pcall(function() UnitManager.PlaceUnit(u, p:GetX(), p:GetY()) end) end
+	return u
+end
+
+local function Setup(pid, player, cap, board)
+	local turn = Game.GetCurrentGameTurn()
+	log("==== 搭建测试场景 (玩家 " .. pid .. ", 回合 " .. turn .. ", " .. VERSION .. ") ====")
+	local techs, civics = player:GetTechs(), player:GetCulture()
+	for _, t in ipairs({ "TECH_MASONRY", "TECH_MINING", "TECH_POTTERY", "TECH_WRITING", "TECH_BRONZE_WORKING" }) do pcall(function() techs:SetTech(idx("Technologies", t), true) end) end
+	for _, c in ipairs({ "CIVIC_CODE_OF_LAWS", "CIVIC_FEUDALISM", "CIVIC_URBANIZATION" }) do pcall(function() civics:SetCivic(idx("Civics", c), true) end) end
+	check("已获得砌砖", S(function() return techs:HasTech(idx("Technologies", "TECH_MASONRY")) end, false))
+	check("已获得封建主义", S(function() return civics:HasCivic(FEUDALISM) end, false))
+	check("已获得城市化", S(function() return civics:HasCivic(URBANIZATION) end, false))
+	pcall(function() player:GetTreasury():ChangeGoldBalance(3000) end)
+	pcall(function() cap:ChangePopulation(4) end)
+
+	-- 晋升前先记下免费墨魉和「发现自然奇观」标记，供写意赠送判定
+	board:SetProperty("HSAT_FREE_BASE", table.concat(FreeIDs(player), ","))
+	board:SetProperty("HSAT_DISC_BASE", Num(player:GetProperty("HSA_DISCOVERY_MOLIANG")))
+
+	local used = {}
+	local pa = Pick(cap:GetX(), cap:GetY(), 1, function(q) return Dist(cap:GetX(), cap:GetY(), q:GetX(), q:GetY()) == 1 end, used)
+	local A, B
+	if pa then
+		used[pa:GetIndex()] = true
+		A = PlaceAt(pid, "UNIT_HONGSHAN_MOLIANG", pa)
+		local pb = Pick(pa:GetX(), pa:GetY(), 1, function(q)
+			return Dist(pa:GetX(), pa:GetY(), q:GetX(), q:GetY()) == 1 and not (q:GetX() == cap:GetX() and q:GetY() == cap:GetY())
+		end, used)
+		if pb then B = PlaceAt(pid, "UNIT_HONGSHAN_MOLIANG", pb) end
+	end
+	if check("创建测试墨魉 A/B（相邻）", A ~= nil and B ~= nil and Dist(A:GetX(), A:GetY(), B:GetX(), B:GetY()) == 1) then
+		A:SetProperty("HSAT_ROLE", "A"); B:SetProperty("HSAT_ROLE", "B")
+		board:SetProperty("HSAT_UNIT_A", A:GetID()); board:SetProperty("HSAT_UNIT_B", B:GetID())
+		local da, fa = Promote(A, { "ZIZAI", "DICHEN", "XIAOYAO", "DIANJING" })
+		local db, fb = Promote(B, { "YANMO", "QIBI", "BAIMIAO" })
+		local okA = check("A 获得 自在/涤尘/逍遥/点睛（SetPromotion）", #fa == 0, "成功 " .. table.concat(da, ",") .. " 失败 " .. table.concat(fa, ","))
+		local okB = check("B 获得 研墨/起笔/写意（SetPromotion）", #fb == 0, "成功 " .. table.concat(db, ",") .. " 失败 " .. table.concat(fb, ","))
+		board:SetProperty("HSAT_PROMO_FAIL", (okA and okB) and 0 or 1)
+	end
+
+	-- 缘缘庄：选首都旁的空地（优先邻山、临河），直接放一座完工的
+	if YYZ then
+		local best, bestScore
+		for dir = 0, 5 do
+			local p = Map.GetAdjacentPlot(cap:GetX(), cap:GetY(), dir)
+			if p and p:GetOwner() == pid and not p:IsWater() and not p:IsMountain() and not p:IsNaturalWonder()
+				and S(function() return p:GetDistrictType() end, 0) < 0 and S(function() return p:GetWonderType() end, -1) < 0
+				and S(function() return p:GetResourceType() end, 0) < 0 then
+				local score = S(function() return p:IsRiver() end, false) and 1 or 0
+				for d2 = 0, 5 do local a = Map.GetAdjacentPlot(p:GetX(), p:GetY(), d2); if a and a:IsMountain() then score = score + 1 end end
+				if not bestScore or score > bestScore then best, bestScore = p, score end
+			end
+		end
+		if best then
+			local ok, err = pcall(function() cap:GetBuildQueue():CreateIncompleteDistrict(YYZ, best:GetIndex(), 100) end)
+			board:SetProperty("HSAT_YYZ_PLOT", best:GetIndex())
+			log("INFO 放置缘缘庄 @" .. best:GetX() .. "," .. best:GetY() .. (ok and "（已调用，之后两回合内核对是否完工）" or (" 调用失败: " .. tostring(err))))
+		else
+			skip("自动放置缘缘庄", "首都旁没有合适的空地，请手动建造一座（可用作弊菜单秒完成）")
+		end
+	end
+end
+
+-- C. 回合检查（在原 mod 本回合处理之后） -----------------------------------
+local boostState = {}      -- pid -> { snap = {...}, built = { wonderIndex, ... } }
+local BOOST_TECH, BOOST_CIVIC = {}, {}
+for b in GameInfo.Boosts() do
+	if b.TechnologyType then BOOST_TECH[b.TechnologyType] = true end
+	if b.CivicType then BOOST_CIVIC[b.CivicType] = true end
+end
+local function BoostSets(player)
+	local t, c, candT, candC = {}, {}, 0, 0
+	local techs, culture = player:GetTechs(), player:GetCulture()
+	for r in GameInfo.Technologies() do
+		if S(function() return techs:HasBoostBeenTriggered(r.Index) end, false) then t[r.Index] = true
+		elseif BOOST_TECH[r.TechnologyType] and not S(function() return techs:HasTech(r.Index) end, false) then candT = candT + 1 end
+	end
+	for r in GameInfo.Civics() do
+		if S(function() return culture:HasBoostBeenTriggered(r.Index) end, false) then c[r.Index] = true
+		elseif BOOST_CIVIC[r.CivicType] and not S(function() return culture:HasCivic(r.Index) end, false) then candC = candC + 1 end
+	end
+	return { t = t, c = c, candT = candT, candC = candC }
+end
+
+local function CheckStartSwap(pid, player, turn)
+	local start = S(function() return GameConfiguration.GetStartTurn() end, 1)
+	if turn > start + 1 then skip("开局勇士已换成墨魉", "自检不是在开局（第 " .. start .. "~" .. (start + 1) .. " 回合）开始的"); return end
+	local warriors = 0
+	for _, u in player:GetUnits():Members() do if u:GetType() == UNIT_WARRIOR and Alive(u) then warriors = warriors + 1 end end
+	local disc = Num(player:GetProperty("HSA_DISCOVERY_MOLIANG")) == 1 and 1 or 0
+	check("开局勇士已换成免维护墨魉", player:GetProperty("HSA_START_SWAP") == 1 and warriors == 0 and #FreeIDs(player) >= 1 + disc,
+		"HSA_START_SWAP=" .. tostring(player:GetProperty("HSA_START_SWAP")) .. " 勇士=" .. warriors .. " 免费墨魉=" .. #FreeIDs(player) .. "（其中发现自然奇观赠送 " .. disc .. "）")
+end
+
+local function CheckCharges(pid, player)
+	if Num(GetBoard(player, "HSAT_PROMO_FAIL")) == 1 then
+		skip("A/B 建造次数与能力", "场景搭建时创建或晋升失败，见「场景搭建」组")
+		return
+	end
+	local A, B = FindUnit(pid, GetBoard(player, "HSAT_UNIT_A")), FindUnit(pid, GetBoard(player, "HSAT_UNIT_B"))
+	if not (A and B) then skip("A/B 建造次数与能力", "测试墨魉 A/B 已不存在"); return end
+	local era = EraLevel()
+	local pyr = false
+	if PYRAMIDS then for _, c in player:GetCities():Members() do if S(function() return c:GetBuildings():HasBuilding(PYRAMIDS) end, false) then pyr = true end end end
+	local wa, wb = 1 + 1 + 1 + 1 + 1 + 2 * era, 1 + 3 + 2 + 3 + (pyr and 2 or 0)
+	check("A(自在1 涤尘1 逍遥1 点睛1+2x" .. era .. "时代) 建造次数=" .. wa, Num(A:GetProperty("HSA_CHARGES")) == wa, A:GetProperty("HSA_CHARGES"))
+	check("A 点睛晋升固定发放1次", Num(A:GetProperty("HSA_G_DIANJING")) == 1, A:GetProperty("HSA_G_DIANJING"))
+	check("B(研墨3 起笔2 写意3" .. (pyr and " 金字塔2" or "") .. ") 建造次数=" .. wb, Num(B:GetProperty("HSA_CHARGES")) == wb, B:GetProperty("HSA_CHARGES"))
+	check("A 自在能力生效", AbilityCount(A, "ABILITY_HSA_ZIZAI") == 1)
+	check("B 未获得自在能力", AbilityCount(B, "ABILITY_HSA_ZIZAI") == 0)
+	check("B 起笔能力生效", AbilityCount(B, "ABILITY_HSA_QIBI") == 1)
+	local lvl = math.min(era, 9)
+	local eraOn = {}
+	for k = 1, 9 do if AbilityCount(A, "ABILITY_HONGSHAN_MOLIANG_ERA_" .. k) > 0 then eraOn[#eraOn + 1] = k end end
+	check("A 点睛时代能力只开第 " .. lvl .. " 档", #eraOn == 1 and eraOn[1] == lvl, table.concat(eraOn, ","))
+	local sources = 0
+	for _, u in ipairs(Moliangs(player)) do
+		if u:GetID() ~= B:GetID() and HasPromo(u, "DICHEN") and Dist(u:GetX(), u:GetY(), B:GetX(), B:GetY()) == 1 then sources = sources + 1 end
+	end
+	if sources == 0 then
+		skip("涤尘光环", "B 旁边没有带涤尘的墨魉（单位被移动过）")
+	else
+		local bitsOn = 0
+		for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do if AbilityCount(B, "ABILITY_HSA_DUST_" .. n) > 0 then bitsOn = bitsOn + n end end
+		check("涤尘光环: B 相邻 " .. sources .. " 个来源，获得 +" .. sources, Num(B:GetProperty("HSA_DUST_COUNT")) == sources and bitsOn == sources,
+			"计数属性 " .. tostring(B:GetProperty("HSA_DUST_COUNT")) .. " 能力合计 " .. bitsOn)
+	end
+	local base = {}
+	for id in tostring(GetBoard(player, "HSAT_FREE_BASE") or ""):gmatch("%d+") do base[tonumber(id)] = true end
+	local new = {}
+	for _, id in ipairs(FreeIDs(player)) do if not base[id] then new[#new + 1] = id end end
+	local discNow = Num(player:GetProperty("HSA_DISCOVERY_MOLIANG"))
+	local want = 1 + ((Num(GetBoard(player, "HSAT_DISC_BASE")) == 0 and discNow == 1) and 1 or 0)
+	check("写意 在首都送1个免维护墨魉" .. (want == 2 and "（期间还发现了自然奇观，共应 2 个）" or ""), #new == want, "新增免费墨魉 " .. #new .. " 个")
+	for _, u in ipairs(Moliangs(player)) do
+		if u:GetProperty("HSA_INIT") ~= 1 then
+			warn("墨魉#" .. u:GetID() .. " 自带地形/奇观加速/落款能力", "尚未完成原 mod 初始化（HSA_INIT ~= 1），跳过以免与刚生成事件竞态")
+		else
+			check("墨魉#" .. u:GetID() .. " 自带地形/奇观加速/落款能力",
+				AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_TERRAIN") > 0 and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_WONDER") > 0 and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_SIGNOFF") > 0)
+		end
+	end
+end
+
+-- 相邻格上「已完工的世界奇观」：读不出时返回 nil
+local function CompletedWonderTile(a)
+	if S(function() return a:GetDistrictType() end, -1) ~= WONDER_DISTRICT then return false end
+	if S(function() return a:IsWonderComplete() end, false) == true then return true end
+	if a:GetProperty("HSA_FINISHED_WONDER") ~= nil then return true end
+	local w = S(function() return a:GetWonderType() end, -1)
+	local c = S(function() return Cities.GetPlotPurchaseCity(a) end)
+	if w and w >= 0 and c then return S(function() return c:GetBuildings():HasBuilding(w) end, false) == true end
+	return nil
+end
+
+local function CheckManor(pid, player, setupTurn, turn)
+	local yyzPlot = GetBoard(player, "HSAT_YYZ_PLOT")
+	local pendingPlacement = setupTurn and yyzPlot and GetBoard(player, "HSAT_YYZ_VERIFIED") == nil
+	local found = false
+	local capID = S(function() return Capital(player):GetID() end, -1)
+	for _, city in player:GetCities():Members() do
+		local cp = Map.GetPlot(city:GetX(), city:GetY())
+		local complete, adj, unsure, baseYield = 0, 0, false, 0
+		local list, how = DistrictsOf(city)
+		for _, d in ipairs(list) do
+			if d:GetType() == YYZ then
+				local p = Map.GetPlot(d:GetX(), d:GetY())
+				if pendingPlacement and p:GetIndex() == yyzPlot and IsDistrictComplete(d) and city:GetID() == capID then found = true end
+				if IsDistrictComplete(d) then
+					complete = complete + 1
+					local h = S(function() return p:IsRiver() end, false) and 1 or 0
+					for dir = 0, 5 do
+						local a = Map.GetAdjacentPlot(p:GetX(), p:GetY(), dir)
+						if a then
+							if a:IsMountain() then h = h + 1 end
+							if a:IsNaturalWonder() then h = h + 2
+							else
+								local done = CompletedWonderTile(a)
+								if done == true then h = h + 2 elseif done == nil then unsure = true end
+							end
+						end
+					end
+					adj = adj + h
+					if not IsDistrictPillaged(d) then
+						baseYield = baseYield + ManorBaseYield(AppealHousing(S(function() return p:GetAppeal() end, 0)))
+						local strategic, seen = 0, {}
+						for _, q in ipairs(CityPlots(city)) do
+							local r = Extracted(player, q)
+							if r and RES_CLASS[r] == "RESOURCECLASS_STRATEGIC" and not seen[r] then seen[r] = true; strategic = strategic + 1 end
+						end
+						check("缘缘庄@" .. p:GetX() .. "," .. p:GetY() .. " 区域生产力 >= 开采的战略资源种类 " .. strategic, Bits(p, "HSA_DT_PROD", 5) >= strategic, Bits(p, "HSA_DT_PROD", 5))
+					end
+				end
+			end
+		end
+		if complete > 0 then
+			local house = Bits(cp, "HSA_HOUSE", 6)
+			check(CityName(city) .. " 缘缘庄宜居度 = 已完工数 " .. complete, Bits(cp, "HSA_YYZ_AMENITY", 6) == complete, Bits(cp, "HSA_YYZ_AMENITY", 6))
+			if unsure then
+				check(CityName(city) .. " 缘缘庄相邻住房 >= 山+河+2x自然奇观+2x已完工奇观 = " .. adj .. "（有奇观格读不出完工状态）", house >= adj, house)
+			else
+				check(CityName(city) .. " 缘缘庄相邻住房 = 山+河+2x自然奇观+2x已完工奇观 = " .. adj, house == adj, house)
+			end
+			local isCap = S(function() return city:IsCapital() end, false) == true
+			local feud = S(function() return player:GetCulture():HasCivic(FEUDALISM) end, false) == true
+			local res, lux, seen = 0, 0, {}
+			for _, q in ipairs(CityPlots(city)) do
+				local r = Extracted(player, q)
+				if r and not seen[r] then seen[r] = true; res = res + 1; if RES_CLASS[r] == "RESOURCECLASS_LUXURY" then lux = lux + 1 end end
+			end
+			local wantGrow = feud and math.min(31, res * (isCap and 2 or 1)) or 0
+			check(CityName(city) .. " 人口增长位 = 资源种类 " .. res .. (isCap and " x2(首都)" or ""), Bits(cp, "HSA_GROW", 5) == wantGrow, Bits(cp, "HSA_GROW", 5))
+			local urb = S(function() return player:GetCulture():HasCivic(URBANIZATION) end, false) == true
+			if urb and lux > 0 then
+				local each = 0.1 * city:GetPopulation() * lux * (isCap and 2 or 1)
+				for _, y in ipairs(YIELDS) do
+					if y.key == "GOLD" or y.key == "SCIENCE" or y.key == "CULTURE" or y.key == "FAITH" then
+						check(CityName(city) .. " 城市化奢侈品加成 " .. y.key .. " >= " .. math.floor(each + 0.5), Bits(cp, y.prefix, 20) >= math.floor(each + 0.5), Bits(cp, y.prefix, 20))
+					end
+				end
+			else
+				skip(CityName(city) .. " 城市化奢侈品加成", urb and "本城没有已开采的奢侈品" or "未解锁城市化")
+			end
+		end
+		cp:SetProperty("HSAT_MANOR_BASE_YIELD", baseYield)
+		if #list == 0 and how == "逐格" then warn(CityName(city) .. " 区域枚举", "三种方式都没读到区域（城市可能确实没有区域）") end
+	end
+	if pendingPlacement then
+		if found then
+			check("自动放置的缘缘庄已在首都完工", true); SetBoard(player, "HSAT_YYZ_VERIFIED", turn)
+		elseif turn >= setupTurn + 2 then
+			check("自动放置的缘缘庄已在首都完工", false, "两回合内没看到完工的缘缘庄：CreateIncompleteDistrict 可能未生效，请手动建一座（可用作弊菜单秒完成）")
+			SetBoard(player, "HSAT_YYZ_VERIFIED", -turn)
+		end
+	end
+end
+
+local function CheckCityBits(pid, player)
+	for _, city in player:GetCities():Members() do
+		local cp = Map.GetPlot(city:GetX(), city:GetY())
+		local sci = S(function() return city:GetYield(YieldIndex("SCIENCE")) end)
+		if type(sci) ~= "number" then
+			skip(CityName(city) .. " 壤流不息", "读不到城市科技值")
+		else
+			local food, prod = Bits(cp, "HSA_Y_FOOD", 20), Bits(cp, "HSA_Y_PROD", 20)
+			local manor = Num(cp:GetProperty("HSAT_MANOR_BASE_YIELD"))
+			local wantF, wantP = math.floor(sci * 0.1 + 0.5), math.floor(sci * 0.1 + manor + 0.5)
+			-- 原 mod 先读科技再写位值，位值本身会改变科技值，所以允许取整差 1，但期望 >=1 时不许为 0
+			check(CityName(city) .. " 壤流不息: 脚本粮食 ≈ 科技10%（下界 " .. math.max(0, wantF - 1) .. "）", food >= wantF - 1 and (wantF < 1 or food >= 1), string.format("粮 %d，科技 %.1f", food, sci))
+			check(CityName(city) .. " 壤流不息+缘缘庄: 脚本生产力 ≈ 科技10% + 缘缘庄基础产出（下界 " .. math.max(0, wantP - 1) .. "）", prod >= wantP - 1 and (wantP < 1 or prod >= 1), string.format("产 %d，缘缘庄 %d", prod, manor))
+		end
+	end
+end
+
+-- 首座奇观：独立记录本局第一次看到的己方在建奇观（此前没有己方已建成奇观）
+local function OwnWonderCount(player)
+	local n = 0
+	for _, c in player:GetCities():Members() do
+		for r in GameInfo.Buildings() do if IsWonderRow(r) and S(function() return c:GetBuildings():HasBuilding(r.Index) end, false) then n = n + 1 end end
+	end
+	return n
+end
+local function CheckDiscount(pid, player)
+	if not IsSi(pid) then skip("奇观抵扣", "领袖不是祀"); return end
+	local reserved = player:GetProperty("HSA_FIRST_WONDER_PROJECT")
+	if type(reserved) == "string" then reserved = reserved:match(":(.+)$") or reserved; if reserved == "" then reserved = nil end else reserved = nil end
+	local firstSeen = GetBoard(player, "HSAT_FIRST_SEEN")
+	local any = false
+	for _, city in player:GetCities():Members() do
+		local q = city:GetBuildQueue()
+		local curB = S(function() return q:CurrentlyBuilding() end)
+		local row = curB and GameInfo.Buildings[curB]
+		if IsWonderRow(row) then
+			any = true
+			if firstSeen == nil and OwnWonderCount(player) == 0 and player:GetProperty("HSA_FIRST_WONDER_DONE") ~= 1 then
+				firstSeen = row.BuildingType
+				SetBoard(player, "HSAT_FIRST_SEEN", firstSeen)
+				log("INFO 本局第一座在建世界奇观: " .. firstSeen)
+			end
+			local first = firstSeen == row.BuildingType
+			check(row.BuildingType .. (first and " 是首座奇观，原 mod 应为它保留额外 50%" or " 不是首座奇观"), (reserved == row.BuildingType) == first,
+				"原 mod 保留项 " .. tostring(reserved) .. "，自检记录的首座 " .. tostring(firstSeen) .. "（首座被别国抢建时保留会顺延，属正常）")
+			local base = WonderBaseCost(q, row)
+			local mine = reserved == row.BuildingType
+			local want = math.min(base - 1, math.floor(base * (mine and 0.70 or 0.20) + 0.5))
+			local got = city:GetProperty("HSA_WONDER_DISCOUNT_" .. row.BuildingType)
+			check(CityName(city) .. " " .. row.BuildingType .. " 抵扣 " .. (mine and "首座70%" or "20%") .. " = " .. want, got == want, "实际 " .. tostring(got) .. "，造价 " .. base)
+		end
+	end
+	if not any then skip("奇观抵扣", "本回合没有城市在建世界奇观") end
+end
+
+local function CheckBoosts(pid, player)
+	local st = boostState[pid] or { built = {} }
+	boostState[pid] = st
+	local now = BoostSets(player)
+	if #st.built > 0 then
+		local n = #st.built
+		for _, w in ipairs(st.built) do
+			local row = GameInfo.Buildings[w]
+			check(row.BuildingType .. " 建成后已走尤里卡+鼓舞流程（HSA_W 标记）", player:GetProperty("HSA_W_" .. w) == 1, player:GetProperty("HSA_W_" .. w))
+		end
+		if st.snap then
+			local newT, newC = {}, {}
+			for i in pairs(now.t) do if not st.snap.t[i] then newT[#newT + 1] = GameInfo.Technologies[i].TechnologyType end end
+			for i in pairs(now.c) do if not st.snap.c[i] then newC[#newC + 1] = GameInfo.Civics[i].CivicType end end
+			local wantT, wantC = math.min(n, st.snap.candT), math.min(n, st.snap.candC)
+			check(n .. " 座奇观建成后新增尤里卡 >= " .. wantT .. "（候选 " .. st.snap.candT .. "；请与 Lua.log 里原 mod 的 wonder Eureka 行对照）", #newT >= wantT, table.concat(newT, ","))
+			check(n .. " 座奇观建成后新增鼓舞 >= " .. wantC .. "（候选 " .. st.snap.candC .. "；请与 wonder Inspiration 行对照）", #newC >= wantC, table.concat(newC, ","))
+		else
+			skip("奇观建成后的尤里卡与鼓舞数量", "没有建成前的快照（读档后第一次检查）")
+		end
+		st.built = {}
+	end
+	st.snap = now
+end
+
+local function CheckPyramids(pid, player)
+	local has = false
+	if PYRAMIDS then for _, c in player:GetCities():Members() do if S(function() return c:GetBuildings():HasBuilding(PYRAMIDS) end, false) then has = true end end end
+	if not has then skip("金字塔使研墨+2", "没有金字塔"); return end
+	local n = 0
+	for _, u in ipairs(Moliangs(player)) do
+		if HasPromo(u, "YANMO") then n = n + 1; check("墨魉#" .. u:GetID() .. " 研墨+金字塔 额外2次", Num(u:GetProperty("HSA_G_PYRAMIDS")) == 2, u:GetProperty("HSA_G_PYRAMIDS")) end
+	end
+	if n == 0 then skip("金字塔使研墨+2", "没有带研墨的墨魉") end
+end
+
+local trainEvents = false
+local function Bookkeeping(pid, player)
+	if not trainEvents then skip("训练/购买记账", "没有训练或购买完成事件，界面端只做成对造价检查"); return end
+	SetBoard(player, "HSAT_TRAIN_EVENTS", 1)
+	log("INFO 训练/购买的墨魉累计 " .. Num(GetBoard(player, "HSAT_TRAINED_N")) .. " 个")
+end
+
+local pending = {}
+local function TurnChecks(pid, processed)
+	local player = Players[pid]
+	local turn = Game.GetCurrentGameTurn()
+	log("==== 回合 " .. turn .. " 检查 (玩家 " .. pid .. ") ====")
+	RunGroup("回合时序", function()
+		check("原 mod 已先完成本回合处理（HSA_LAST_TURN = " .. turn .. "）", processed,
+			not processed and "等了 30 次事件回放仍未见原 mod 处理本回合（原 mod 脚本可能没加载）" or nil)
+	end)
+	if not processed then
+		for _, n in ipairs({ "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益", "奇观抵扣", "奇观尤里卡鼓舞", "金字塔研墨" }) do
+			RunGroup(n, function() skip("本回合检查", "原 mod 未处理本回合，不用旧状态做断言") end)
+		end
+		Status("回合 " .. turn)
+		return
+	end
+	local board = Board(player)
+	if not board or board:GetProperty("HSAT_SWAP_CHECKED") == nil then
+		if board then board:SetProperty("HSAT_SWAP_CHECKED", turn) end
+		RunGroup("开局换墨魉", CheckStartSwap, pid, player, turn)
+	end
+	local setupTurn = GetBoard(player, "HSAT_SETUP_TURN")
+	if setupTurn and turn >= setupTurn + 1 and GetBoard(player, "HSAT_CHARGES_DONE") == nil then
+		RunGroup("晋升与建造次数", CheckCharges, pid, player)
+		SetBoard(player, "HSAT_CHARGES_DONE", turn)
+	end
+	RunGroup("缘缘庄", CheckManor, pid, player, setupTurn, turn)
+	RunGroup("城市脚本收益", CheckCityBits, pid, player)
+	RunGroup("奇观抵扣", CheckDiscount, pid, player)
+	RunGroup("奇观尤里卡鼓舞", CheckBoosts, pid, player)
+	RunGroup("金字塔研墨", CheckPyramids, pid, player)
+	RunGroup("造价记账", Bookkeeping, pid, player)
+	Status("回合 " .. turn)
+end
+local function TryRun(pid, force)
+	local p = pending[pid]
+	if not p then return end
+	local processed = Players[pid]:GetProperty("HSA_LAST_TURN") == p.turn
+	if not processed and not force then return end
+	pending[pid] = nil
+	TurnChecks(pid, processed)
+end
+
+-- D. 界面端请求 -------------------------------------------------------------
+local function Handler(name, fn)
+	local ev = GameEvents and GameEvents[name]
+	if not ev then log("ERROR 无法挂载请求 " .. name); return end
+	ev.Add(function(pid, params)
+		if type(params) ~= "table" or not IsHumanHS(pid) then return end
+		local player = Players[pid]
+		local prev = cur; cur = "界面请求"
+		local ok, err = pcall(fn, pid, player, params)
+		if not ok then Record("FAIL", name .. " 出错", err) end
+		SetBoard(player, "HSAT_RESULT", ok and "ok" or ("error: " .. tostring(err)))
+		SetBoard(player, "HSAT_ACK", params.Seq)
+		cur = prev
+	end)
+end
+local function EnemyPlayer()
+	for i = 0, 63 do
+		local p = Players[i]
+		if p and S(function() return p:IsBarbarian() end, false) then return i, "蛮族" end
+	end
+	for i = 0, 63 do
+		local c = PlayerConfigurations[i]
+		if Players[i] and c and S(function() return c:GetCivilizationLevelTypeName() end) == "CIVILIZATION_LEVEL_FREE_CITIES" then return i, "自由城邦" end
+	end
+end
+local function KillTagged(player)
+	local toKill = {}
+	for i = 0, 63 do
+		local p = Players[i]
+		local units = p and S(function() return p:GetUnits() end)
+		if units then
+			for _, u in units:Members() do
+				if u:GetProperty("HSAT_TARGET") == 1 then toKill[#toKill + 1] = u end
+			end
+		end
+	end
+	for _, u in ipairs(Moliangs(player)) do
+		if u:GetProperty("HSAT_ROLE") == "C" then toKill[#toKill + 1] = u end
+	end
+	for _, u in ipairs(toKill) do pcall(function() UnitManager.Kill(u, false) end) end
+end
+local function MoveAway(pid, x, y)
+	local site = Map.GetPlot(x, y)
+	if not site then return end
+	local seen, list = {}, {}
+	local function add(u)
+		if Alive(u) and not seen[u:GetID()] then seen[u:GetID()] = true; list[#list + 1] = u end
+	end
+	for _, u in ipairs(UnitsOn(site)) do add(u) end
+	local units = Players[pid] and S(function() return Players[pid]:GetUnits() end)
+	if units then
+		for _, u in units:Members() do
+			if u:GetX() == x and u:GetY() == y then add(u) end
+		end
+	end
+	local avoid = { [site:GetIndex()] = true }
+	local function fallbackPlot()
+		for r = 1, 5 do
+			for dx = -r, r do
+				for dy = -r, r do
+					local q = Map.GetPlot(x + dx, y + dy)
+					if q and not avoid[q:GetIndex()] and not q:IsWater() and not q:IsMountain() and not q:IsNaturalWonder() then
+						local hasMil = false
+						for _, other in ipairs(UnitsOn(q)) do if IsMilitary(other) then hasMil = true; break end end
+						if not hasMil then return q end
+					end
+				end
+			end
+		end
+	end
+	for _, u in ipairs(list) do
+		if u:GetOwner() == pid and IsMilitary(u) then
+			local q = Pick(x, y, 2, function() return true end, avoid) or Pick(x, y, 5, function() return true end, avoid) or fallbackPlot()
+			if q then pcall(function() UnitManager.PlaceUnit(u, q:GetX(), q:GetY()) end) end
+		end
+	end
+end
+
+Handler("HSAT_Ping", function() end)
+
+Handler("HSAT_SpawnTargets", function(pid, player, p)
+	KillTagged(player)
+	for _, k in ipairs({ "T1", "T2", "T3", "C" }) do SetBoard(player, "HSAT_" .. k, -1) end
+	SetBoard(player, "HSAT_T3_CLEAR", 0)
+	local A, B = FindUnit(pid, GetBoard(player, "HSAT_UNIT_A")), FindUnit(pid, GetBoard(player, "HSAT_UNIT_B"))
+	if not (A and B) then error("测试墨魉 A/B 不存在") end
+	local enemy, kind = EnemyPlayer()
+	SetBoard(player, "HSAT_ENEMY", enemy or -1)
+	if not enemy then log("WARN 刷靶子: 没有蛮族或自由城邦玩家，无法测试攻击"); return end
+	for _, u in ipairs({ A, B }) do
+		pcall(function() u:SetDamage(0) end)
+		pcall(function() UnitManager.RestoreMovement(u) end)
+		pcall(function() UnitManager.RestoreUnitAttacks(u) end)
+	end
+	local ax, ay, bx, by = A:GetX(), A:GetY(), B:GetX(), B:GetY()
+	local used = {}
+	local function d(q, x, y) return Dist(x, y, q:GetX(), q:GetY()) end
+	local function spawn(key, cx, cy, radius, pred, strict)
+		local q = Pick(cx, cy, radius, pred, used, strict)
+		if not q then return nil end
+		used[q:GetIndex()] = true
+		local unitType = GameInfo.Units["UNIT_PIKEMAN"] and "UNIT_PIKEMAN" or "UNIT_SPEARMAN"
+		local u = PlaceAt(enemy, unitType, q)
+		if u then u:SetProperty("HSAT_TARGET", 1); SetBoard(player, "HSAT_" .. key, u:GetID()) end
+		return u, q
+	end
+	spawn("T1", ax, ay, 1, function(q) return d(q, ax, ay) == 1 and d(q, bx, by) >= 2 end)
+	local t2 = spawn("T2", bx, by, 1, function(q) return d(q, bx, by) == 1 and d(q, ax, ay) >= 2 end)
+	-- T3：距 A 恰好 2 格、距 B 至少 2 格（最好恰好 2 格），且 A 与它之间有一格平地无地貌（不挡视线）
+	local function clearBetween(q)
+		for dir = 0, 5 do
+			local m = Map.GetAdjacentPlot(ax, ay, dir)
+			if m and d(q, m:GetX(), m:GetY()) == 1 and IsOpen(m) then return true end
+		end
+		return false
+	end
+	local t3, q3 = spawn("T3", ax, ay, 2, function(q) return d(q, ax, ay) == 2 and d(q, bx, by) >= 2 and clearBetween(q) end,
+		function(q) return d(q, bx, by) == 2 end)
+	SetBoard(player, "HSAT_T3_CLEAR", (t3 and q3 and clearBetween(q3)) and 1 or 0)
+	if t2 then
+		local qc = Pick(t2:GetX(), t2:GetY(), 1, function(q) return d(q, t2:GetX(), t2:GetY()) == 1 and d(q, ax, ay) >= 2 end, used)
+		if qc then
+			local C = PlaceAt(pid, "UNIT_HONGSHAN_MOLIANG", qc)
+			if C then
+				C:SetProperty("HSAT_ROLE", "C")
+				pcall(function() UnitManager.RestoreMovement(C) end)
+				SetBoard(player, "HSAT_C", C:GetID())
+			end
+		end
+	end
+	log(string.format("INFO 靶子(%s): A@%d,%d B@%d,%d T1=%s T2=%s T3=%s C=%s", kind, ax, ay, bx, by,
+		tostring(GetBoard(player, "HSAT_T1")), tostring(GetBoard(player, "HSAT_T2")), tostring(GetBoard(player, "HSAT_T3")), tostring(GetBoard(player, "HSAT_C"))))
+end)
+
+Handler("HSAT_SetMoves", function(pid, player, p)
+	local u = FindUnit(pid, p.UnitID)
+	if not u then error("单位不存在") end
+	if Num(p.Moves) == 0 then UnitManager.FinishMoves(u) else UnitManager.RestoreMovement(u) end
+end)
+
+Handler("HSAT_ClearTile", function(pid, player, p) MoveAway(pid, p.X, p.Y) end)
+
+Handler("HSAT_PlaceMoliang", function(pid, player, p)
+	SetBoard(player, "HSAT_PLACED", -1)
+	local site = Map.GetPlot(p.X, p.Y)
+	if not site then error("地块不存在") end
+	MoveAway(pid, p.X, p.Y)   -- 同格不能叠两个军事单位
+	local u = PlaceAt(pid, "UNIT_HONGSHAN_MOLIANG", site)
+	if not u then error("InitUnit 失败") end
+	if u:GetX() ~= p.X or u:GetY() ~= p.Y then
+		pcall(function() UnitManager.Kill(u, false) end)
+		local blockers = {}
+		for _, b in ipairs(UnitsOn(site)) do
+			blockers[#blockers + 1] = string.format("owner=%s,type=%s", tostring(b:GetOwner()), tostring(b:GetType()))
+		end
+		error("InitUnit 回退到 " .. u:GetX() .. "," .. u:GetY() .. "（目标 " .. p.X .. "," .. p.Y .. " 占用: " .. (#blockers > 0 and table.concat(blockers, ";") or "无") .. "）")
+	end
+	u:SetProperty("HSAT_ROLE", p.Role or "TEST")
+	SetBoard(player, "HSAT_PLACED", u:GetID())
+end)
+
+Handler("HSAT_SetCharges", function(pid, player, p)
+	local u = FindUnit(pid, p.UnitID)
+	if not u then error("单位不存在") end
+	u:SetProperty("HSA_CHARGES", Num(p.Charges))
+end)
+
+Handler("HSAT_CostProbe", function(pid, player, p)
+	local city = player:GetCities():FindID(p.CityID)
+	local row = GameInfo.Buildings[p.WonderID]
+	if not (city and row) then error("城市或奇观不存在") end
+	SetBoard(player, "HSAT_COST_G", WonderBaseCost(city:GetBuildQueue(), row))
+end)
+
+Handler("HSAT_Cleanup", function(pid, player, p)
+	KillTagged(player)
+	if Num(p.Done) == 1 then SetBoard(player, "HSAT_ATTACK_DONE", Game.GetCurrentGameTurn()) end
+end)
+
+Handler("HSAT_Mark", function(pid, player, p)
+	for _, kv in ipairs({ { p.Key, p.Value }, { p.K2, p.V2 }, { p.K3, p.V3 }, { p.K4, p.V4 }, { p.K5, p.V5 } }) do
+		if type(kv[1]) == "string" and kv[1]:find("^HSAT_") then SetBoard(player, kv[1], kv[2]) end
+	end
+end)
+
+-- E. 事件挂载 -------------------------------------------------------------
+RunGroup("数据库", DBChecks)
+Status("数据库检查后")
+
+local function OnCityAdded(pid)
+	if not IsHumanHS(pid) then return end
+	local player = Players[pid]
+	local board, cap = Board(player)
+	if not board or board:GetProperty("HSAT_SETUP_TURN") ~= nil then return end
+	if board:GetProperty("HSAT_SETUP_STARTED") ~= nil then
+		-- 上次搭建中途中断：不重复发资源和单位，按现状收尾
+		RunGroup("场景搭建", function() check("场景搭建上次已完成", false, "上次搭建中途中断，按现有单位继续，缺的部分会在相应检查里记为 SKIP") end)
+	else
+		board:SetProperty("HSAT_SETUP_STARTED", Game.GetCurrentGameTurn())
+		RunGroup("场景搭建", Setup, pid, player, cap, board)
+	end
+	if not (FindUnit(pid, board:GetProperty("HSAT_UNIT_A")) and FindUnit(pid, board:GetProperty("HSAT_UNIT_B"))) then board:SetProperty("HSAT_PROMO_FAIL", 1) end
+	if board:GetProperty("HSAT_PROMO_FAIL") == nil then board:SetProperty("HSAT_PROMO_FAIL", 1) end
+	board:SetProperty("HSAT_SETUP_TURN", Game.GetCurrentGameTurn())
+	Status("搭建后")
+end
+local function OnBuilt(pid, cityID, buildingID, plotID, original)
+	if not IsHumanHS(pid) or original == false or original == 0 then return end
+	local row = GameInfo.Buildings[buildingID]
+	if IsWonderRow(row) then
+		boostState[pid] = boostState[pid] or { built = {} }
+		table.insert(boostState[pid].built, row.Index)
+	end
+end
+local function CountTrained(pid)
+	if not IsHumanHS(pid) then return end
+	local player = Players[pid]
+	SetBoard(player, "HSAT_TRAINED_N", Num(GetBoard(player, "HSAT_TRAINED_N")) + 1)
+	log("INFO 记账: 训练或购买了 1 个墨魉，累计 " .. Num(GetBoard(player, "HSAT_TRAINED_N")))
+end
+
+if Events.CityAddedToMap then Events.CityAddedToMap.Add(OnCityAdded) else log("ERROR 没有 Events.CityAddedToMap，场景不会搭建") end
+if GameEvents.BuildingConstructed then GameEvents.BuildingConstructed.Add(OnBuilt) else log("ERROR 没有 GameEvents.BuildingConstructed") end
+if Events.CityProductionCompleted and Events.CityMadePurchase then
+	trainEvents = true
+	Events.CityProductionCompleted.Add(function(pid, cityID, orderType, unitType, canceled)
+		if orderType == 0 and unitType == UNIT_ML and canceled ~= true then CountTrained(pid) end
+	end)
+	Events.CityMadePurchase.Add(function(pid, cityID, x, y, purchaseType, objectType)
+		local isUnit = EventSubTypes == nil or purchaseType == EventSubTypes.UNIT
+		if isUnit and (objectType == UNIT_ML or (ML_HASH ~= nil and objectType == ML_HASH)) then CountTrained(pid) end
+	end)
+else
+	log("WARN 没有训练/购买完成事件，造价只做成对检查")
+end
+if Events.PlayerTurnActivated then
+	Events.PlayerTurnActivated.Add(function(pid, first)
+		if not (first and IsHumanHS(pid)) then return end
+		local old = pending[pid]
+		if old and old.turn ~= Game.GetCurrentGameTurn() then
+			local prev = cur; cur = "回合时序"
+			check("回合 " .. old.turn .. " 原 mod 已处理", false, "整个回合都没等到原 mod 处理，也没有足够的事件回放来超时")
+			cur = prev
+		end
+		pending[pid] = { n = 0, turn = Game.GetCurrentGameTurn() }
+		TryRun(pid, Events.GameCoreEventPlaybackComplete == nil)
+	end)
+else
+	log("ERROR 没有 Events.PlayerTurnActivated，回合检查不会运行")
+end
+if Events.GameCoreEventPlaybackComplete then
+	Events.GameCoreEventPlaybackComplete.Add(function()
+		for pid, p in pairs(pending) do p.n = p.n + 1; TryRun(pid, p.n > 30) end
+	end)
+else
+	log("WARN 没有 Events.GameCoreEventPlaybackComplete：原 mod 晚于本脚本时只记时序失败")
+end
+log("loaded " .. VERSION)

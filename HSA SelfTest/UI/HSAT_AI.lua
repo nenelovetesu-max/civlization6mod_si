@@ -1,0 +1,325 @@
+-- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-1
+-- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
+--   AI·外交文本   13 个外交 key 有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
+--   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
+--   AI·议程       AGENDA_HONGSHAN_CHILDLIKE 的绑定链
+--   AI·领袖登场   数据库绑定 + 本局是否有 AI 祀
+--   AI·宣战观察   （仅本局有 AI 祀）祀主动宣战只记 WARN，不判 FAIL
+--   AI·行动观察   （仅本局有 AI 祀）每 10 回合：第 10 回合起应已建城（判定）；墨魉个数与次数、
+--                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）
+-- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
+
+local VERSION = "selftest-ai-2"
+local function log(s) print("HSATEST: [UI] " .. tostring(s)) end
+local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
+local function Num(v) return tonumber(v) or 0 end
+local function Truthy(v) return v == true or v == 1 end
+local function Trim(s) s = tostring(s or ""); s = s:gsub("^%s+", ""); s = s:gsub("%s+$", ""); return s end
+
+-- 计数与分组 ----------------------------------------------------------------
+local total = { PASS = 0, FAIL = 0, SKIP = 0, WARN = 0 }
+local groups, ORDER = {}, {}
+local function G(name)
+	local g = groups[name]
+	if not g then g = { state = "未运行", PASS = 0, FAIL = 0, SKIP = 0, WARN = 0 }; groups[name] = g; ORDER[#ORDER + 1] = name end
+	return g
+end
+local cur = "未分组"
+local function Record(kind, name, detail)
+	local g = G(cur)
+	g[kind] = g[kind] + 1; total[kind] = total[kind] + 1
+	log(kind .. " [" .. cur .. "] " .. tostring(name) .. (detail ~= nil and (" | " .. tostring(detail)) or ""))
+end
+local function check(name, cond, detail) Record(cond and "PASS" or "FAIL", name, detail); return cond and true or false end
+local function skip(name, why) Record("SKIP", name, why) end
+local function warn(name, detail) Record("WARN", name, detail) end
+local function RunGroup(name, fn, ...)
+	local prev = cur; cur = name
+	local g = G(name); if g.state == "未运行" then g.state = "进行中" end
+	local ok, err = pcall(fn, ...)
+	if not ok then Record("FAIL", "脚本出错", err) end
+	if g.state == "进行中" then g.state = "已运行" end
+	cur = prev
+end
+local function Status(tag)
+	local parts = {}
+	for _, n in ipairs(ORDER) do
+		local g = groups[n]
+		parts[#parts + 1] = string.format("%s=%s(P%d F%d S%d W%d)", n, g.state, g.PASS, g.FAIL, g.SKIP, g.WARN)
+	end
+	log(string.format("STATUS 界面端·AI %s | PASS %d FAIL %d SKIP %d WARN %d | %s", tag or "", total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
+end
+for _, n in ipairs({ "AI·外交文本", "AI·宣战倾向", "AI·议程", "AI·领袖登场", "AI·宣战观察", "AI·行动观察" }) do G(n) end
+
+-- 常量与工具 ----------------------------------------------------------------
+local LEADER       = "LEADER_HONGSHAN_SI"
+local CIV          = "CIVILIZATION_HONGSHAN_ACADEMY"
+local TRAIT_LEADER = "TRAIT_LEADER_HONGSHAN_SI"
+local AGENDA       = "AGENDA_HONGSHAN_CHILDLIKE"
+local AGENDA_TRAIT = "TRAIT_AGENDA_HONGSHAN_CHILDLIKE"
+local WAR_LIST     = "HSA_SI_WAR_LIMITS"
+local WAR_ITEMS    = { "DIPLOACTION_DECLARE_SURPRISE_WAR", "DIPLOACTION_DECLARE_FORMAL_WAR", "DIPLOACTION_DECLARE_WAR_MINOR_CIV" }
+
+local function Rows(tbl, pred)
+	local ok, t = pcall(function() return GameInfo[tbl] end)
+	if not ok or t == nil then return nil, "GameInfo 里没有表 " .. tbl end
+	local out = {}
+	local ok2, err = pcall(function() for r in t() do if pred == nil or pred(r) then out[#out + 1] = r end end end)
+	if not ok2 then return nil, "遍历 " .. tbl .. " 出错: " .. tostring(err) end
+	return out
+end
+local function Row(tbl, key) return S(function() return GameInfo[tbl][key] end) end
+local function HasCJK(s) return type(s) == "string" and s:find("[\228-\233][\128-\191][\128-\191]") ~= nil end
+local function Translated(k) local s = Locale.Lookup(k); return s ~= k and s ~= "", s end
+local function BadText(s)
+	if type(s) ~= "string" or s == "" then return "空" end
+	if s:find("LOC_", 1, true) then return "含未翻译键" end
+	if s:find("{%d+_") or s:find("{%d+}") then return "含未替换参数" end
+	if s:find("%[ICON_[^%]]*$") then return "图标标记未闭合" end
+	return nil
+end
+
+-- 1. 外交文本 ----------------------------------------------------------------
+local DIPLO = {
+	{ "FIRST_MEET", "ANY" }, { "GREETING", "ANY" },
+	{ "KUDO", "REASON_ANY" }, { "WARNING", "REASON_ANY" },
+	{ "DECLARE_WAR_FROM_AI", "ANY" }, { "DECLARE_WAR_FROM_HUMAN", "ANY" },
+	{ "DEFEAT_FROM_HUMAN", "ANY" },
+	{ "ACCEPT_MAKE_DEAL_FROM_AI", "ANY" }, { "ACCEPT_MAKE_ALLIANCE_FROM_HUMAN", "ANY" },
+	{ "ACCEPT_DECLARE_FRIEND_FROM_HUMAN", "ANY" },
+	{ "DENOUNCE_FROM_AI", "ANY" }, { "MAKE_PEACE_FROM_AI", "ANY" }, { "MAKE_ALLIANCE_FROM_AI", "ANY" },
+}
+local function DiploKey(stmt, leader, sel) return "LOC_DIPLO_" .. stmt .. "_" .. leader .. "_" .. sel end
+-- FROM_AI   = 祀（AI）向玩家宣战时祀说的话
+-- FROM_HUMAN = 玩家向祀宣战时祀的反应
+local EXPECT = {
+	zh = { ai = "全力施为吧，管理员。战胜我，证明自己有向前走的资格。", human = "呆货。" },
+	en = { ai = nil, human = nil },
+}
+
+local function DiploChecks()
+	local tag = S(function() local l = Locale.GetCurrentLanguage(); return l and (l.Type or tostring(l)) end, "读不到")
+	-- 先看引擎报的语言；读不到时才用金币名称里有没有汉字来猜（某些 mod 会把它改成纯图标）
+	local lang = (tostring(tag):find("^zh") and "zh") or (HasCJK(Locale.Lookup("LOC_YIELD_GOLD_NAME")) and "zh" or "en")
+	log("INFO 当前语言判定 " .. lang .. "（Locale.GetCurrentLanguage=" .. tostring(tag) .. "）")
+
+	local bad, texts, notCJK = {}, {}, {}
+	for _, d in ipairs(DIPLO) do
+		local k = DiploKey(d[1], LEADER, d[2])
+		local s = Locale.Lookup(k)
+		texts[d[1]] = s
+		local why = (s == k) and "无译文" or BadText(s)
+		if why then bad[#bad + 1] = k .. "(" .. why .. ")" end
+		if lang == "zh" and s ~= k and not HasCJK(s) then notCJK[#notCJK + 1] = d[1] end
+		log("DIPLO " .. d[1] .. " | " .. tostring(s))
+	end
+	check("当前语言下 " .. #DIPLO .. " 个外交文本 key 都有译文且格式正常", #bad == 0, table.concat(bad, "; "))
+	if lang == "zh" then check("中文环境下外交文本都是中文（没被英文文件覆盖）", #notCJK == 0, table.concat(notCJK, ",")) end
+
+	local ai, hu = Trim(texts.DECLARE_WAR_FROM_AI), Trim(texts.DECLARE_WAR_FROM_HUMAN)
+	check("宣战 FROM_AI 与 FROM_HUMAN 文本不同", ai ~= hu, ai .. " / " .. hu)
+	local e = EXPECT[lang] or {}
+	if e.ai then check("DECLARE_WAR_FROM_AI（祀向你宣战）=「" .. e.ai .. "」", ai == e.ai, ai)
+	else skip("DECLARE_WAR_FROM_AI 精确比对", "未填 " .. lang .. " 期望原文") end
+	if e.human then check("DECLARE_WAR_FROM_HUMAN（你向祀宣战）=「" .. e.human .. "」", hu == e.human, hu)
+	else skip("DECLARE_WAR_FROM_HUMAN 精确比对", "未填 " .. lang .. " 期望原文") end
+	if lang == "zh" then
+		check("宣战两条没写反（呆货 不在 FROM_AI，管理员 不在 FROM_HUMAN）",
+			not ai:find("呆货", 1, true) and not hu:find("管理员", 1, true), "AI=" .. ai .. " / HUMAN=" .. hu)
+	else
+		check("宣战两条没写反（结构判断：FROM_HUMAN 是短句）", #hu < #ai, "AI " .. #ai .. " 字节 / HUMAN " .. #hu .. " 字节")
+	end
+
+	local bases, why = Rows("Leaders", function(r) return r.InheritFrom == "LEADER_DEFAULT" and r.LeaderType ~= LEADER end)
+	if not bases or #bases == 0 then skip("外交 key 命名模式对照", why or "没有原版领袖"); return end
+	for _, d in ipairs(DIPLO) do
+		local n, sample = 0, nil
+		for _, b in ipairs(bases) do
+			local k = DiploKey(d[1], b.LeaderType, d[2])
+			if Locale.Lookup(k) ~= k then n = n + 1; sample = sample or k end
+		end
+		-- 原版领袖都没单独写、但有通用版 _ANY_<选项> 时，说明引擎确实会查这条语句，祀的专属 key 照常生效
+		local generic = "LOC_DIPLO_" .. d[1] .. "_ANY_" .. d[2]
+		if n == 0 and Locale.Lookup(generic) ~= generic then
+			log("INFO 命名模式 " .. d[1] .. "/" .. d[2] .. " 原版领袖没有单独写，但有通用版 " .. generic .. "，祀的专属 key 应可生效")
+		elseif n == 0 then warn("命名模式 LOC_DIPLO_" .. d[1] .. "_<领袖>_" .. d[2], "没有任何原版领袖用这个格式，也没有通用版，引擎可能不读，需进外交界面实测")
+		else log("INFO 命名模式 " .. d[1] .. "/" .. d[2] .. " 有 " .. n .. " 位原版领袖使用，如 " .. sample) end
+	end
+end
+
+-- 2. 宣战倾向 SQL ------------------------------------------------------------
+local function AIWarChecks()
+	local types, why = Rows("AiListTypes", function(r) return r.ListType == WAR_LIST end)
+	if types == nil then skip("AI 名单表可读", why .. "（需实测）"); return end
+	check("AiListTypes 有 " .. WAR_LIST, #types == 1, #types .. " 行")
+
+	local lists = Rows("AiLists", function(r) return r.ListType == WAR_LIST end) or {}
+	local l = lists[1]
+	check("AiLists: " .. WAR_LIST .. " -> " .. TRAIT_LEADER .. " / DiplomaticActions",
+		#lists == 1 and l.LeaderType == TRAIT_LEADER and l.System == "DiplomaticActions",
+		l and (tostring(l.LeaderType) .. " / " .. tostring(l.System) .. "，共 " .. #lists .. " 行") or "无行")
+
+	local lt = Rows("LeaderTraits", function(r) return r.LeaderType == LEADER and r.TraitType == TRAIT_LEADER end)
+	if lt then check("LeaderTraits: " .. LEADER .. " 拥有 " .. TRAIT_LEADER .. "（否则名单挂不到祀身上）", #lt == 1, #lt .. " 行")
+	else skip("LeaderTraits 绑定", "读不到 LeaderTraits") end
+
+	local items, why2 = Rows("AiFavoredItems", function(r) return r.ListType == WAR_LIST end)
+	if items == nil then skip("AiFavoredItems", why2 .. "（需实测）"); return end
+	local got = {}
+	for _, r in ipairs(items) do got[r.Item] = r end
+	local hasDA = Rows("DiplomaticActions", function() return false end) ~= nil
+	for _, it in ipairs(WAR_ITEMS) do
+		local r = got[it]
+		check("AiFavoredItems " .. it .. " Favored=0 Value=0",
+			r ~= nil and not Truthy(r.Favored) and Num(r.Value) == 0,
+			r and ("Favored=" .. tostring(r.Favored) .. " Value=" .. tostring(r.Value)) or "无行")
+		if hasDA then check("Item 是真实存在的外交行动 " .. it, Row("DiplomaticActions", it) ~= nil)
+		else skip("Item 存在性 " .. it, "读不到 DiplomaticActions 表") end
+	end
+	check(WAR_LIST .. " 没有多余条目", #items == #WAR_ITEMS, #items .. " 行")
+
+	local others = Rows("AiLists", function(r) return r.LeaderType == TRAIT_LEADER and r.ListType ~= WAR_LIST end) or {}
+	local t = {}
+	for _, r in ipairs(others) do t[#t + 1] = tostring(r.ListType) .. "/" .. tostring(r.System) end
+	log("INFO 祀特性上的其它 AI 名单: " .. (#t > 0 and table.concat(t, ", ") or "无"))
+end
+
+-- 3. 议程 --------------------------------------------------------------------
+local function AgendaChecks()
+	local a = Row("Agendas", AGENDA)
+	if not check("Agendas 有 " .. AGENDA, a ~= nil) then return end
+	local okN = Translated(a.Name); local okD = Translated(a.Description)
+	check("议程名称/描述有译文", okN and okD, tostring(a.Name) .. " / " .. tostring(a.Description))
+
+	local ha = Rows("HistoricalAgendas", function(r) return r.LeaderType == LEADER end)
+	if ha then
+		local names = {}
+		for _, r in ipairs(ha) do names[#names + 1] = r.AgendaType end
+		check("HistoricalAgendas: " .. LEADER .. " -> " .. AGENDA .. "（唯一）", #ha == 1 and ha[1].AgendaType == AGENDA, table.concat(names, ","))
+	else skip("HistoricalAgendas", "读不到表") end
+
+	local at = Rows("AgendaTraits", function(r) return r.AgendaType == AGENDA end)
+	if at then
+		local hit = false
+		for _, r in ipairs(at) do if r.TraitType == AGENDA_TRAIT then hit = true end end
+		check("AgendaTraits: " .. AGENDA .. " -> " .. AGENDA_TRAIT, hit, #at .. " 行")
+	else skip("AgendaTraits", "读不到表") end
+
+	check("Traits 有 " .. AGENDA_TRAIT, Row("Traits", AGENDA_TRAIT) ~= nil)
+	local tm = Rows("TraitModifiers", function(r) return r.TraitType == AGENDA_TRAIT end) or {}
+	local missing, noText = {}, {}
+	for _, r in ipairs(tm) do
+		if Row("Modifiers", r.ModifierId) == nil then missing[#missing + 1] = r.ModifierId end
+		local ms = Rows("ModifierStrings", function(x) return x.ModifierId == r.ModifierId end)
+		if ms then
+			local ok = false
+			for _, x in ipairs(ms) do if Translated(x.Text) then ok = true end end
+			if not ok then noText[#noText + 1] = r.ModifierId end
+		end
+	end
+	check("议程特性挂了修正器且都存在", #tm > 0 and #missing == 0, #tm .. " 个，缺 [" .. table.concat(missing, ",") .. "]")
+	if #noText > 0 then warn("议程修正器没有可用的外交提示文本", table.concat(noText, ",")) end
+end
+
+-- 4. 领袖登场 ----------------------------------------------------------------
+local siAI = nil
+local function LeaderChecks()
+	local l = Row("Leaders", LEADER)
+	if not check("Leaders 有 " .. LEADER, l ~= nil) then return end
+	check(LEADER .. " 继承 LEADER_DEFAULT（AI 可用的普通领袖）", l.InheritFrom == "LEADER_DEFAULT", l.InheritFrom)
+	local cl = Rows("CivilizationLeaders", function(r) return r.LeaderType == LEADER end) or {}
+	check("CivilizationLeaders: " .. CIV .. " / " .. LEADER, #cl == 1 and cl[1].CivilizationType == CIV, #cl .. " 行")
+	local c = Row("Civilizations", CIV)
+	check(CIV .. " 是完整文明", c ~= nil and c.StartingCivilizationLevelType == "CIVILIZATION_LEVEL_FULL_CIV", c and c.StartingCivilizationLevelType)
+
+	local found, human = nil, nil
+	for _, pid in ipairs(S(function() return PlayerManager.GetAliveMajorIDs() end, {})) do
+		local cfg = PlayerConfigurations[pid]
+		if cfg and cfg:GetLeaderTypeName() == LEADER then found = pid; human = S(function() return Players[pid]:IsHuman() end, false) end
+	end
+	if found == nil then skip("本局 AI 祀", "本局没有祀，宣战观察不启用"); return end
+	if human then skip("本局 AI 祀", "本局祀是玩家，AI 组不适用"); return end
+	siAI = found
+	check("本局祀作为 AI 存活", true, "玩家 " .. found .. " 文明 " .. tostring(PlayerConfigurations[found]:GetCivilizationTypeName()))
+	local ok, agendas = pcall(function() return Players[found]:GetAgendaTypes() end)
+	if ok and type(agendas) == "table" then
+		local names, hit = {}, false
+		for _, t in ipairs(agendas) do
+			local r = GameInfo.Agendas[t]; names[#names + 1] = r and r.AgendaType or tostring(t)
+			if r and r.AgendaType == AGENDA then hit = true end
+		end
+		check("AI 祀运行时带着 " .. AGENDA, hit, table.concat(names, ","))
+	else
+		skip("AI 祀运行时议程", "GetAgendaTypes 不可用（需实测）")
+	end
+end
+
+-- 5. 宣战观察 ----------------------------------------------------------------
+local warCount = 0
+local function OnDeclareWar(a, b)
+	if siAI == nil or (a ~= siAI and b ~= siAI) then return end
+	log("INFO DiplomacyDeclareWar 原始参数 " .. tostring(a) .. ", " .. tostring(b))
+	if a ~= siAI then return end
+	warCount = warCount + 1
+	local prev = cur; cur = "AI·宣战观察"
+	warn("AI 祀主动宣战 第 " .. warCount .. " 次", "对象 " .. tostring(b) .. "，回合 " .. Game.GetCurrentGameTurn())
+	cur = prev
+end
+local function WarSnapshot()
+	if siAI == nil then return end
+	local at = {}
+	for _, pid in ipairs(S(function() return PlayerManager.GetAliveMajorIDs() end, {})) do
+		if pid ~= siAI and S(function() return Players[siAI]:GetDiplomacy():IsAtWarWith(pid) end, false) then at[#at + 1] = pid end
+	end
+	log("INFO 回合 " .. Game.GetCurrentGameTurn() .. " AI 祀交战对象: " .. (#at > 0 and table.concat(at, ",") or "无") .. "，累计主动宣战 " .. warCount)
+end
+
+-- 6. 行动观察 ----------------------------------------------------------------
+-- 计数来自 Hongshan_Gameplay.lua 写在 AI 玩家上的属性：HSA_AI_RUSH_CHARGES（AIRush）、
+-- HSA_AI_SIGNOFFS_FINISH / HSA_AI_SIGNOFFS_IDLE / HSA_AI_IDLE_TURNS（AI 落款）
+local settleChecked = false
+local function ActionSnapshot()
+	local p = Players[siAI]
+	local t = Game.GetCurrentGameTurn()
+	if p == nil or not S(function() return p:IsAlive() end, false) then skip("AI 祀行动", "AI 祀已不在场"); return end
+	local cities = Num(S(function() return p:GetCities():GetCount() end))
+	if not settleChecked and t >= 10 then
+		settleChecked = true
+		check("AI 祀第 10 回合前已建城", cities > 0, "回合 " .. t .. " 城市 " .. cities)
+	end
+	local ut = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"]
+	local charges = {}
+	if ut then
+		for _, u in p:GetUnits():Members() do
+			if S(function() return u:GetUnitType() end) == ut.Index then charges[#charges + 1] = Num(u:GetProperty("HSA_CHARGES")) end
+		end
+	end
+	local function P(k) return Num(S(function() return p:GetProperty(k) end)) end
+	log("INFO 回合 " .. t .. " AI 祀城市 " .. cities .. "，墨魉 " .. #charges .. " 个（次数 " .. (#charges > 0 and table.concat(charges, ",") or "-")
+		.. "），累计加速 " .. P("HSA_AI_RUSH_CHARGES") .. " 次，完工落款 " .. P("HSA_AI_SIGNOFFS_FINISH") .. " 次，闲置落款 "
+		.. P("HSA_AI_SIGNOFFS_IDLE") .. " 次，连续闲置 " .. P("HSA_AI_IDLE_TURNS") .. " 回合")
+end
+
+-- 挂载 ----------------------------------------------------------------------
+local ran = false
+local function RunAll()
+	if ran then return end
+	ran = true
+	RunGroup("AI·外交文本", DiploChecks)
+	RunGroup("AI·宣战倾向", AIWarChecks)
+	RunGroup("AI·议程", AgendaChecks)
+	RunGroup("AI·领袖登场", LeaderChecks)
+	if siAI then
+		if Events.DiplomacyDeclareWar then Events.DiplomacyDeclareWar.Add(OnDeclareWar); G("AI·宣战观察").state = "观察中"
+		else cur = "AI·宣战观察"; skip("宣战观察", "没有 Events.DiplomacyDeclareWar（需实测）"); cur = "未分组" end
+	end
+	Status("载入")
+end
+if Events.LoadScreenClose then Events.LoadScreenClose.Add(RunAll) else RunAll() end
+if Events.LocalPlayerTurnBegin then
+	Events.LocalPlayerTurnBegin.Add(function()
+		local t = Game.GetCurrentGameTurn()
+		if siAI and t % 10 == 0 then WarSnapshot(); RunGroup("AI·行动观察", ActionSnapshot); Status("回合 " .. t) end
+	end)
+end
+log("loaded " .. VERSION)

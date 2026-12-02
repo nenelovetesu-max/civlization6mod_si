@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameData>
+    <LocalizedText>
+        <Replace Tag="LOC_HSA_RETAINED_SITE_YIELDS" Language="zh_Hans_CN"><Text>地块保留[NEWLINE]{1_Yields}</Text></Replace>
+        <Replace Tag="LOC_HSA_RETAINED_SITE_YIELDS" Language="en_US"><Text>Retained yields[NEWLINE]{1_Yields}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_TITLE" Language="zh_Hans_CN"><Text>{1_Name} · 落款收益</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_TITLE" Language="en_US"><Text>{1_Name} · Sign Off</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_YIELDS" Language="zh_Hans_CN"><Text>基础产出[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_YIELDS" Language="en_US"><Text>Yields[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_POINTS" Language="zh_Hans_CN"><Text>每回合伟人点数[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_POINTS" Language="en_US"><Text>Great Person points per turn[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_WONDER_TITLE" Language="zh_Hans_CN"><Text>{1_Name} · 奇观产出</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_WONDER_TITLE" Language="en_US"><Text>{1_Name} · Yields</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_PLANNED_TITLE" Language="zh_Hans_CN"><Text>{1_Name} · 建成后产出</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_PLANNED_TITLE" Language="en_US"><Text>{1_Name} · Once built</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_TOTAL" Language="zh_Hans_CN"><Text>每回合产出[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_TOTAL" Language="en_US"><Text>Per turn[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_BASE" Language="zh_Hans_CN"><Text>基础产出 ×2：{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_BASE" Language="en_US"><Text>Base yields ×2: {1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_SI" Language="zh_Hans_CN"><Text>{1_Ability}：六项产出各 +{2_Num}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_SI" Language="en_US"><Text>{1_Ability}: +{2_Num} to each yield</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_RETAINED" Language="zh_Hans_CN"><Text>保留地块产出：{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_RETAINED" Language="en_US"><Text>Retained tile yields: {1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="zh_Hans_CN"><Text>此单元格不保留地块产出：未与自然奇观相邻，建造前也没有地形、地貌和资源以外的产出。</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="en_US"><Text>This tile keeps no tile yields: it is not next to a natural wonder and gave nothing beyond its terrain, feature and resource.</Text></Replace>
+        <Replace Tag="LOC_HSA_WONDER_TOTAL" Language="zh_Hans_CN"><Text>{1_Name}：{2_Value}</Text></Replace>
+        <Replace Tag="LOC_HSA_WONDER_TOTAL" Language="en_US"><Text>{1_Name}: {2_Value}</Text></Replace>
+        <Replace Tag="LOC_HSA_WONDER_POINTS_TOTAL" Language="zh_Hans_CN"><Text>{1_Name}点数：{2_Value}</Text></Replace>
+        <Replace Tag="LOC_HSA_WONDER_POINTS_TOTAL" Language="en_US"><Text>{1_Name} points: {2_Value}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_YIELDS" Language="zh_Hans_CN"><Text>没有固定产出，效果见文明百科。</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_YIELDS" Language="en_US"><Text>No fixed yields; see the Civilopedia for its effects.</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_SIGNOFF" Language="zh_Hans_CN"><Text>其中来自落款：{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_SIGNOFF" Language="en_US"><Text>Of which from Sign Off: {1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_TITLE" Language="zh_Hans_CN"><Text>{1_Name} · 建成后收益</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_TITLE" Language="en_US"><Text>{1_Name} · Once built</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_SITE_TITLE" Language="zh_Hans_CN"><Text>{1_Name} · 收益一览</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_SITE_TITLE" Language="en_US"><Text>{1_Name} · Yield breakdown</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_BASE" Language="zh_Hans_CN"><Text>魅力住房 [ICON_Housing] +{1_Num}，另有同等的 [ICON_Food] 粮食、[ICON_Gold] 金币和 [ICON_Tourism] 旅游业绩</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_BASE" Language="en_US"><Text>Appeal: +{1_Num} [ICON_Housing] Housing, and as much [ICON_Food] Food, [ICON_Gold] Gold and [ICON_Tourism] Tourism</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_ADJ" Language="zh_Hans_CN"><Text>相邻 [ICON_Housing] +{1_Num}：山脉 +{2_Num}、奇观 +{3_Num}、河流 +{4_Num}</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_ADJ" Language="en_US"><Text>Nearby: +{1_Num} [ICON_Housing] Housing, Mountains +{2_Num}, wonders +{3_Num}, river +{4_Num}</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_TOTAL" Language="zh_Hans_CN"><Text>合计 [ICON_Housing] 住房 +{1_Num}，[ICON_Amenities] 宜居度 +1</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_TOTAL" Language="en_US"><Text>Total: +{1_Num} [ICON_Housing] Housing, +1 [ICON_Amenities] Amenity</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_BUILDING" Language="zh_Hans_CN"><Text>区内有建筑后：[ICON_Production] 生产力 +{1_Num}</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_BUILDING" Language="en_US"><Text>With a building in it: +{1_Num} [ICON_Production] Production</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_PRODUCTION" Language="zh_Hans_CN"><Text>[ICON_Production] 生产力 +{1_Num}（住房总量的25%，无需建筑）</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_PRODUCTION" Language="en_US"><Text>+{1_Num} [ICON_Production] Production (25% of the total Housing, no building needed)</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_STRATEGIC" Language="zh_Hans_CN"><Text>本城开采 {1_Num} 种战略资源：[ICON_Production] 生产力 +{1_Num}</Text></Replace>
+        <Replace Tag="LOC_HSA_YYZ_PREVIEW_STRATEGIC" Language="en_US"><Text>{1_Num} kinds of strategic resource extracted here: +{1_Num} [ICON_Production] Production</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_PLANNED_TOTAL" Language="zh_Hans_CN"><Text>建成后每回合产出[NEWLINE]{1_Icons}</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_PLANNED_TOTAL" Language="en_US"><Text>Per turn on completion[NEWLINE]{1_Icons}</Text></Replace>
+    </LocalizedText>
+</GameData>

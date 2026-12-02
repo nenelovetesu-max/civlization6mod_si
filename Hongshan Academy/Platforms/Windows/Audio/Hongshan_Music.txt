@@ -1,0 +1,31 @@
+Event	ID	Name			Wwise Object Path	Notes
+	182026585	Pause_Music_HONGSHAN_ACADEMY			\Default Work Unit\Pause_Music_HONGSHAN_ACADEMY	
+	360953272	HSA_SI_DEFEAT			\Default Work Unit\HSA_SI_DEFEAT	
+	625962130	HSA_SI_ALLIANCE_INVITE			\Default Work Unit\HSA_SI_ALLIANCE_INVITE	
+	1602288188	HSA_SI_DENOUNCE			\Default Work Unit\HSA_SI_DENOUNCE	
+	1626037335	HSA_SI_WARNING			\Default Work Unit\HSA_SI_WARNING	
+	1722318218	Resume_Music_HONGSHAN_ACADEMY			\Default Work Unit\Resume_Music_HONGSHAN_ACADEMY	
+	1762960615	Stop_Leader_Music_HONGSHAN_ACADEMY			\Default Work Unit\Stop_Leader_Music_HONGSHAN_ACADEMY	
+	2141051909	Play_Leader_Music_HONGSHAN_ACADEMY			\Default Work Unit\Play_Leader_Music_HONGSHAN_ACADEMY	
+	2228379699	Start_Music_HONGSHAN_ACADEMY			\Default Work Unit\Start_Music_HONGSHAN_ACADEMY	
+	2783209366	HSA_SI_KUDO			\Default Work Unit\HSA_SI_KUDO	
+	3788943115	Play_Music_HONGSHAN_ACADEMY			\Default Work Unit\Play_Music_HONGSHAN_ACADEMY	
+	3903586017	Stop_Music_HONGSHAN_ACADEMY			\Default Work Unit\Stop_Music_HONGSHAN_ACADEMY	
+	4080171617	HSA_SI_PEACE			\Default Work Unit\HSA_SI_PEACE	
+
+In Memory Audio	ID	Name	Audio source file		Wwise Object Path	Notes	Data Size
+	100963923	HONGSHAN_Map_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HONGSHAN_Map_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\HONGSHAN_Map_gap4s		2706761
+	133820086	BGM4_42860414678-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM4_42860414678-1-192_gap4s		4279086
+	422810205	BGM2_28163705737-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM2_28163705737-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM2_28163705737-1-192_gap4s		2773268
+	434554666	BGM3_42752544296-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM3_42752544296-1-192_gap4s		2665812
+	532078480	HSA_SI_ALLIANCE_INVITE	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_ALLIANCE_INVITE_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_ALLIANCE_INVITE		2333248
+	898570955	HSA_SI_DENOUNCE	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_DENOUNCE_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_DENOUNCE		548352
+	1377402917	HSA_SI_KUDO	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_KUDO_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_KUDO		1054272
+	1587826000	HSA_SI_DEFEAT	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_DEFEAT_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_DEFEAT		240128
+	1611772423	HSA_SI_PEACE	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_PEACE_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_PEACE		2551872
+	1691334399	HSA_SI_WARNING	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_WARNING_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_WARNING		453696
+
+Streamed Audio	ID	Name	Audio source file	Generated audio file	Wwise Object Path	Notes
+	474446781	BGM1_1642036623-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM1_1642036623-1-192_gap4s_E843A46D.wem	474446781.wem	\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM1_1642036623-1-192_gap4s	
+	931865925	HONGSHAN_Leader	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HONGSHAN_Leader.prev_EE79F7FB.wem	931865925.wem	\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Leader	
+

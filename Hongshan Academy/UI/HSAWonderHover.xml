@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Context Name="HSAWonderHover">
+    <Container ID="HoverPanel" Anchor="L,T" Offset="18,135" Size="304,116" Hidden="1" ConsumeMouse="0">
+        <Box ID="HoverBackground" Anchor="L,T" Size="304,116" Color="23,34,42,245" ConsumeMouse="0"/>
+        <Box Anchor="L,T" Size="304,2" Color="110,177,157,255" ConsumeMouse="0"/>
+        <Label ID="HoverTitle" Anchor="L,T" Offset="12,9" WrapWidth="280" Font="TwCenMT18" Color="255,245,219,255"/>
+        <Label ID="HoverDetails" Anchor="L,T" Offset="12,38" WrapWidth="280" Font="TwCenMT16" Color="255,255,255,255"/>
+    </Container>
+</Context>

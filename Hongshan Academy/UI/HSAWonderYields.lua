@@ -1,0 +1,488 @@
+-- Hovering over one of our world wonders shows what it yields per turn: its own yields
+-- twice (山河为墨), +1 to each of the six yields, the tile yields the site keeps (next to a
+-- natural wonder, or a tile that gave extra yields) and the Sign Off rewards the gameplay
+-- script records on the tile. A wonder still under construction shows what it will yield once
+-- built. Placing a district or a world wonder previews the tile yields the site will keep.
+-- 缘缘庄 tiles (and placing one) show housing and yields.
+-- Shared by UI/HSAPlotToolTip.lua, UI/HSAWonderHover.lua and UI/Hongshan_UnitPanel.lua.
+local YIELDS = {
+    {"YIELD_FOOD", "[ICON_Food]"}, {"YIELD_PRODUCTION", "[ICON_Production]"},
+    {"YIELD_GOLD", "[ICON_Gold]"}, {"YIELD_SCIENCE", "[ICON_Science]"},
+    {"YIELD_CULTURE", "[ICON_Culture]"}, {"YIELD_FAITH", "[ICON_Faith]"},
+}
+local SI_ALL_YIELDS = 1          -- Data/Hongshan_Leader_WonderYields.sql
+local function IsWorldWonder(row)
+    return row ~= nil and (row.IsWonder == true or row.IsWonder == 1)
+end
+
+-- each wonder's own yields, the amounts 山河为墨 counts twice
+local BASE_YIELDS = {}
+for row in GameInfo.Building_YieldChanges() do
+    if (row.YieldChange or 0) ~= 0 and IsWorldWonder(GameInfo.Buildings[row.BuildingType]) then
+        local t = BASE_YIELDS[row.BuildingType] or {}
+        t[row.YieldType] = (t[row.YieldType] or 0) + row.YieldChange
+        BASE_YIELDS[row.BuildingType] = t
+    end
+end
+local function IsSi(player)
+    local ok, leader = pcall(function() return PlayerConfigurations[player]:GetLeaderTypeName() end)
+    return ok and leader == "LEADER_HONGSHAN_SI"
+end
+
+local function AppendAmount(list, icon, amount, label)
+    if amount ~= 0 then
+        table.insert(list, string.format("%g", amount) .. " " .. icon .. " " .. Locale.Lookup(label))
+    end
+end
+
+-- Sign Off rewards recorded on the wonder tile, including legacy save properties.
+local function SignoffYield(plot, row)
+    local amount = (plot:GetProperty("HSA_SIGNOFF_YIELDS") or 0) + (plot:GetProperty("HSA_SIGNOFF_HY_" .. row.Index) or 0) / 2
+    local tenths = plot:GetProperty("HSA_FINISHED_TY_" .. row.Index)
+    amount = amount + (tonumber(tenths) or 0) / 10
+    if plot:GetProperty("HSA_SIGNOFF_BONUS_YIELD") == row.Index then
+        amount = amount + (plot:GetProperty("HSA_SIGNOFF_BONUS_AMOUNT") or 0)
+    end
+    return amount
+end
+local function PlotCity(plot)
+    local ok, city = pcall(function() return Cities.GetPlotPurchaseCity(plot) end)
+    if ok then return city end
+end
+
+local WONDER_LIST = {}
+for row in GameInfo.Buildings() do
+    if IsWorldWonder(row) then table.insert(WONDER_LIST, row.Index) end
+end
+local WONDER_DISTRICT = GameInfo.Districts and GameInfo.Districts["DISTRICT_WONDER"]
+
+-- the tile a city's building stands on, as a plot index, or nil
+local function BuildingSite(city, building)
+    local ok, a, b = pcall(function() return city:GetBuildings():GetBuildingLocation(building) end)
+    if not ok or type(a) ~= "number" then return nil end
+    if type(b) == "number" then
+        if a < 0 or b < 0 then return nil end
+        local site = Map.GetPlot(a, b)
+        return site and site:GetIndex() or nil
+    end
+    if a < 0 then return nil end
+    return a
+end
+
+-- The world wonder on a tile, finished or under construction, or nil (v0.6.29). With some mod
+-- sets the tile's own wonder marker is missing for a finished wonder (和而不同 lists it among
+-- the tile's buildings only), so those buildings and the places of the city's wonders count too.
+local function WonderAt(plot, city)
+    if not plot then return nil end
+    local ok, marker = pcall(function() return plot:GetWonderType() end)
+    local row = ok and marker ~= nil and GameInfo.Buildings[marker] or nil
+    if IsWorldWonder(row) then return row.Index end
+    local stored = plot:GetProperty("HSA_FINISHED_WONDER")
+    if stored ~= nil and IsWorldWonder(GameInfo.Buildings[stored]) then return stored end
+    city = city or PlotCity(plot)
+    if not city then return nil end
+    local okList, listed = pcall(function() return city:GetBuildings():GetBuildingsAtLocation(plot:GetIndex()) end)
+    if okList and type(listed) == "table" then
+        for _, b in pairs(listed) do
+            local row = GameInfo.Buildings[b]
+            if IsWorldWonder(row) then return row.Index end
+        end
+    end
+    local index = plot:GetIndex()
+    for _, w in ipairs(WONDER_LIST) do
+        local okHas, has = pcall(function() return city:GetBuildings():HasBuilding(w) end)
+        if okHas and has == true and BuildingSite(city, w) == index then return w end
+    end
+    local okQueue, construction = pcall(function() return city:GetBuildQueue():GetConstructionsAtLocation(index) end)
+    if okQueue and type(construction) == "table" then
+        for _, b in pairs(construction) do
+            local building = GameInfo.Buildings[b]
+            if IsWorldWonder(building) then return building.Index end
+        end
+    end
+end
+
+local function IsCompletedWonder(plot, wonder, city)
+    if wonder == nil or wonder < 0 then return false end
+    local ok, complete = pcall(function() return plot:IsWonderComplete() end)
+    if (ok and (complete == true or complete == 1)) or plot:GetProperty("HSA_FINISHED_WONDER") == wonder then return true end
+    city = city or PlotCity(plot)
+    if not city then return false end
+    ok, complete = pcall(function() return city:GetBuildings():HasBuilding(wonder) end)
+    return ok and complete == true
+end
+
+-- 可继承地块加成, worked out as Scripts/Hongshan_Gameplay.lua does: a site next to a natural
+-- wonder, or one that gave more than its terrain / feature / resource when it was empty,
+-- keeps what it gave then (HSA_S_* / HSA_SB_*), with the doubled natural wonder bonus counted
+-- once per wonder. Without a record: terrain, feature and resource plus that bonus.
+local TERRAIN_YIELD, FEATURE_YIELD, RESOURCE_YIELD, NW_ADJ_YIELD = {}, {}, {}, {}
+local function AddYieldRow(target, tableName, typeName, yieldType, amount)
+    local keyRow = GameInfo[tableName] and GameInfo[tableName][typeName]
+    local yieldRow = GameInfo.Yields[yieldType]
+    if not keyRow or not yieldRow or not amount or amount == 0 then return end
+    local t = target[keyRow.Index] or {}
+    t[yieldRow.Index] = (t[yieldRow.Index] or 0) + amount
+    target[keyRow.Index] = t
+end
+pcall(function() for row in GameInfo.Terrain_YieldChanges() do
+    AddYieldRow(TERRAIN_YIELD, "Terrains", row.TerrainType, row.YieldType, row.YieldChange) end end)
+pcall(function() for row in GameInfo.Feature_YieldChanges() do
+    AddYieldRow(FEATURE_YIELD, "Features", row.FeatureType, row.YieldType, row.YieldChange) end end)
+pcall(function() for row in GameInfo.Resource_YieldChanges() do
+    AddYieldRow(RESOURCE_YIELD, "Resources", row.ResourceType, row.YieldType, row.YieldChange) end end)
+pcall(function() for row in GameInfo.Feature_AdjacentYields() do
+    AddYieldRow(NW_ADJ_YIELD, "Features", row.FeatureType, row.YieldType, row.YieldChange) end end)
+
+local function BaseTileYield(plot, y)
+    local v = 0
+    local t = TERRAIN_YIELD[plot:GetTerrainType()]
+    if t then v = v + (t[y] or 0) end
+    local f = plot:GetFeatureType()
+    if f and f >= 0 and FEATURE_YIELD[f] then v = v + (FEATURE_YIELD[f][y] or 0) end
+    local r = plot:GetResourceType()
+    if r and r >= 0 and RESOURCE_YIELD[r] then v = v + (RESOURCE_YIELD[r][y] or 0) end
+    return v
+end
+
+local function NaturalWonderNeighbours(plot)
+    local yields, seen, tiles = {}, {}, 0
+    for dir = 0, 5 do
+        local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
+        if adj and adj:IsNaturalWonder() then
+            tiles = tiles + 1
+            local f = adj:GetFeatureType()
+            if f and f >= 0 and not seen[f] then
+                seen[f] = true
+                for y, v in pairs(NW_ADJ_YIELD[f] or {}) do yields[y] = (yields[y] or 0) + 2 * v end
+            end
+        end
+    end
+    return yields, tiles
+end
+
+-- yield index -> amount the site keeps, or nil when it keeps nothing
+local function TileRetained(plot)
+    local ok, kept = pcall(function()
+        local nw, tiles = NaturalWonderNeighbours(plot)
+        local snap = plot:GetProperty("HSA_SNAP") == 1
+        local extra = false
+        if snap then
+            for _, entry in ipairs(YIELDS) do
+                local row = GameInfo.Yields[entry[1]]
+                if row and row.Index ~= nil and (plot:GetProperty("HSA_S_" .. row.Index) or 0) > (plot:GetProperty("HSA_SB_" .. row.Index) or 0) then
+                    extra = true
+                end
+            end
+        end
+        if tiles == 0 and not extra then return nil end
+        local result = {}
+        for _, entry in ipairs(YIELDS) do
+            local row = GameInfo.Yields[entry[1]]
+            if row and row.Index ~= nil then
+                local y = row.Index
+                if snap then
+                    local base = plot:GetProperty("HSA_SB_" .. y) or BaseTileYield(plot, y)
+                    result[y] = math.max(plot:GetProperty("HSA_S_" .. y) or 0, base + (nw[y] or 0))
+                else
+                    result[y] = BaseTileYield(plot, y) + (nw[y] or 0)
+                end
+            end
+        end
+        return result
+    end)
+    if ok then return kept end
+end
+
+-- the amounts the gameplay script settled for a wonder site, else the same rule worked out here
+local function WonderRetained(plot)
+    local stored, any = {}, false
+    for _, entry in ipairs(YIELDS) do
+        local row = GameInfo.Yields[entry[1]]
+        local v = row and row.Index ~= nil and plot:GetProperty("HSA_WRET_" .. row.Index)
+        if type(v) == "number" then stored[row.Index] = v; any = true end
+    end
+    if any then return stored end
+    return TileRetained(plot)
+end
+
+-- one line listing the kept yields; districts keep at most 31 of each (5 bits)
+local function RetainedLine(kept, district)
+    if not kept then return nil end
+    local parts = {}
+    for _, entry in ipairs(YIELDS) do
+        local row = GameInfo.Yields[entry[1]]
+        if row then
+            local v = math.max(0, math.floor((kept[row.Index] or 0) + 0.5))
+            if district then v = math.min(31, v) end
+            AppendAmount(parts, entry[2], v, row.Name or ("LOC_" .. entry[1] .. "_NAME"))
+        end
+    end
+    if #parts > 0 then return Locale.Lookup("LOC_HSA_RETAINED_SITE_YIELDS", table.concat(parts, "[NEWLINE]")) end
+end
+
+-- Shared by the wonder tooltip, the unit panel and Sign Off world text.
+local function WonderTotals(plot, wonder, signed, proposed)
+    if not plot or not wonder or not wonder.BuildingType then return {} end
+    local base = BASE_YIELDS[wonder.BuildingType] or {}
+    local kept = proposed and TileRetained(plot) or WonderRetained(plot)
+    local lines = {}
+    for _, entry in ipairs(YIELDS) do
+        local row = GameInfo.Yields[entry[1]]
+        if row and row.Index ~= nil then
+            local amount = base[entry[1]] or 0
+            local fromSignoff = signed and SignoffYield(plot, row) or 0
+            local fromSite = kept and (kept[row.Index] or 0) or 0
+            local label = row.Name or ("LOC_" .. entry[1] .. "_NAME")
+            local total = 2 * amount + SI_ALL_YIELDS + fromSignoff + fromSite
+            AppendAmount(lines, entry[2], total, label)
+        end
+    end
+    return lines
+end
+
+-- Yield rows are shared by the plot and unit tooltips. Only Si viewing her
+-- own wonder gets the breakdown, including previews before completion.
+local function WonderDetails(plot, nativeComplete, wonderID, proposed)
+    local player = Game.GetLocalPlayer()
+    if not plot or not IsSi(player) or plot:GetOwner() ~= player then return nil end
+    wonderID = wonderID or WonderAt(plot)
+    if wonderID == nil or wonderID < 0 then return nil end
+    local wonder = GameInfo.Buildings[wonderID]
+    if not IsWorldWonder(wonder) then return nil end
+    local complete = nativeComplete == true or IsCompletedWonder(plot, wonderID)
+    local signed = complete and not proposed and plot:GetProperty("HSA_SIGNOFF_WONDER") == wonderID
+    return WonderTotals(plot, wonder, signed, proposed)
+end
+
+-- Some tooltip variants put completed wonders in the building list.
+local function PlotWonder(plot, data)
+    if data then
+        local row = data.WonderType ~= nil and GameInfo.Buildings[data.WonderType] or nil
+        if IsWorldWonder(row) then
+            return row.Index, data.WonderComplete == true or data.WonderComplete == 1
+        end
+        for _, id in pairs(data.BuildingTypes or {}) do
+            row = GameInfo.Buildings[id]
+            if IsWorldWonder(row) then return row.Index, true end
+        end
+    end
+    return WonderAt(plot, data and data.OwnerCity), false
+end
+
+-- 缘缘庄 (the rules of Scripts/Hongshan_Gameplay.lua): the game's appeal housing, +1 per
+-- adjacent Mountain, +2 per adjacent natural wonder tile or finished world wonder, +1 on a
+-- river; 25% of all of it as production, no building needed (v0.6.29); +1 production per kind
+-- of strategic resource the city extracts.
+local YYZ = GameInfo.Districts and GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"]
+local HOUSE_PER_MOUNTAIN, HOUSE_PER_WONDER, HOUSE_PER_RIVER = 1, 2, 1
+
+local STRATEGIC, IMPROVES = {}, {}
+if GameInfo.Resources then
+    for row in GameInfo.Resources() do
+        if row.ResourceClassType == "RESOURCECLASS_STRATEGIC" then STRATEGIC[row.Index] = row.Hash end
+    end
+end
+if GameInfo.Improvement_ValidResources and GameInfo.Improvements then
+    for row in GameInfo.Improvement_ValidResources() do
+        local i, r = GameInfo.Improvements[row.ImprovementType], GameInfo.Resources[row.ResourceType]
+        if i and r then
+            IMPROVES[i.Index] = IMPROVES[i.Index] or {}
+            IMPROVES[i.Index][r.Index] = true
+        end
+    end
+end
+
+-- kinds of strategic resource the city extracts (the gameplay script's test)
+local function CityStrategicTypes(city, player)
+    if city == nil then return nil end
+    local ok, owned = pcall(function() return city:GetOwnedPlots() end)
+    if not ok or type(owned) ~= "table" or next(owned) == nil then
+        ok, owned = pcall(function() return Map.GetCityPlots():GetPurchasedPlots(city) end)
+    end
+    if not ok or type(owned) ~= "table" then return nil end
+    local seen, count = {}, 0
+    for _, entry in pairs(owned) do
+        local p = entry
+        if type(p) == "number" then p = Map.GetPlotByIndex(p) end
+        if p ~= nil then
+            local r, i = p:GetResourceType(), p:GetImprovementType()
+            if r ~= nil and STRATEGIC[r] and not seen[r] and i ~= nil and i >= 0
+                and not p:IsImprovementPillaged() then
+                local visibleOK, visible = pcall(function()
+                    local resources = Players[player]:GetResources()
+                    if resources.IsResourceExtractableAt then return resources:IsResourceExtractableAt(p) end
+                    return IMPROVES[i] and IMPROVES[i][r] and resources:IsResourceVisible(STRATEGIC[r])
+                end)
+                if visible == true or (not visibleOK and IMPROVES[i] and IMPROVES[i][r]) then
+                    seen[r] = true
+                    count = count + 1
+                end
+            end
+        end
+    end
+    return count
+end
+
+-- Appeal housing shared by gameplay and UI.
+local YYZ_APPEAL_HOUSING = {}
+local manorHousing = tonumber(YYZ and YYZ.Housing) or 0
+pcall(function()
+    for row in GameInfo.AppealHousingChanges() do
+        if row.DistrictType == "DISTRICT_HONGSHAN_YUANYUAN" then
+            local minimum = tonumber(row.MinimumValue)
+            local amount = tonumber(row.AppealChange or row.AppealHousingChange or row.HousingChange)
+            if minimum and amount then
+                table.insert(YYZ_APPEAL_HOUSING, { minimum, manorHousing + amount })
+            end
+        end
+    end
+end)
+
+table.sort(YYZ_APPEAL_HOUSING, function(a, b) return a[1] > b[1] end)
+local function YuanyuanAppealHousing(appeal)
+    appeal = tonumber(appeal) or 0
+    for _, band in ipairs(YYZ_APPEAL_HOUSING) do
+        if appeal >= band[1] then return band[2] end
+    end
+    if #YYZ_APPEAL_HOUSING > 0 then return manorHousing end
+    local base = 2
+    for _, threshold in ipairs({ -3, -1, 2, 4 }) do
+        if appeal >= threshold then base = base + 1 end
+    end
+    return base
+end
+
+-- Keep this in sync with Data/Hongshan_District_AppealYields.sql.
+local function YuanyuanBaseYield(housing)
+    return math.max(1, math.floor(housing / 4 + 0.5))
+end
+
+-- a title and the lines for a 缘缘庄 on this tile (existing, or being placed), or nil
+local function YuanyuanDetails(plot, player, city, existing, data)
+    if not YYZ then return nil end
+    local okAppeal, appeal = pcall(function() return plot:GetAppeal() end)
+    if not okAppeal or type(appeal) ~= "number" then return nil end
+    local base = YuanyuanAppealHousing(appeal)
+    local mountains, wonders = 0, 0
+    for dir = 0, 5 do
+        local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
+        if adj then
+            if adj:IsMountain() then mountains = mountains + 1 end
+            if adj:IsNaturalWonder() then
+                wonders = wonders + 1
+            else
+                local w = WonderAt(adj)
+                if w and IsCompletedWonder(adj, w) then wonders = wonders + 1 end
+            end
+        end
+    end
+    local okRiver, river = pcall(function() return plot:IsRiver() end)
+    local fromMountains = mountains * HOUSE_PER_MOUNTAIN
+    local fromWonders = wonders * HOUSE_PER_WONDER
+    local fromRiver = (okRiver and river == true) and HOUSE_PER_RIVER or 0
+    local extra = fromMountains + fromWonders + fromRiver
+    local total = base + extra
+    local lines = {}
+    table.insert(lines, string.format("%g",total) .. " [ICON_Housing] " .. Locale.Lookup("LOC_HSA_STAT_HOUSING"))
+    if not existing then
+        for _, part in ipairs({{"APPEAL",base},{"MOUNTAINS",fromMountains},{"WONDERS",fromWonders},{"RIVER",fromRiver}}) do
+            if part[1] == "APPEAL" or part[2] ~= 0 then table.insert(lines,Locale.Lookup("LOC_HSA_HOUSE_FROM_" .. part[1],part[2])) end
+        end
+    end
+    local strategic = CityStrategicTypes(city, player) or 0
+    local baseYield = YuanyuanBaseYield(base)
+    for _, entry in ipairs(YIELDS) do
+        local id = entry[1]
+        local native = existing and data and data.DistrictYields and data.DistrictYields[id]
+        local amount = native or ((id == "YIELD_FOOD" or id == "YIELD_GOLD") and baseYield or 0)
+        if id == "YIELD_PRODUCTION" then
+            -- A built district's native production already includes strategic resources.
+            amount = amount + baseYield + (native and 0 or strategic)
+        end
+        local tileYield = existing and data and data.Yields and data.Yields[id] or 0
+        AppendAmount(lines, entry[2], amount + tileYield, "LOC_" .. id .. "_NAME")
+    end
+    AppendAmount(lines, "[ICON_Tourism]", baseYield, "LOC_HSA_STAT_TOURISM")
+    AppendAmount(lines, "[ICON_Amenities]", 1, "LOC_HSA_STAT_AMENITIES")
+    local title = existing and "LOC_HSA_YYZ_SITE_TITLE" or "LOC_HSA_YYZ_PREVIEW_TITLE"
+    return Locale.Lookup(title, Locale.Lookup(YYZ.Name)), lines, total, base, strategic
+end
+
+-- the district being placed, or nil
+local function PlacementDistrict()
+    local ok, district = pcall(function()
+        if UI.GetInterfaceMode() == InterfaceModeTypes.DISTRICT_PLACEMENT then
+            local hash = UI.GetInterfaceModeParameter(CityOperationTypes.PARAM_DISTRICT_TYPE)
+            return GameInfo.Districts[hash]
+        end
+    end)
+    if ok then return district end
+end
+
+-- the world wonder being placed, or nil
+local function PlacementWonder()
+    local ok, building = pcall(function()
+        if UI.GetInterfaceMode() == InterfaceModeTypes.BUILDING_PLACEMENT then
+            local hash = UI.GetInterfaceModeParameter(CityOperationTypes.PARAM_BUILDING_TYPE)
+            return GameInfo.Buildings[hash]
+        end
+    end)
+    if ok and IsWorldWonder(building) then return building end
+end
+
+-- What the tile adds to the tooltip: 缘缘庄 housing and production (an existing one, or placing
+-- one here), and for Si the tile yields a district or world wonder placed here keeps. Returns
+-- a title and a list of lines, or nil.
+local function PlotSupplement(plot, player, data)
+    if not plot or player == nil or player < 0 then return nil end
+    local title, lines
+    local owner = plot:GetOwner()
+    local district = plot:GetDistrictType() or -1
+    local placing = PlacementDistrict()
+    if placing and YYZ and placing.Index == YYZ.Index and owner == player and district < 0 then
+        title, lines = YuanyuanDetails(plot, player, UI.GetHeadSelectedCity(), false)
+    elseif YYZ and district == YYZ.Index and owner ~= nil and owner >= 0 then
+        local city = PlotCity(plot)
+        local ok, built = pcall(function() return city:GetDistricts():IsComplete(district, plot:GetIndex()) end)
+        if data and data.DistrictPillaged then return nil end
+        title, lines = YuanyuanDetails(plot, owner, city, (data and data.DistrictComplete) or (ok and built) or false, data)
+    end
+    if placing and owner == player and IsSi(player) and district < 0 and WonderAt(plot) == nil
+        and placing ~= YYZ and placing.DistrictType ~= "DISTRICT_CITY_CENTER" and placing.DistrictType ~= "DISTRICT_WONDER" then
+        local retained = RetainedLine(TileRetained(plot), true)
+        if retained then
+            title = title or Locale.Lookup(placing.Name)
+            lines = lines or {}
+            table.insert(lines, retained)
+        end
+    end
+    -- placing a world wonder: what the site keeps for the city once the wonder stands
+    local placingWonder = not placing and PlacementWonder() or nil
+    if placingWonder and owner == player and IsSi(player) and district < 0 and WonderAt(plot) == nil then
+        local breakdown = WonderDetails(plot, false, placingWonder.Index, true)
+        if breakdown then
+            title = Locale.Lookup("LOC_HSA_HOVER_PLANNED_TITLE", Locale.Lookup(placingWonder.Name))
+            lines = breakdown
+        end
+    end
+    if title then return title, lines or {} end
+end
+
+HSAWonderYields = {
+    Details = WonderDetails,
+    Totals = WonderTotals,
+    PlotWonder = PlotWonder,
+    IsWorldWonder = IsWorldWonder,
+    IsCompletedWonder = IsCompletedWonder,
+    IsSi = IsSi,
+    TileRetained = TileRetained,
+    RetainedLine = RetainedLine,
+    WonderAt = WonderAt,
+    YuanyuanDetails = YuanyuanDetails,
+    YuanyuanAppealHousing = YuanyuanAppealHousing,
+    YuanyuanBaseYield = YuanyuanBaseYield,
+    PlacementDistrict = PlacementDistrict,
+    PlacementWonder = PlacementWonder,
+    PlotSupplement = PlotSupplement,
+}
