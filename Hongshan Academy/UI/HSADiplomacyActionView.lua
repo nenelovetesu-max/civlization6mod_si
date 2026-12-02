@@ -69,8 +69,8 @@ local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     DELEGATION_FROM_AI = "HSA_SI_B164",  -- 她想派外交团来
     ACCEPT_DELEGATION_FROM_AI = "HSA_SI_B268",  -- 你接受她的外交团
     REJECT_DELEGATION_FROM_AI = "HSA_SI_B096",  -- 你拒绝她的外交团
-    ACCEPT_DELEGATION_FROM_HUMAN = "HSA_SI_A128",  -- 你派外交团，她接受
-    REJECT_DELEGATION_FROM_HUMAN = "HSA_SI_B303",  -- 你派外交团，她拒绝
+    ACCEPT_DELEGATION_FROM_HUMAN = "HSA_SI_A080",  -- 你派外交团，她接受
+    REJECT_DELEGATION_FROM_HUMAN = "HSA_SI_B114",  -- 你派外交团，她拒绝
     EMBASSY_FROM_AI = "HSA_SI_B038",  -- 她想在你首都建大使馆
     ACCEPT_EMBASSY_FROM_AI = "HSA_SI_B046",  -- 你同意她建大使馆
     REJECT_EMBASSY_FROM_AI = "HSA_SI_B089",  -- 你拒绝她建大使馆
@@ -131,6 +131,32 @@ local function stopSiVoice()
     voicePlaying = false
     UI.PlaySound("HSA_SI_STOP")
 end
+local function playSiVoice(event)
+    stopSiVoice()
+    UI.PlaySound("Stop_Leader_Speech")
+    UI.PlaySound(event)
+    voicePlaying = true
+end
+
+-- Opening the leader overview from a portrait does not emit a statement.
+local openOverview = OnOpenDiplomacyActionView
+function OnOpenDiplomacyActionView(playerID)
+    openOverview(playerID)
+    local config = playerID and PlayerConfigurations[playerID]
+    if config and playerID ~= Game.GetLocalPlayer() and ms_SelectedPlayerID == playerID
+            and config:GetLeaderTypeName() == "LEADER_HONGSHAN_SI" then
+        playSiVoice(SI_VOICE.GREETING)
+        print("HSA voice: portrait -> " .. SI_VOICE.GREETING)
+    end
+end
+
+-- The engine reuses session IDs, including zero, for consecutive proposals.
+local closeSession = OnDiplomacySessionClosed
+function OnDiplomacySessionClosed(sessionID)
+    voiced[sessionID] = nil
+    closeSession(sessionID)
+end
+
 local statement = OnDiplomacyStatement
 function OnDiplomacyStatement(fromPlayer, toPlayer, kVariants)
     statement(fromPlayer, toPlayer, kVariants)
@@ -167,13 +193,12 @@ function OnDiplomacyStatement(fromPlayer, toPlayer, kVariants)
             print("HSA voice: " .. tag .. " (no voice)")
             return
         end
-        local once = tostring(kVariants.SessionID) .. "/" .. stem
-        if voiced[once] then return end
-        voiced[once] = true
-        stopSiVoice()
-        UI.PlaySound("Stop_Leader_Speech")
-        UI.PlaySound(event)
-        voicePlaying = true
+        local session = kVariants.SessionID
+        if session ~= nil then
+            if voiced[session] == stem then return end
+            voiced[session] = stem
+        end
+        playSiVoice(event)
         print("HSA voice: " .. tag .. " -> " .. event)
     end)
     if not ok then print("HSA voice error: " .. tostring(err)) end
@@ -191,6 +216,7 @@ end)
 -- 原版在 Initialize()（加载时）就把隐藏处理器注册成了原来的 OnHide，所以这里包装后要重新注册一次。
 local hide = OnHide
 function OnHide(...)
+    voiced = {}
     stopSiVoice()
     hide(...)
 end

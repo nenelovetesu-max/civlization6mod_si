@@ -38,6 +38,7 @@ Event	ID	Name			Wwise Object Path	Notes
 	2082956666	HSA_SI_B089			\Default Work Unit\HSA_SI_B089	
 	2099587079	HSA_SI_B138			\Default Work Unit\HSA_SI_B138	
 	2116364772	HSA_SI_B106			\Default Work Unit\HSA_SI_B106	
+	2133142353	HSA_SI_B114			\Default Work Unit\HSA_SI_B114	
 	2141051909	Play_Leader_Music_HONGSHAN_ACADEMY			\Default Work Unit\Play_Leader_Music_HONGSHAN_ACADEMY	
 	2228379699	Start_Music_HONGSHAN_ACADEMY			\Default Work Unit\Start_Music_HONGSHAN_ACADEMY	
 	2233955158	HSA_SI_B038			\Default Work Unit\HSA_SI_B038	
@@ -63,6 +64,7 @@ Event	ID	Name			Wwise Object Path	Notes
 	3923245616	HSA_SI_FRIEND_ACCEPT			\Default Work Unit\HSA_SI_FRIEND_ACCEPT	
 	3938365961	HSA_SI_A087			\Default Work Unit\HSA_SI_A087	
 	3938365965	HSA_SI_A083			\Default Work Unit\HSA_SI_A083	
+	3938365966	HSA_SI_A080			\Default Work Unit\HSA_SI_A080	
 	3955143654	HSA_SI_A097			\Default Work Unit\HSA_SI_A097	
 	4005182308	HSA_SI_A288			\Default Work Unit\HSA_SI_A288	
 	4005182313	HSA_SI_A285			\Default Work Unit\HSA_SI_A285	
@@ -78,9 +80,9 @@ Event	ID	Name			Wwise Object Path	Notes
 
 In Memory Audio	ID	Name	Audio source file		Wwise Object Path	Notes	Data Size
 	32547317	HSA_SI_B054	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B054_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B054		53265
-	100963923	HONGSHAN_Map_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HONGSHAN_Map_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\HONGSHAN_Map_gap4s		2706761
+	100963923	HONGSHAN_Map_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HONGSHAN_Map_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\HONGSHAN_Map_gap4s		2614584
 	109000578	HSA_SI_GIFT_RECV	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_GIFT_RECV_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_GIFT_RECV		59945
-	133820086	BGM4_42860414678-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM4_42860414678-1-192_gap4s		4279086
+	133820086	BGM4_42860414678-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM4_42860414678-1-192_gap4s		4058664
 	149613666	HSA_SI_A160	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A160_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A160		24221
 	170258857	HSA_SI_B046	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B046_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B046		79913
 	180747890	HSA_SI_B070	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B070_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B070		42179
@@ -88,12 +90,13 @@ In Memory Audio	ID	Name	Audio source file		Wwise Object Path	Notes	Data Size
 	250804741	HSA_SI_A288	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A288_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A288		24867
 	266693301	HSA_SI_B094	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B094_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B094		37821
 	268818207	HSA_SI_B177	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B177_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B177		24050
+	295319498	HSA_SI_A080	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A080_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A080		17448
 	328005213	HSA_SI_B038	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B038_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B038		77947
 	359101494	HSA_SI_B097	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B097_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B097		64790
 	360208625	HSA_SI_A273	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A273_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A273		53531
 	386373578	HSA_SI_A285	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A285_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A285		45794
-	422810205	BGM2_28163705737-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM2_28163705737-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM2_28163705737-1-192_gap4s		2773268
-	434554666	BGM3_42752544296-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM3_42752544296-1-192_gap4s		2665812
+	422810205	BGM2_28163705737-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM2_28163705737-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM2_28163705737-1-192_gap4s		2593226
+	434554666	BGM3_42752544296-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM3_42752544296-1-192_gap4s		2500467
 	475712539	HSA_SI_B138	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B138_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B138		27682
 	490339840	HSA_SI_A097	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A097_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A097		47088
 	496917904	HSA_SI_A035	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A035_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A035		23603
@@ -143,6 +146,7 @@ In Memory Audio	ID	Name	Audio source file		Wwise Object Path	Notes	Data Size
 	1849168219	HSA_SI_DEAL_OFFER_ACCEPTED	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_DEAL_OFFER_ACCEPTED_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_DEAL_OFFER_ACCEPTED		45282
 	1936379373	HSA_SI_B147	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B147_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B147		31336
 	1955568289	HSA_SI_A148	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A148_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A148		92313
+	1973266417	HSA_SI_B114	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B114_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B114		49981
 	1974064292	HSA_SI_B155	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_B155_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_B155		63802
 	1977196157	HSA_SI_A134	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A134_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A134		30469
 	2039100584	HSA_SI_A018	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_A018_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_A018		42940

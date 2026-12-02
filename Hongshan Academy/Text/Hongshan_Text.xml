@@ -353,7 +353,7 @@
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这、这可是你说的，你要陪我玩，还要把基石统统干掉。要是再忘记，我就把你挂到天上的浮石上。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Th-this is what you said—you'll play with me, and wipe out every last cornerstone. If you forget again, I'll hang you on the floating rocks in the sky.</Text></Replace>
 		<!-- 2026-12-02 祀专用：她提议宣布友好之后你的答复。接受配 HSA_SI_FRIEND_OFFER_ACCEPTED（si_B012），拒绝配 HSA_SI_FRIEND_OFFER_REJECTED（si_B203）。 -->
-		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>我要画一幅你的画像带回去，这样以后没人带路，你进画里也不会被气伥骚扰了。嗯，十年前我是画过了，但当时你脸上也没戴这个东西啊。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>我要画一幅你的画像带回去，这样以后没人带路，你进画里也不会被器伥骚扰了。嗯，十年前我是画过了，但当时你脸上也没戴这个东西啊。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>I'm going to paint your portrait and take it back with me. That way, even with no one to guide you, the qi-wraiths won't pester you when you step into the painting. Hm, yes, I did paint you ten years ago—but you weren't wearing this thing on your face back then.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，还真的什么都不记得。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. You really don't remember anything.</Text></Replace>
@@ -374,12 +374,12 @@
 		<!-- 你拒绝她的外交团：si_B096 -->
 		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>要是连这点小事都要闹别扭，那我从早到晚不用干别的事儿了。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>If I sulked over every little thing like this, I'd never get anything else done from dawn to dusk.</Text></Replace>
-		<!-- 你派外交团，她接受：si_A128 -->
-		<Replace Tag="LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这么多年的交情摆着，我也不好闭门不见。</Text></Replace>
-		<Replace Tag="LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>After all these years, I can hardly shut the door on you.</Text></Replace>
-		<!-- 你派外交团，她拒绝：si_B303 -->
-		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>很不好意思，但希望您能理解。</Text></Replace>
-		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>I'm terribly sorry, but I hope you'll understand.</Text></Replace>
+		<!-- 你派外交团，她接受：si_A080 -->
+		<Replace Tag="LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>别再把我忘记了。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Don't forget me again.</Text></Replace>
+		<!-- 你派外交团，她拒绝：si_B114 -->
+		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这么乱来，我可要扣你工钱。……你好像也没有工钱。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Keep acting this recklessly and I'll dock your wages. ...Though I suppose you don't have any wages.</Text></Replace>
 		<!-- 她想在你首都建大使馆：si_B038 -->
 		<Replace Tag="LOC_DIPLO_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>先说好，我只是在这挂个名，别指望我什么忙都会帮，你得保证终末地和你说的一样有趣。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Let's be clear: I'm only putting my name down here. Don't expect me to help with everything, and you have to promise Endfield is as fun as you said.</Text></Replace>
