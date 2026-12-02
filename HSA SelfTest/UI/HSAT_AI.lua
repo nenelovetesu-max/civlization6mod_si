@@ -1,6 +1,6 @@
 -- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-3
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
---   AI·外交文本   17 个外交 key 有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
+--   AI·外交文本   祀的外交 key（数量见日志）都有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
 --   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
 --   AI·议程       AGENDA_HONGSHAN_CHILDLIKE 的绑定链
 --   AI·领袖登场   数据库绑定 + 本局是否有 AI 祀
@@ -101,6 +101,9 @@ local DIPLO = {
 	{ "KUDO_EXIT", "ANY" }, { "WARNING_EXIT", "ANY" }, { "DEFEAT_FROM_AI", "ANY" },
 	-- 结盟成立时游戏读的是 FROM_AI 这个键（上面的 FROM_HUMAN 没有语句用到）
 	{ "ACCEPT_MAKE_ALLIANCE_FROM_AI", "ANY" },
+	-- 2026-12-02 用户给的：她提议宣友你接受 / 拒绝、她提交易你接受、结盟没谈成（呆货）
+	{ "ACCEPT_DECLARE_FRIEND_FROM_AI", "ANY" }, { "REJECT_DECLARE_FRIEND_FROM_AI", "ANY" },
+	{ "ACCEPT_MAKE_DEAL_FROM_AI", "ANY" }, { "REJECT_MAKE_ALLIANCE_FROM_AI", "ANY" },
 }
 local function DiploKey(stmt, leader, sel) return "LOC_DIPLO_" .. stmt .. "_" .. leader .. "_" .. sel end
 -- FROM_AI   = 祀（AI）向玩家宣战时祀说的话

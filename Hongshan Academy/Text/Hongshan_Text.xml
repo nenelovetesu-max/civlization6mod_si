@@ -332,16 +332,27 @@
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_SHORT_NAME" Language="en_US"><Text>Originium Procurement</Text></Replace>
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION" Language="zh_Hans_CN"><Text>为源石设立的军营资源项目。</Text></Replace>
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION" Language="en_US"><Text>Encampment resource project for Originium.</Text></Replace>
-		<!-- 2026-12-02 祀专用「赠礼」：你提出交易（包括白送她东西）、她接受时显示，配语音 HSA_SI_GIFT_RECV。她提出交易、你接受（ACCEPT_MAKE_DEAL_FROM_AI）用户说不要用这句，祀暂时没写那句，游戏显示通用句。 -->
+		<!-- 2026-12-02 祀专用「赠礼」：你提出交易（包括白送她东西）、她接受时显示，配语音 HSA_SI_GIFT_RECV。她提出交易、你接受是下面 ACCEPT_MAKE_DEAL_FROM_AI 那句（不用这句，用户要求）。 -->
 		<Replace Tag="LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>你、你怎么也喜欢这套繁文缛节了——欸，谁让你收回去的！</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You... you actually like this ceremonial nonsense too? Hey, who told you to take it back!</Text></Replace>
+		<!-- 2026-12-02 祀专用：她提出交易、你接受。语音 HSA_SI_DEAL_OFFER_ACCEPTED（用户给的 si_B140，去掉了第一句）。 -->
+		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>嗯，这是你该用的心，我、我可不会夸你。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Mm, that's the kind of thought you ought to put in. I-I'm not going to praise you for it.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，惹了麻烦，才想起来找我？</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. Only when you are in trouble do you think of me?</Text></Replace>
 		<!-- 2026-12-02 祀专用：结盟成立时游戏读的是 ACCEPT_MAKE_ALLIANCE_FROM_AI（上面 FROM_HUMAN 这个键没有任何语句用到，原先显示空白）。你提议她接受、她提议你接受两种情况共用这一句。暂用上面同一句，可替换 -->
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，惹了麻烦，才想起来找我？</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. Only when you are in trouble do you think of me?</Text></Replace>
+		<!-- 2026-12-02 祀专用：结盟没谈成（她拒绝你、你拒绝她共用这一句）。用户要求文本和语音都用「呆货。」，语音与你宣战同一段（HSA_SI_WAR_FROM_HUMAN）。 -->
+		<Replace Tag="LOC_DIPLO_REJECT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>呆货。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_REJECT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You dolt.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这、这可是你说的，你要陪我玩，还要把基石统统干掉。要是再忘记，我就把你挂到天上的浮石上。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Th-this is what you said—you'll play with me, and wipe out every last cornerstone. If you forget again, I'll hang you on the floating rocks in the sky.</Text></Replace>
+		<!-- 2026-12-02 祀专用：她提议宣布友好之后你的答复。接受配 HSA_SI_FRIEND_OFFER_ACCEPTED（si_B012），拒绝配 HSA_SI_FRIEND_OFFER_REJECTED（si_B203）。 -->
+		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>我要画一幅你的画像带回去，这样以后没人带路，你进画里也不会被气伥骚扰了。嗯，十年前我是画过了，但当时你脸上也没戴这个东西啊。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>I'm going to paint your portrait and take it back with me. That way, even with no one to guide you, the qi-wraiths won't pester you when you step into the painting. Hm, yes, I did paint you ten years ago—but you weren't wearing this thing on your face back then.</Text></Replace>
+		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，还真的什么都不记得。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. You really don't remember anything.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>坐吧。想看夕阳的话，自己拿笔画几下。以前我一个人的时候，你也是这样不请自来，什么歪理到你嘴里都能变成安慰人的话……行了，我知道你暂时想不起来。但今后的事情，你要是敢再忘记，往后十年，不，一百五十年，我都不会和你说话了！</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Sit down. If you want to see the sunset, draw it yourself. Back when I was alone, you used to show up uninvited like this too, and every twisted excuse of yours somehow turned into comfort... Enough, I know you can't remember for now. But from now on, if you dare forget again, for the next ten years—no, a hundred and fifty years—I won't speak to you!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DENOUNCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这么乱来，我可要扣你工钱。……你好像也没有工钱。</Text></Replace>

@@ -1,9 +1,12 @@
 Event	ID	Name			Wwise Object Path	Notes
 	182026585	Pause_Music_HONGSHAN_ACADEMY			\Default Work Unit\Pause_Music_HONGSHAN_ACADEMY	
 	241752093	HSA_SI_WAR_FROM_AI			\Default Work Unit\HSA_SI_WAR_FROM_AI	
+	270262008	HSA_SI_DEAL_OFFER_ACCEPTED			\Default Work Unit\HSA_SI_DEAL_OFFER_ACCEPTED	
 	360953272	HSA_SI_DEFEAT			\Default Work Unit\HSA_SI_DEFEAT	
+	397346339	HSA_SI_FRIEND_OFFER_REJECTED			\Default Work Unit\HSA_SI_FRIEND_OFFER_REJECTED	
 	625962130	HSA_SI_ALLIANCE_INVITE			\Default Work Unit\HSA_SI_ALLIANCE_INVITE	
 	1081101286	HSA_SI_WAR_FROM_HUMAN			\Default Work Unit\HSA_SI_WAR_FROM_HUMAN	
+	1338189090	HSA_SI_FRIEND_OFFER_ACCEPTED			\Default Work Unit\HSA_SI_FRIEND_OFFER_ACCEPTED	
 	1602288188	HSA_SI_DENOUNCE			\Default Work Unit\HSA_SI_DENOUNCE	
 	1626037335	HSA_SI_WARNING			\Default Work Unit\HSA_SI_WARNING	
 	1722318218	Resume_Music_HONGSHAN_ACADEMY			\Default Work Unit\Resume_Music_HONGSHAN_ACADEMY	
@@ -39,6 +42,9 @@ In Memory Audio	ID	Name	Audio source file		Wwise Object Path	Notes	Data Size
 	1606367860	HSA_SI_FRIEND_ACCEPT	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_FRIEND_ACCEPT_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_FRIEND_ACCEPT		98982
 	1611772423	HSA_SI_PEACE	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_PEACE_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_PEACE		2551872
 	1691334399	HSA_SI_WARNING	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_WARNING_9E69E797.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_WARNING		453696
+	1772503386	HSA_SI_FRIEND_OFFER_ACCEPTED	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_FRIEND_OFFER_ACCEPTED_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_FRIEND_OFFER_ACCEPTED		105186
+	1849168219	HSA_SI_DEAL_OFFER_ACCEPTED	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_DEAL_OFFER_ACCEPTED_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_DEAL_OFFER_ACCEPTED		45282
+	2111860764	HSA_SI_FRIEND_OFFER_REJECTED	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\HSA_SI_FRIEND_OFFER_REJECTED_E843A46D.wem		\Actor-Mixer Hierarchy\Default Work Unit\HSA_SI_FRIEND_OFFER_REJECTED		24224
 
 Streamed Audio	ID	Name	Audio source file	Generated audio file	Wwise Object Path	Notes
 	474446781	BGM1_1642036623-1-192_gap4s	E:\dsh\wwise\Hongshanaudio\.cache\Windows\SFX\BGM1_1642036623-1-192_gap4s_E843A46D.wem	474446781.wem	\Actor-Mixer Hierarchy\Default Work Unit\HONGSHAN_Map_Rotation\BGM1_1642036623-1-192_gap4s	

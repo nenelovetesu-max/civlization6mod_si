@@ -61,6 +61,10 @@ local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     ACCEPT_DECLARE_FRIEND_FROM_HUMAN = "HSA_SI_FRIEND_ACCEPT",    -- 被宣友
     DENOUNCE_FROM_AI = "HSA_SI_DENOUNCE",                         -- 谴责
     MAKE_PEACE_FROM_AI = "HSA_SI_PEACE",                          -- 和平提议
+    ACCEPT_DECLARE_FRIEND_FROM_AI = "HSA_SI_FRIEND_OFFER_ACCEPTED",  -- 她提议宣友，你接受（si_B012）
+    REJECT_DECLARE_FRIEND_FROM_AI = "HSA_SI_FRIEND_OFFER_REJECTED",  -- 她提议宣友，你拒绝（si_B203）
+    ACCEPT_MAKE_DEAL_FROM_AI = "HSA_SI_DEAL_OFFER_ACCEPTED",         -- 她提出交易，你接受（si_B140 后半段）
+    REJECT_MAKE_ALLIANCE_FROM_AI = "HSA_SI_WAR_FROM_HUMAN",          -- 结盟没谈成：「呆货。」，与你宣战同一段
 }
 local DEAL_RESPONSES = { HUMAN_ACCEPT_DEAL = true, HUMAN_REFUSE_DEAL = true, AI_ACCEPT_DEAL = true, AI_REFUSE_DEAL = true }
 local voiced = {}

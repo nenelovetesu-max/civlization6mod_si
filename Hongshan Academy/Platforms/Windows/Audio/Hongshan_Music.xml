@@ -26,10 +26,13 @@
 			<IncludedEvents>
 				<Event Id="3713013397" Name="HSA_SI_ALLIANCE_ACCEPT"/>
 				<Event Id="625962130" Name="HSA_SI_ALLIANCE_INVITE"/>
+				<Event Id="270262008" Name="HSA_SI_DEAL_OFFER_ACCEPTED"/>
 				<Event Id="360953272" Name="HSA_SI_DEFEAT"/>
 				<Event Id="1602288188" Name="HSA_SI_DENOUNCE"/>
 				<Event Id="2441587877" Name="HSA_SI_FIRST_MEET"/>
 				<Event Id="3923245616" Name="HSA_SI_FRIEND_ACCEPT"/>
+				<Event Id="1338189090" Name="HSA_SI_FRIEND_OFFER_ACCEPTED"/>
+				<Event Id="397346339" Name="HSA_SI_FRIEND_OFFER_REJECTED"/>
 				<Event Id="3860516078" Name="HSA_SI_GIFT_RECV"/>
 				<Event Id="2081504428" Name="HSA_SI_GREETING"/>
 				<Event Id="2783209366" Name="HSA_SI_KUDO"/>
@@ -118,6 +121,18 @@
 				<File Id="1691334399" Language="SFX">
 					<ShortName>HSA_SI_WARNING.wav</ShortName>
 					<Path>SFX\HSA_SI_WARNING_9E69E797.wem</Path>
+				</File>
+				<File Id="1772503386" Language="SFX">
+					<ShortName>HSA_SI_FRIEND_OFFER_ACCEPTED.wav</ShortName>
+					<Path>SFX\HSA_SI_FRIEND_OFFER_ACCEPTED_E843A46D.wem</Path>
+				</File>
+				<File Id="1849168219" Language="SFX">
+					<ShortName>HSA_SI_DEAL_OFFER_ACCEPTED.wav</ShortName>
+					<Path>SFX\HSA_SI_DEAL_OFFER_ACCEPTED_E843A46D.wem</Path>
+				</File>
+				<File Id="2111860764" Language="SFX">
+					<ShortName>HSA_SI_FRIEND_OFFER_REJECTED.wav</ShortName>
+					<Path>SFX\HSA_SI_FRIEND_OFFER_REJECTED_E843A46D.wem</Path>
 				</File>
 			</IncludedMemoryFiles>
 		</SoundBank>
