@@ -56,7 +56,7 @@ local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     DECLARE_WAR_FROM_AI = "HSA_SI_WAR_FROM_AI",                   -- 她向你宣战：「全力施为吧……」
     DEFEAT_FROM_HUMAN = "HSA_SI_DEFEAT", DEFEAT_FROM_AI = "HSA_SI_DEFEAT",  -- 战败
     MAKE_DEAL_AI_ACCEPT_DEAL = "HSA_SI_GIFT_RECV",                -- 赠礼：你提出交易（含白送她东西）、她接受
-    MAKE_ALLIANCE_FROM_AI = "HSA_SI_ALLIANCE_INVITE",             -- 主动邀请结盟
+    MAKE_ALLIANCE_FROM_AI = "HSA_SI_A164",             -- 主动邀请结盟
     ACCEPT_MAKE_ALLIANCE_FROM_AI = "HSA_SI_ALLIANCE_ACCEPT",      -- 结盟成立
     ACCEPT_DECLARE_FRIEND_FROM_HUMAN = "HSA_SI_FRIEND_ACCEPT",    -- 被宣友
     DENOUNCE_FROM_AI = "HSA_SI_DENOUNCE",                         -- 谴责
@@ -81,7 +81,7 @@ local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     REJECT_OPEN_BORDERS_FROM_AI = "HSA_SI_A281",  -- 你拒绝开放边境
     ACCEPT_OPEN_BORDERS_FROM_HUMAN = "HSA_SI_B138",  -- 你请求开放边境，她同意
     REJECT_OPEN_BORDERS_FROM_HUMAN = "HSA_SI_A142",  -- 你请求开放边境，她拒绝
-    DECLARE_FRIEND_FROM_AI = "HSA_SI_B070",  -- 她提议宣布友好
+    DECLARE_FRIEND_FROM_AI = "HSA_SI_A164",  -- 她提议宣布友好
     REJECT_DECLARE_FRIEND_FROM_HUMAN = "HSA_SI_A083",  -- 你提议宣布友好，她拒绝
     DENOUNCE_FROM_HUMAN = "HSA_SI_A134",  -- 你谴责她
     ACCEPT_MAKE_PEACE_FROM_AI = "HSA_SI_A050",  -- 她求和，你接受

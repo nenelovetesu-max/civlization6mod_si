@@ -46,6 +46,7 @@
 				<Event Id="1690415313" Name="HSA_SI_A142"/>
 				<Event Id="1690415323" Name="HSA_SI_A148"/>
 				<Event Id="1723970617" Name="HSA_SI_A160"/>
+				<Event Id="1723970621" Name="HSA_SI_A164"/>
 				<Event Id="1723970620" Name="HSA_SI_A165"/>
 				<Event Id="1891746801" Name="HSA_SI_A186"/>
 				<Event Id="4139403203" Name="HSA_SI_A207"/>
@@ -215,6 +216,10 @@
 				<File Id="628124418" Language="SFX">
 					<ShortName>HSA_SI_B089.wav</ShortName>
 					<Path>SFX\HSA_SI_B089_E843A46D.wem</Path>
+				</File>
+				<File Id="628653968" Language="SFX">
+					<ShortName>HSA_SI_A164.wav</ShortName>
+					<Path>SFX\HSA_SI_A164_E843A46D.wem</Path>
 				</File>
 				<File Id="653539220" Language="SFX">
 					<ShortName>HSA_SI_A028.wav</ShortName>

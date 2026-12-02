@@ -357,8 +357,8 @@
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>I'm going to paint your portrait and take it back with me. That way, even with no one to guide you, the qi-wraiths won't pester you when you step into the painting. Hm, yes, I did paint you ten years ago—but you weren't wearing this thing on your face back then.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，还真的什么都不记得。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. You really don't remember anything.</Text></Replace>
-		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>坐吧。想看夕阳的话，自己拿笔画几下。以前我一个人的时候，你也是这样不请自来，什么歪理到你嘴里都能变成安慰人的话……行了，我知道你暂时想不起来。但今后的事情，你要是敢再忘记，往后十年，不，一百五十年，我都不会和你说话了！</Text></Replace>
-		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Sit down. If you want to see the sunset, draw it yourself. Back when I was alone, you used to show up uninvited like this too, and every twisted excuse of yours somehow turned into comfort... Enough, I know you can't remember for now. But from now on, if you dare forget again, for the next ten years—no, a hundred and fifty years—I won't speak to you!</Text></Replace>
+		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>我们已经商量好了，今天绑也要把你绑过去。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>We've already agreed on it. You're coming with us today, even if we have to tie you up and carry you there.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DENOUNCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这么乱来，我可要扣你工钱。……你好像也没有工钱。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DENOUNCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Acting this recklessly, I really ought to dock your pay... Right, you don't have any pay.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>不下了不下了！你棋下得挺好，但我哥哥才是塔卫二上最厉害的棋手，你比起他还是差远了……这是我这个月第三次说起哥哥姐姐了？我、我可没想他们能一直陪着我。看看这座山，这间客栈，现在我身边还有……咳！现在不是很热闹吗？</Text></Replace>
@@ -411,9 +411,9 @@
 		<Replace Tag="LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>后来我就把入口封了，我不允许旁人……别说进，连看都看不到。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>After that I sealed the entrance. I don't allow outsiders... never mind getting in, they can't even see it.</Text></Replace>
 		<!-- 友好、谴责、和平 -->
-		<!-- 她提议宣布友好：si_B070 -->
-		<Replace Tag="LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>嗯，你走之前就没什么想跟我说的了吗？</Text></Replace>
-		<Replace Tag="LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hm. Isn't there anything you want to say to me before you go?</Text></Replace>
+		<!-- 她提议宣布友好：si_A164 -->
+		<Replace Tag="LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>我们已经商量好了，今天绑也要把你绑过去。</Text></Replace>
+		<Replace Tag="LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>We've already agreed on it. You're coming with us today, even if we have to tie you up and carry you there.</Text></Replace>
 		<!-- 你提议宣布友好，她拒绝：si_A083 -->
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>既然你重新扛起了那些担子，那现在还不是和你玩闹的时候，这点数我还是有的。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Now that you've taken up those burdens again, this isn't the time to fool around with you. I know that much.</Text></Replace>
