@@ -24,11 +24,19 @@
 			<ShortName>Hongshan_Music</ShortName>
 			<Path>Hongshan_Music.bnk</Path>
 			<IncludedEvents>
+				<Event Id="3713013397" Name="HSA_SI_ALLIANCE_ACCEPT"/>
 				<Event Id="625962130" Name="HSA_SI_ALLIANCE_INVITE"/>
 				<Event Id="360953272" Name="HSA_SI_DEFEAT"/>
 				<Event Id="1602288188" Name="HSA_SI_DENOUNCE"/>
+				<Event Id="2441587877" Name="HSA_SI_FIRST_MEET"/>
+				<Event Id="3923245616" Name="HSA_SI_FRIEND_ACCEPT"/>
+				<Event Id="3860516078" Name="HSA_SI_GIFT_RECV"/>
+				<Event Id="2081504428" Name="HSA_SI_GREETING"/>
 				<Event Id="2783209366" Name="HSA_SI_KUDO"/>
 				<Event Id="4080171617" Name="HSA_SI_PEACE"/>
+				<Event Id="2524859225" Name="HSA_SI_STOP"/>
+				<Event Id="241752093" Name="HSA_SI_WAR_FROM_AI"/>
+				<Event Id="1081101286" Name="HSA_SI_WAR_FROM_HUMAN"/>
 				<Event Id="1626037335" Name="HSA_SI_WARNING"/>
 				<Event Id="182026585" Name="Pause_Music_HONGSHAN_ACADEMY"/>
 				<Event Id="2141051909" Name="Play_Leader_Music_HONGSHAN_ACADEMY"/>
@@ -47,6 +55,10 @@
 					<ShortName>HONGSHAN_Map_gap4s.wav</ShortName>
 					<Path>SFX\HONGSHAN_Map_gap4s_E843A46D.wem</Path>
 				</File>
+				<File Id="109000578" Language="SFX">
+					<ShortName>HSA_SI_GIFT_RECV.wav</ShortName>
+					<Path>SFX\HSA_SI_GIFT_RECV_E843A46D.wem</Path>
+				</File>
 				<File Id="133820086" Language="SFX">
 					<ShortName>BGM4_42860414678-1-192_gap4s.wav</ShortName>
 					<Path>SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem</Path>
@@ -63,17 +75,41 @@
 					<ShortName>HSA_SI_ALLIANCE_INVITE.wav</ShortName>
 					<Path>SFX\HSA_SI_ALLIANCE_INVITE_9E69E797.wem</Path>
 				</File>
+				<File Id="594157118" Language="SFX">
+					<ShortName>HSA_SI_WAR_FROM_AI.wav</ShortName>
+					<Path>SFX\HSA_SI_WAR_FROM_AI_E843A46D.wem</Path>
+				</File>
 				<File Id="898570955" Language="SFX">
 					<ShortName>HSA_SI_DENOUNCE.wav</ShortName>
 					<Path>SFX\HSA_SI_DENOUNCE_9E69E797.wem</Path>
+				</File>
+				<File Id="977212746" Language="SFX">
+					<ShortName>HSA_SI_ALLIANCE_ACCEPT.wav</ShortName>
+					<Path>SFX\HSA_SI_ALLIANCE_ACCEPT_E843A46D.wem</Path>
+				</File>
+				<File Id="1144003408" Language="SFX">
+					<ShortName>HSA_SI_FIRST_MEET.wav</ShortName>
+					<Path>SFX\HSA_SI_FIRST_MEET_E843A46D.wem</Path>
 				</File>
 				<File Id="1377402917" Language="SFX">
 					<ShortName>HSA_SI_KUDO.wav</ShortName>
 					<Path>SFX\HSA_SI_KUDO_9E69E797.wem</Path>
 				</File>
+				<File Id="1582771161" Language="SFX">
+					<ShortName>HSA_SI_WAR_FROM_HUMAN.wav</ShortName>
+					<Path>SFX\HSA_SI_WAR_FROM_HUMAN_E843A46D.wem</Path>
+				</File>
 				<File Id="1587826000" Language="SFX">
 					<ShortName>HSA_SI_DEFEAT.wav</ShortName>
 					<Path>SFX\HSA_SI_DEFEAT_9E69E797.wem</Path>
+				</File>
+				<File Id="1594923181" Language="SFX">
+					<ShortName>HSA_SI_GREETING.wav</ShortName>
+					<Path>SFX\HSA_SI_GREETING_E843A46D.wem</Path>
+				</File>
+				<File Id="1606367860" Language="SFX">
+					<ShortName>HSA_SI_FRIEND_ACCEPT.wav</ShortName>
+					<Path>SFX\HSA_SI_FRIEND_ACCEPT_E843A46D.wem</Path>
 				</File>
 				<File Id="1611772423" Language="SFX">
 					<ShortName>HSA_SI_PEACE.wav</ShortName>

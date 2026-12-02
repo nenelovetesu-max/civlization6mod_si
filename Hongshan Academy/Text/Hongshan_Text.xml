@@ -332,8 +332,9 @@
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_SHORT_NAME" Language="en_US"><Text>Originium Procurement</Text></Replace>
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION" Language="zh_Hans_CN"><Text>为源石设立的军营资源项目。</Text></Replace>
         <Replace Tag="LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION" Language="en_US"><Text>Encampment resource project for Originium.</Text></Replace>
-		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>你、你怎么也喜欢这套繁文缛节了——欸，谁让你收回去的！</Text></Replace>
-		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You... you actually like this ceremonial nonsense too? Hey, who told you to take it back!</Text></Replace>
+		<!-- 2026-12-02 祀专用「赠礼」：你提出交易（包括白送她东西）、她接受时显示，配语音 HSA_SI_GIFT_RECV。她提出交易、你接受（ACCEPT_MAKE_DEAL_FROM_AI）用户说不要用这句，祀暂时没写那句，游戏显示通用句。 -->
+		<Replace Tag="LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>你、你怎么也喜欢这套繁文缛节了——欸，谁让你收回去的！</Text></Replace>
+		<Replace Tag="LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You... you actually like this ceremonial nonsense too? Hey, who told you to take it back!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，惹了麻烦，才想起来找我？</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. Only when you are in trouble do you think of me?</Text></Replace>
 		<!-- 2026-12-02 祀专用：结盟成立时游戏读的是 ACCEPT_MAKE_ALLIANCE_FROM_AI（上面 FROM_HUMAN 这个键没有任何语句用到，原先显示空白）。你提议她接受、她提议你接受两种情况共用这一句。暂用上面同一句，可替换 -->
