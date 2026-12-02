@@ -44,13 +44,13 @@ end
 -- （原版跳过过场时也用这个事件，只停领袖台词，不停音乐）。
 -- 祀自己的语音跟着屏幕上的台词走：用原版同样的查法（ExtractStatement + DiplomacyManager.FindTextKey）
 -- 算出这句话实际显示的文本键，是祀自己的键（LOC_DIPLO_<词干>_LEADER_HONGSHAN_SI_<心情>）才播；
--- 回落到通用句时不播。隐藏议程的称赞/警告，祀的句子在理由文本里，所以理由键也查一遍。
--- 交易回应只在「从交易界面回来」时显示（原版 MakeDeal_ApplyStatement 的同一条件），语音也只在那时播。
+-- 回落到通用句时不播。称赞/警告的主句是 KUDO_EXIT / WARNING_EXIT；主句不是祀的键时，再查一遍理由键。
+-- 交易 / 索取的回应只在「从交易界面回来」时显示（原版 MakeDeal / MakeDemand_ApplyStatement 的同一条件），语音也只在那时播。
 -- 播新语音前、换到别的领袖、关掉外交界面时发 HSA_SI_STOP（停掉祀的全部语音，淡出 0.3 秒）。
 local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     FIRST_MEET = "HSA_SI_FIRST_MEET",                             -- 初次相见
     GREETING = "HSA_SI_GREETING",                                 -- 再次问候（每次打开和她的外交界面）
-    KUDO_EXIT = "HSA_SI_KUDO", KUDO = "HSA_SI_KUDO",              -- 称赞（KUDO 是隐藏议程的理由键）
+    KUDO_EXIT = "HSA_SI_KUDO", KUDO = "HSA_SI_KUDO",              -- 称赞（KUDO 是议程理由键，只作后备）
     WARNING_EXIT = "HSA_SI_WARNING", WARNING = "HSA_SI_WARNING",  -- 警告
     DECLARE_WAR_FROM_HUMAN = "HSA_SI_WAR_FROM_HUMAN",             -- 你向她宣战：「呆货。」
     DECLARE_WAR_FROM_AI = "HSA_SI_WAR_FROM_AI",                   -- 她向你宣战：「全力施为吧……」
@@ -65,6 +65,59 @@ local SI_VOICE = {  -- 文本键词干 -> Hongshan_Music.bnk 里的事件
     REJECT_DECLARE_FRIEND_FROM_AI = "HSA_SI_FRIEND_OFFER_REJECTED",  -- 她提议宣友，你拒绝（si_B203）
     ACCEPT_MAKE_DEAL_FROM_AI = "HSA_SI_DEAL_OFFER_ACCEPTED",         -- 她提出交易，你接受（si_B140 后半段）
     REJECT_MAKE_ALLIANCE_FROM_AI = "HSA_SI_WAR_FROM_HUMAN",          -- 结盟没谈成：「呆货。」，与你宣战同一段
+    -- 2026-12-02 第 2 批：其余原来显示通用句的键，台词和语音都取自 si.list / si 文件夹（同一编号）
+    DELEGATION_FROM_AI = "HSA_SI_B164",  -- 她想派外交团来
+    ACCEPT_DELEGATION_FROM_AI = "HSA_SI_B268",  -- 你接受她的外交团
+    REJECT_DELEGATION_FROM_AI = "HSA_SI_B096",  -- 你拒绝她的外交团
+    ACCEPT_DELEGATION_FROM_HUMAN = "HSA_SI_A128",  -- 你派外交团，她接受
+    REJECT_DELEGATION_FROM_HUMAN = "HSA_SI_B303",  -- 你派外交团，她拒绝
+    EMBASSY_FROM_AI = "HSA_SI_B038",  -- 她想在你首都建大使馆
+    ACCEPT_EMBASSY_FROM_AI = "HSA_SI_B046",  -- 你同意她建大使馆
+    REJECT_EMBASSY_FROM_AI = "HSA_SI_B089",  -- 你拒绝她建大使馆
+    ACCEPT_EMBASSY_FROM_HUMAN = "HSA_SI_A104",  -- 你想在她首都建大使馆，她同意
+    REJECT_EMBASSY_FROM_HUMAN = "HSA_SI_B022",  -- 你想在她首都建大使馆，她拒绝
+    OPEN_BORDERS_FROM_AI = "HSA_SI_A286",  -- 她请求你开放边境
+    ACCEPT_OPEN_BORDERS_FROM_AI = "HSA_SI_A288",  -- 你同意开放边境
+    REJECT_OPEN_BORDERS_FROM_AI = "HSA_SI_A281",  -- 你拒绝开放边境
+    ACCEPT_OPEN_BORDERS_FROM_HUMAN = "HSA_SI_B138",  -- 你请求开放边境，她同意
+    REJECT_OPEN_BORDERS_FROM_HUMAN = "HSA_SI_A142",  -- 你请求开放边境，她拒绝
+    DECLARE_FRIEND_FROM_AI = "HSA_SI_B070",  -- 她提议宣布友好
+    REJECT_DECLARE_FRIEND_FROM_HUMAN = "HSA_SI_A083",  -- 你提议宣布友好，她拒绝
+    DENOUNCE_FROM_HUMAN = "HSA_SI_A134",  -- 你谴责她
+    ACCEPT_MAKE_PEACE_FROM_AI = "HSA_SI_A050",  -- 她求和，你接受
+    REJECT_MAKE_PEACE_FROM_AI = "HSA_SI_A209",  -- 她求和，你拒绝
+    MAKE_PEACE_AI_ACCEPT_DEAL = "HSA_SI_A207",  -- 你求和，她接受
+    MAKE_PEACE_AI_REFUSE_DEAL = "HSA_SI_B094",  -- 你求和，她拒绝
+    REJECT_MAKE_DEAL_FROM_AI = "HSA_SI_A049",  -- 你拒绝她的交易
+    MAKE_DEAL_AI_REFUSE_DEAL = "HSA_SI_A097",  -- 你提出交易，她拒绝
+    HUMAN_ACCEPT_DEMAND_FROM_AI = "HSA_SI_B177",  -- 她向你索取，你答应
+    HUMAN_REFUSE_DEMAND_FROM_AI = "HSA_SI_A165",  -- 她向你索取，你拒绝
+    AI_ACCEPT_DEMAND = "HSA_SI_B097",  -- 你向她索取，她答应
+    AI_REFUSE_DEMAND = "HSA_SI_B054",  -- 你向她索取，她拒绝
+    FIRST_MEET_NEAR_INITIATOR_POSITIVE = "HSA_SI_A013",  -- 初次见面你友好回应后
+    FIRST_MEET_NO_MANS_INFO_EXCHANGE = "HSA_SI_A139",  -- 两国不相邻，她提议互标首都
+    FIRST_MEET_VISIT_RECIPIENT = "HSA_SI_A132",  -- 她邀请你去她附近的城市
+    WARNING_TOO_MANY_TROOPS_NEAR_ME = "HSA_SI_A018",  -- 她警告你边境驻军太多
+    WARNING_TOO_MANY_TROOPS_NEAR_ME_HUMAN_RESPONSE_POSITIVE = "HSA_SI_A160",  -- 你答应撤军
+    WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_POSITIVE = "HSA_SI_B066",  -- 你警告她驻军，她道歉
+    WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_NEGATIVE = "HSA_SI_A107",  -- 你警告她驻军，她顶回来
+    WARNING_DONT_SETTLE_NEAR_ME_AI = "HSA_SI_A148",  -- 她警告你别在她附近建城
+    WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_POSITIVE = "HSA_SI_A186",  -- 你答应不在她附近建城
+    WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_NEGATIVE = "HSA_SI_A110",  -- 你拒绝
+    WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_POSITIVE = "HSA_SI_B220",  -- 你警告她别在你附近建城，她退让
+    WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_NEGATIVE = "HSA_SI_B122",  -- 你警告她别在你附近建城，她顶回来
+    WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_POSITIVE = "HSA_SI_A058",  -- 你警告她别派间谍，她道歉
+    WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_NEGATIVE = "HSA_SI_B106",  -- 你警告她别派间谍，她顶回来
+    WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_POSITIVE = "HSA_SI_A035",  -- 她警告你别派间谍，你答应
+    WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_NEGATIVE = "HSA_SI_B155",  -- 她警告你别派间谍，你拒绝
+    WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_POSITIVE = "HSA_SI_A285",  -- 你警告她别挖文物，她道歉
+    WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_NEGATIVE = "HSA_SI_A028",  -- 你警告她别挖文物，她顶回来
+    WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_POSITIVE = "HSA_SI_A087",  -- 她警告你别挖文物，你答应
+    WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_NEGATIVE = "HSA_SI_A342",  -- 她警告你别挖文物，你拒绝
+    WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_POSITIVE = "HSA_SI_A273",  -- 你警告她别传教，她答应
+    WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_NEGATIVE = "HSA_SI_A116",  -- 你警告她别传教，她顶回来
+    WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_POSITIVE = "HSA_SI_B147",  -- 她警告你别传教，你答应
+    WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_NEGATIVE = "HSA_SI_A252",  -- 她警告你别传教，你拒绝
 }
 local DEAL_RESPONSES = { HUMAN_ACCEPT_DEAL = true, HUMAN_REFUSE_DEAL = true, AI_ACCEPT_DEAL = true, AI_REFUSE_DEAL = true }
 local voiced = {}
@@ -92,10 +145,11 @@ function OnDiplomacyStatement(fromPlayer, toPlayer, kVariants)
         local typeName = DiplomacyManager.GetKeyName(kVariants.StatementType)
         if typeName == nil then return end
         local subName = DiplomacyManager.GetKeyName(kVariants.StatementSubType)
-        if typeName == "MAKE_DEAL" and not (DEAL_RESPONSES[subName or ""]
-                and kVariants.RespondingToDealAction ~= DealProposalAction.EQUALIZE
-                and kVariants.RespondingToDealAction ~= DealProposalAction.INSPECT) then
-            return  -- 交易界面里的提议和自动估价不在对话框显示台词，不播
+        if (typeName == "MAKE_DEAL" or typeName == "MAKE_DEMAND") and not (DEAL_RESPONSES[subName or ""]
+                and (typeName == "MAKE_DEMAND"
+                    or (kVariants.RespondingToDealAction ~= DealProposalAction.EQUALIZE
+                        and kVariants.RespondingToDealAction ~= DealProposalAction.INSPECT))) then
+            return  -- 交易 / 索取界面里的提议和自动估价不在对话框显示台词，不播
         end
         local handler = GetStatementHandler(typeName)
         local mood = GetStatementMood(speaker, kVariants.FromPlayerMood)

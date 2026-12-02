@@ -24,8 +24,60 @@
 			<ShortName>Hongshan_Music</ShortName>
 			<Path>Hongshan_Music.bnk</Path>
 			<IncludedEvents>
+				<Event Id="3820922634" Name="HSA_SI_A013"/>
+				<Event Id="3820922625" Name="HSA_SI_A018"/>
+				<Event Id="3770589880" Name="HSA_SI_A028"/>
+				<Event Id="3787367462" Name="HSA_SI_A035"/>
+				<Event Id="3871255499" Name="HSA_SI_A049"/>
+				<Event Id="3888033205" Name="HSA_SI_A050"/>
+				<Event Id="3888033213" Name="HSA_SI_A058"/>
+				<Event Id="3938365965" Name="HSA_SI_A083"/>
+				<Event Id="3938365961" Name="HSA_SI_A087"/>
+				<Event Id="3955143654" Name="HSA_SI_A097"/>
+				<Event Id="1757525787" Name="HSA_SI_A104"/>
+				<Event Id="1757525784" Name="HSA_SI_A107"/>
+				<Event Id="1740748204" Name="HSA_SI_A110"/>
+				<Event Id="1740748202" Name="HSA_SI_A116"/>
+				<Event Id="1791081069" Name="HSA_SI_A128"/>
+				<Event Id="1774303472" Name="HSA_SI_A132"/>
+				<Event Id="1774303478" Name="HSA_SI_A134"/>
+				<Event Id="1774303483" Name="HSA_SI_A139"/>
+				<Event Id="1690415313" Name="HSA_SI_A142"/>
+				<Event Id="1690415323" Name="HSA_SI_A148"/>
+				<Event Id="1723970617" Name="HSA_SI_A160"/>
+				<Event Id="1723970620" Name="HSA_SI_A165"/>
+				<Event Id="1891746801" Name="HSA_SI_A186"/>
+				<Event Id="4139403203" Name="HSA_SI_A207"/>
+				<Event Id="4139403213" Name="HSA_SI_A209"/>
+				<Event Id="4089070345" Name="HSA_SI_A252"/>
+				<Event Id="4122625618" Name="HSA_SI_A273"/>
+				<Event Id="4005182317" Name="HSA_SI_A281"/>
+				<Event Id="4005182313" Name="HSA_SI_A285"/>
+				<Event Id="4005182314" Name="HSA_SI_A286"/>
+				<Event Id="4005182308" Name="HSA_SI_A288"/>
+				<Event Id="4173105539" Name="HSA_SI_A342"/>
 				<Event Id="3713013397" Name="HSA_SI_ALLIANCE_ACCEPT"/>
 				<Event Id="625962130" Name="HSA_SI_ALLIANCE_INVITE"/>
+				<Event Id="2250732851" Name="HSA_SI_B022"/>
+				<Event Id="2233955158" Name="HSA_SI_B038"/>
+				<Event Id="2284288017" Name="HSA_SI_B046"/>
+				<Event Id="2267510432" Name="HSA_SI_B054"/>
+				<Event Id="2317843323" Name="HSA_SI_B066"/>
+				<Event Id="2301065610" Name="HSA_SI_B070"/>
+				<Event Id="2082956666" Name="HSA_SI_B089"/>
+				<Event Id="2066178948" Name="HSA_SI_B094"/>
+				<Event Id="2066178950" Name="HSA_SI_B096"/>
+				<Event Id="2066178951" Name="HSA_SI_B097"/>
+				<Event Id="2116364772" Name="HSA_SI_B106"/>
+				<Event Id="2082809502" Name="HSA_SI_B122"/>
+				<Event Id="2099587079" Name="HSA_SI_B138"/>
+				<Event Id="2049254321" Name="HSA_SI_B147"/>
+				<Event Id="2066031916" Name="HSA_SI_B155"/>
+				<Event Id="2015699028" Name="HSA_SI_B164"/>
+				<Event Id="2032476612" Name="HSA_SI_B177"/>
+				<Event Id="1981996691" Name="HSA_SI_B220"/>
+				<Event Id="2049107159" Name="HSA_SI_B268"/>
+				<Event Id="4062171251" Name="HSA_SI_B303"/>
 				<Event Id="270262008" Name="HSA_SI_DEAL_OFFER_ACCEPTED"/>
 				<Event Id="360953272" Name="HSA_SI_DEFEAT"/>
 				<Event Id="1602288188" Name="HSA_SI_DENOUNCE"/>
@@ -54,6 +106,10 @@
 				<File Id="931865925"/>
 			</ReferencedStreamedFiles>
 			<IncludedMemoryFiles>
+				<File Id="32547317" Language="SFX">
+					<ShortName>HSA_SI_B054.wav</ShortName>
+					<Path>SFX\HSA_SI_B054_E843A46D.wem</Path>
+				</File>
 				<File Id="100963923" Language="SFX">
 					<ShortName>HONGSHAN_Map_gap4s.wav</ShortName>
 					<Path>SFX\HONGSHAN_Map_gap4s_E843A46D.wem</Path>
@@ -66,6 +122,50 @@
 					<ShortName>BGM4_42860414678-1-192_gap4s.wav</ShortName>
 					<Path>SFX\BGM4_42860414678-1-192_gap4s_E843A46D.wem</Path>
 				</File>
+				<File Id="149613666" Language="SFX">
+					<ShortName>HSA_SI_A160.wav</ShortName>
+					<Path>SFX\HSA_SI_A160_E843A46D.wem</Path>
+				</File>
+				<File Id="170258857" Language="SFX">
+					<ShortName>HSA_SI_B046.wav</ShortName>
+					<Path>SFX\HSA_SI_B046_E843A46D.wem</Path>
+				</File>
+				<File Id="180747890" Language="SFX">
+					<ShortName>HSA_SI_B070.wav</ShortName>
+					<Path>SFX\HSA_SI_B070_E843A46D.wem</Path>
+				</File>
+				<File Id="223189786" Language="SFX">
+					<ShortName>HSA_SI_A116.wav</ShortName>
+					<Path>SFX\HSA_SI_A116_E843A46D.wem</Path>
+				</File>
+				<File Id="250804741" Language="SFX">
+					<ShortName>HSA_SI_A288.wav</ShortName>
+					<Path>SFX\HSA_SI_A288_E843A46D.wem</Path>
+				</File>
+				<File Id="266693301" Language="SFX">
+					<ShortName>HSA_SI_B094.wav</ShortName>
+					<Path>SFX\HSA_SI_B094_E843A46D.wem</Path>
+				</File>
+				<File Id="268818207" Language="SFX">
+					<ShortName>HSA_SI_B177.wav</ShortName>
+					<Path>SFX\HSA_SI_B177_E843A46D.wem</Path>
+				</File>
+				<File Id="328005213" Language="SFX">
+					<ShortName>HSA_SI_B038.wav</ShortName>
+					<Path>SFX\HSA_SI_B038_E843A46D.wem</Path>
+				</File>
+				<File Id="359101494" Language="SFX">
+					<ShortName>HSA_SI_B097.wav</ShortName>
+					<Path>SFX\HSA_SI_B097_E843A46D.wem</Path>
+				</File>
+				<File Id="360208625" Language="SFX">
+					<ShortName>HSA_SI_A273.wav</ShortName>
+					<Path>SFX\HSA_SI_A273_E843A46D.wem</Path>
+				</File>
+				<File Id="386373578" Language="SFX">
+					<ShortName>HSA_SI_A285.wav</ShortName>
+					<Path>SFX\HSA_SI_A285_E843A46D.wem</Path>
+				</File>
 				<File Id="422810205" Language="SFX">
 					<ShortName>BGM2_28163705737-1-192_gap4s.wav</ShortName>
 					<Path>SFX\BGM2_28163705737-1-192_gap4s_E843A46D.wem</Path>
@@ -74,13 +174,69 @@
 					<ShortName>BGM3_42752544296-1-192_gap4s.wav</ShortName>
 					<Path>SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem</Path>
 				</File>
+				<File Id="475712539" Language="SFX">
+					<ShortName>HSA_SI_B138.wav</ShortName>
+					<Path>SFX\HSA_SI_B138_E843A46D.wem</Path>
+				</File>
+				<File Id="490339840" Language="SFX">
+					<ShortName>HSA_SI_A097.wav</ShortName>
+					<Path>SFX\HSA_SI_A097_E843A46D.wem</Path>
+				</File>
+				<File Id="496917904" Language="SFX">
+					<ShortName>HSA_SI_A035.wav</ShortName>
+					<Path>SFX\HSA_SI_A035_E843A46D.wem</Path>
+				</File>
+				<File Id="524596673" Language="SFX">
+					<ShortName>HSA_SI_B096.wav</ShortName>
+					<Path>SFX\HSA_SI_B096_E843A46D.wem</Path>
+				</File>
+				<File Id="526210152" Language="SFX">
+					<ShortName>HSA_SI_A165.wav</ShortName>
+					<Path>SFX\HSA_SI_A165_E843A46D.wem</Path>
+				</File>
 				<File Id="532078480" Language="SFX">
 					<ShortName>HSA_SI_ALLIANCE_INVITE.wav</ShortName>
 					<Path>SFX\HSA_SI_ALLIANCE_INVITE_9E69E797.wem</Path>
 				</File>
+				<File Id="577320856" Language="SFX">
+					<ShortName>HSA_SI_A104.wav</ShortName>
+					<Path>SFX\HSA_SI_A104_E843A46D.wem</Path>
+				</File>
 				<File Id="594157118" Language="SFX">
 					<ShortName>HSA_SI_WAR_FROM_AI.wav</ShortName>
 					<Path>SFX\HSA_SI_WAR_FROM_AI_E843A46D.wem</Path>
+				</File>
+				<File Id="628124418" Language="SFX">
+					<ShortName>HSA_SI_B089.wav</ShortName>
+					<Path>SFX\HSA_SI_B089_E843A46D.wem</Path>
+				</File>
+				<File Id="653539220" Language="SFX">
+					<ShortName>HSA_SI_A028.wav</ShortName>
+					<Path>SFX\HSA_SI_A028_E843A46D.wem</Path>
+				</File>
+				<File Id="693649955" Language="SFX">
+					<ShortName>HSA_SI_A209.wav</ShortName>
+					<Path>SFX\HSA_SI_A209_E843A46D.wem</Path>
+				</File>
+				<File Id="747478286" Language="SFX">
+					<ShortName>HSA_SI_A252.wav</ShortName>
+					<Path>SFX\HSA_SI_A252_E843A46D.wem</Path>
+				</File>
+				<File Id="791403917" Language="SFX">
+					<ShortName>HSA_SI_A142.wav</ShortName>
+					<Path>SFX\HSA_SI_A142_E843A46D.wem</Path>
+				</File>
+				<File Id="798057219" Language="SFX">
+					<ShortName>HSA_SI_A050.wav</ShortName>
+					<Path>SFX\HSA_SI_A050_E843A46D.wem</Path>
+				</File>
+				<File Id="822313505" Language="SFX">
+					<ShortName>HSA_SI_B106.wav</ShortName>
+					<Path>SFX\HSA_SI_B106_E843A46D.wem</Path>
+				</File>
+				<File Id="870145129" Language="SFX">
+					<ShortName>HSA_SI_B268.wav</ShortName>
+					<Path>SFX\HSA_SI_B268_E843A46D.wem</Path>
 				</File>
 				<File Id="898570955" Language="SFX">
 					<ShortName>HSA_SI_DENOUNCE.wav</ShortName>
@@ -90,13 +246,81 @@
 					<ShortName>HSA_SI_ALLIANCE_ACCEPT.wav</ShortName>
 					<Path>SFX\HSA_SI_ALLIANCE_ACCEPT_E843A46D.wem</Path>
 				</File>
+				<File Id="1013651878" Language="SFX">
+					<ShortName>HSA_SI_A286.wav</ShortName>
+					<Path>SFX\HSA_SI_A286_E843A46D.wem</Path>
+				</File>
+				<File Id="1027326039" Language="SFX">
+					<ShortName>HSA_SI_B022.wav</ShortName>
+					<Path>SFX\HSA_SI_B022_E843A46D.wem</Path>
+				</File>
+				<File Id="1028631122" Language="SFX">
+					<ShortName>HSA_SI_A058.wav</ShortName>
+					<Path>SFX\HSA_SI_A058_E843A46D.wem</Path>
+				</File>
+				<File Id="1065508625" Language="SFX">
+					<ShortName>HSA_SI_A139.wav</ShortName>
+					<Path>SFX\HSA_SI_A139_E843A46D.wem</Path>
+				</File>
+				<File Id="1112020272" Language="SFX">
+					<ShortName>HSA_SI_A083.wav</ShortName>
+					<Path>SFX\HSA_SI_A083_E843A46D.wem</Path>
+				</File>
+				<File Id="1135001718" Language="SFX">
+					<ShortName>HSA_SI_A128.wav</ShortName>
+					<Path>SFX\HSA_SI_A128_E843A46D.wem</Path>
+				</File>
 				<File Id="1144003408" Language="SFX">
 					<ShortName>HSA_SI_FIRST_MEET.wav</ShortName>
 					<Path>SFX\HSA_SI_FIRST_MEET_E843A46D.wem</Path>
 				</File>
+				<File Id="1164630595" Language="SFX">
+					<ShortName>HSA_SI_B066.wav</ShortName>
+					<Path>SFX\HSA_SI_B066_E843A46D.wem</Path>
+				</File>
+				<File Id="1202556782" Language="SFX">
+					<ShortName>HSA_SI_A049.wav</ShortName>
+					<Path>SFX\HSA_SI_A049_E843A46D.wem</Path>
+				</File>
+				<File Id="1204864993" Language="SFX">
+					<ShortName>HSA_SI_A207.wav</ShortName>
+					<Path>SFX\HSA_SI_A207_E843A46D.wem</Path>
+				</File>
+				<File Id="1227185354" Language="SFX">
+					<ShortName>HSA_SI_A186.wav</ShortName>
+					<Path>SFX\HSA_SI_A186_E843A46D.wem</Path>
+				</File>
+				<File Id="1258724622" Language="SFX">
+					<ShortName>HSA_SI_A342.wav</ShortName>
+					<Path>SFX\HSA_SI_A342_E843A46D.wem</Path>
+				</File>
+				<File Id="1277489259" Language="SFX">
+					<ShortName>HSA_SI_B303.wav</ShortName>
+					<Path>SFX\HSA_SI_B303_E843A46D.wem</Path>
+				</File>
+				<File Id="1324161154" Language="SFX">
+					<ShortName>HSA_SI_A107.wav</ShortName>
+					<Path>SFX\HSA_SI_A107_E843A46D.wem</Path>
+				</File>
+				<File Id="1349316525" Language="SFX">
+					<ShortName>HSA_SI_B164.wav</ShortName>
+					<Path>SFX\HSA_SI_B164_E843A46D.wem</Path>
+				</File>
 				<File Id="1377402917" Language="SFX">
 					<ShortName>HSA_SI_KUDO.wav</ShortName>
 					<Path>SFX\HSA_SI_KUDO_9E69E797.wem</Path>
+				</File>
+				<File Id="1390961014" Language="SFX">
+					<ShortName>HSA_SI_A110.wav</ShortName>
+					<Path>SFX\HSA_SI_A110_E843A46D.wem</Path>
+				</File>
+				<File Id="1496997435" Language="SFX">
+					<ShortName>HSA_SI_B122.wav</ShortName>
+					<Path>SFX\HSA_SI_B122_E843A46D.wem</Path>
+				</File>
+				<File Id="1551356460" Language="SFX">
+					<ShortName>HSA_SI_B220.wav</ShortName>
+					<Path>SFX\HSA_SI_B220_E843A46D.wem</Path>
 				</File>
 				<File Id="1582771161" Language="SFX">
 					<ShortName>HSA_SI_WAR_FROM_HUMAN.wav</ShortName>
@@ -122,13 +346,49 @@
 					<ShortName>HSA_SI_WARNING.wav</ShortName>
 					<Path>SFX\HSA_SI_WARNING_9E69E797.wem</Path>
 				</File>
+				<File Id="1750644384" Language="SFX">
+					<ShortName>HSA_SI_A132.wav</ShortName>
+					<Path>SFX\HSA_SI_A132_E843A46D.wem</Path>
+				</File>
 				<File Id="1772503386" Language="SFX">
 					<ShortName>HSA_SI_FRIEND_OFFER_ACCEPTED.wav</ShortName>
 					<Path>SFX\HSA_SI_FRIEND_OFFER_ACCEPTED_E843A46D.wem</Path>
 				</File>
+				<File Id="1835943069" Language="SFX">
+					<ShortName>HSA_SI_A013.wav</ShortName>
+					<Path>SFX\HSA_SI_A013_E843A46D.wem</Path>
+				</File>
 				<File Id="1849168219" Language="SFX">
 					<ShortName>HSA_SI_DEAL_OFFER_ACCEPTED.wav</ShortName>
 					<Path>SFX\HSA_SI_DEAL_OFFER_ACCEPTED_E843A46D.wem</Path>
+				</File>
+				<File Id="1936379373" Language="SFX">
+					<ShortName>HSA_SI_B147.wav</ShortName>
+					<Path>SFX\HSA_SI_B147_E843A46D.wem</Path>
+				</File>
+				<File Id="1955568289" Language="SFX">
+					<ShortName>HSA_SI_A148.wav</ShortName>
+					<Path>SFX\HSA_SI_A148_E843A46D.wem</Path>
+				</File>
+				<File Id="1974064292" Language="SFX">
+					<ShortName>HSA_SI_B155.wav</ShortName>
+					<Path>SFX\HSA_SI_B155_E843A46D.wem</Path>
+				</File>
+				<File Id="1977196157" Language="SFX">
+					<ShortName>HSA_SI_A134.wav</ShortName>
+					<Path>SFX\HSA_SI_A134_E843A46D.wem</Path>
+				</File>
+				<File Id="2039100584" Language="SFX">
+					<ShortName>HSA_SI_A018.wav</ShortName>
+					<Path>SFX\HSA_SI_A018_E843A46D.wem</Path>
+				</File>
+				<File Id="2069851012" Language="SFX">
+					<ShortName>HSA_SI_A281.wav</ShortName>
+					<Path>SFX\HSA_SI_A281_E843A46D.wem</Path>
+				</File>
+				<File Id="2083680817" Language="SFX">
+					<ShortName>HSA_SI_A087.wav</ShortName>
+					<Path>SFX\HSA_SI_A087_E843A46D.wem</Path>
 				</File>
 				<File Id="2111860764" Language="SFX">
 					<ShortName>HSA_SI_FRIEND_OFFER_REJECTED.wav</ShortName>
