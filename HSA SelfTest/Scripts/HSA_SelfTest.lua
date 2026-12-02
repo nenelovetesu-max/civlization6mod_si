@@ -1,11 +1,11 @@
--- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-4
+-- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-6
 -- 输出以 "HSATEST: " 开头写入 Lua.log。
 -- 与界面端 UI/HSAT_UI.lua 的交接：界面端用 EXECUTE_SCRIPT 发请求（OnStart = HSAT_*，带 Seq），
 -- 本脚本处理后把结果写在首都市中心地块的属性上（下称「看板」）：先写 HSAT_RESULT，再写 HSAT_ACK = Seq。
 -- 每组检查单独捕获错误（出错记 FAIL）；不满足前提的用例记 SKIP 并写明原因，不会空过。
 -- 回合检查在原 mod 完成本回合处理之后进行；原 mod 没处理时只记时序失败，不拿旧状态做精确断言。
 
-local VERSION = "selftest-4"
+local VERSION = "selftest-6"
 local function log(s) print("HSATEST: " .. tostring(s)) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
 local function idx(tbl, t) local r = GameInfo[tbl] and GameInfo[tbl][t]; return r and r.Index end
@@ -950,6 +950,70 @@ end
 
 Handler("HSAT_Ping", function() end)
 
+-- 2026-12-02：按 A、B 的位置预排 T1/T2/T3/C 的落点，条件与下面刷靶子时完全相同，只是不放单位。
+-- 上一局 A@52,17 周围没有空地，T1、T3 都没刷出，整个攻击测试没法做。
+local function PlanTargets(ax, ay, bx, by)
+	local used, plan = {}, {}
+	local function d(q, x, y) return Dist(x, y, q:GetX(), q:GetY()) end
+	local function take(key, q) if q then used[q:GetIndex()] = true; plan[key] = q end; return q end
+	local function clearBetween(q)
+		for dir = 0, 5 do
+			local m = Map.GetAdjacentPlot(ax, ay, dir)
+			if m and d(q, m:GetX(), m:GetY()) == 1 and IsOpen(m) then return true end
+		end
+		return false
+	end
+	take("T1", Pick(ax, ay, 1, function(q) return d(q, ax, ay) == 1 and d(q, bx, by) >= 2 end, used))
+	local q2 = take("T2", Pick(bx, by, 1, function(q) return d(q, bx, by) == 1 and d(q, ax, ay) >= 2 end, used))
+	take("T3", Pick(ax, ay, 2, function(q) return d(q, ax, ay) == 2 and d(q, bx, by) >= 2 and clearBetween(q) end, used,
+		function(q) return d(q, bx, by) == 2 end))
+	if q2 then
+		take("C", Pick(q2:GetX(), q2:GetY(), 1, function(q) return d(q, q2:GetX(), q2:GetY()) == 1 and d(q, ax, ay) >= 2 end, used))
+	end
+	plan.full = plan.T1 ~= nil and plan.T2 ~= nil and plan.T3 ~= nil and plan.C ~= nil
+	plan.strict = plan.T3 ~= nil and d(plan.T3, bx, by) == 2   -- 「射程1：B 打不到两格外」要用
+	return plan
+end
+-- 首都 2–8 格内找一对相邻空地 a、b，使 PlanTargets 排得下全部靶子。
+-- 优先级：a 是首都自己的地块（后面「不在施工格的加速」要 A 站在同城另一格）> T3 恰好距 B 两格 > 离首都近。
+local function FindArena(player)
+	local cap = Capital(player)
+	if not cap then return nil end
+	local cx, cy = cap:GetX(), cap:GetY()
+	local cands = {}
+	for dx = -8, 8 do
+		for dy = -8, 8 do
+			local a = Map.GetPlot(cx + dx, cy + dy)
+			local r = a and Dist(cx, cy, a:GetX(), a:GetY())
+			if a and r >= 2 and r <= 8 and IsFree(a) then
+				local owner = S(function() return Cities.GetPlotPurchaseCity(a) end)
+				local own = owner ~= nil and owner:GetOwner() == cap:GetOwner() and owner:GetID() == cap:GetID()
+				cands[#cands + 1] = { a = a, r = r, own = own }
+			end
+		end
+	end
+	table.sort(cands, function(x, y)
+		if x.own ~= y.own then return x.own end
+		if x.r ~= y.r then return x.r < y.r end
+		return x.a:GetIndex() < y.a:GetIndex()
+	end)
+	local best, bestScore
+	for _, c in ipairs(cands) do
+		for dir = 0, 5 do
+			local b = Map.GetAdjacentPlot(c.a:GetX(), c.a:GetY(), dir)
+			if b and IsFree(b) then
+				local plan = PlanTargets(c.a:GetX(), c.a:GetY(), b:GetX(), b:GetY())
+				if plan.full then
+					local score = (c.own and 0 or 2) + (plan.strict and 0 or 1)
+					if score == 0 then return c.a, b, c.own, plan.strict end
+					if bestScore == nil or score < bestScore then best, bestScore = { c.a, b, c.own, plan.strict }, score end
+				end
+			end
+		end
+	end
+	if best then return best[1], best[2], best[3], best[4] end
+end
+
 Handler("HSAT_SpawnTargets", function(pid, player, p)
 	KillTagged(player)
 	for _, k in ipairs({ "T1", "T2", "T3", "C" }) do SetBoard(player, "HSAT_" .. k, -1) end
@@ -959,6 +1023,20 @@ Handler("HSAT_SpawnTargets", function(pid, player, p)
 	local enemy, kind = EnemyPlayer()
 	SetBoard(player, "HSAT_ENEMY", enemy or -1)
 	if not enemy then log("WARN 刷靶子: 没有蛮族或自由城邦玩家，无法测试攻击"); return end
+	if not PlanTargets(A:GetX(), A:GetY(), B:GetX(), B:GetY()).full then
+		local ox, oy = A:GetX(), A:GetY()
+		local a, b, own, strict = FindArena(player)
+		if a then
+			pcall(function() UnitManager.PlaceUnit(A, a:GetX(), a:GetY()) end)
+			pcall(function() UnitManager.PlaceUnit(B, b:GetX(), b:GetY()) end)
+			local moved = A:GetX() == a:GetX() and A:GetY() == a:GetY() and B:GetX() == b:GetX() and B:GetY() == b:GetY()
+			log(string.format("%s 刷靶子: A@%d,%d 周围放不下全部靶子，A/B 挪到 %d,%d / %d,%d（%s，%s）%s", moved and "INFO" or "WARN",
+				ox, oy, a:GetX(), a:GetY(), b:GetX(), b:GetY(), own and "首都地块" or "不是首都地块", strict and "T3 距 B 两格" or "T3 距 B 不是两格",
+				moved and "" or "，但 PlaceUnit 没挪成"))
+		else
+			log(string.format("WARN 刷靶子: A@%d,%d 周围放不下全部靶子，首都 8 格内也没找到够用的场地，按原位置尽量刷", ox, oy))
+		end
+	end
 	for _, u in ipairs({ A, B }) do
 		pcall(function() u:SetDamage(0) end)
 		pcall(function() UnitManager.RestoreMovement(u) end)

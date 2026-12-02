@@ -24,6 +24,12 @@
 			<ShortName>Hongshan_Music</ShortName>
 			<Path>Hongshan_Music.bnk</Path>
 			<IncludedEvents>
+				<Event Id="625962130" Name="HSA_SI_ALLIANCE_INVITE"/>
+				<Event Id="360953272" Name="HSA_SI_DEFEAT"/>
+				<Event Id="1602288188" Name="HSA_SI_DENOUNCE"/>
+				<Event Id="2783209366" Name="HSA_SI_KUDO"/>
+				<Event Id="4080171617" Name="HSA_SI_PEACE"/>
+				<Event Id="1626037335" Name="HSA_SI_WARNING"/>
 				<Event Id="182026585" Name="Pause_Music_HONGSHAN_ACADEMY"/>
 				<Event Id="2141051909" Name="Play_Leader_Music_HONGSHAN_ACADEMY"/>
 				<Event Id="3788943115" Name="Play_Music_HONGSHAN_ACADEMY"/>
@@ -52,6 +58,30 @@
 				<File Id="434554666" Language="SFX">
 					<ShortName>BGM3_42752544296-1-192_gap4s.wav</ShortName>
 					<Path>SFX\BGM3_42752544296-1-192_gap4s_E843A46D.wem</Path>
+				</File>
+				<File Id="532078480" Language="SFX">
+					<ShortName>HSA_SI_ALLIANCE_INVITE.wav</ShortName>
+					<Path>SFX\HSA_SI_ALLIANCE_INVITE_9E69E797.wem</Path>
+				</File>
+				<File Id="898570955" Language="SFX">
+					<ShortName>HSA_SI_DENOUNCE.wav</ShortName>
+					<Path>SFX\HSA_SI_DENOUNCE_9E69E797.wem</Path>
+				</File>
+				<File Id="1377402917" Language="SFX">
+					<ShortName>HSA_SI_KUDO.wav</ShortName>
+					<Path>SFX\HSA_SI_KUDO_9E69E797.wem</Path>
+				</File>
+				<File Id="1587826000" Language="SFX">
+					<ShortName>HSA_SI_DEFEAT.wav</ShortName>
+					<Path>SFX\HSA_SI_DEFEAT_9E69E797.wem</Path>
+				</File>
+				<File Id="1611772423" Language="SFX">
+					<ShortName>HSA_SI_PEACE.wav</ShortName>
+					<Path>SFX\HSA_SI_PEACE_9E69E797.wem</Path>
+				</File>
+				<File Id="1691334399" Language="SFX">
+					<ShortName>HSA_SI_WARNING.wav</ShortName>
+					<Path>SFX\HSA_SI_WARNING_9E69E797.wem</Path>
 				</File>
 			</IncludedMemoryFiles>
 		</SoundBank>

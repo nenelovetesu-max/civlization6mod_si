@@ -74,12 +74,18 @@
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_CULTURE" Language="zh_Hans_CN"><Text>童心未泯：你的 [ICON_Culture] 文化值很低</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_TOURISM" Language="zh_Hans_CN"><Text>童心未泯：你的 [ICON_Tourism] 旅游业绩很低</Text></Replace>
 		<Replace Tag="LOC_DIPLO_KUDO_LEADER_HONGSHAN_SI_REASON_ANY" Language="zh_Hans_CN"><Text>喏，送你的礼物。随手画的，没必要太激动——呀，拿错了，这幅简笔自画像只是我随手画的，你还回来！</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀主动夸奖你时的主台词原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_KUDO_EXIT_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>喏，送你的礼物。随手画的，没必要太激动——呀，拿错了，这幅简笔自画像只是我随手画的，你还回来！</Text></Replace>
 		<Replace Tag="LOC_DIPLO_WARNING_LEADER_HONGSHAN_SI_REASON_ANY" Language="zh_Hans_CN"><Text>……十年前答应的事情，你打算什么时候补上？</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀主动警告你时的主台词原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_WARNING_EXIT_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>……十年前答应的事情，你打算什么时候补上？</Text></Replace>
 		<Replace Tag="LOC_DIPLO_FIRST_MEET_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>你这小东西，叼好别乱动，墨水还没干呢……这幅画送你。别管画了什么，重点是落款！不许再忘记我的名字了！</Text></Replace>
 		<Replace Tag="LOC_DIPLO_GREETING_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>怎么我每次来帝江号，你都会特意找过来？你说你刚刚在拐角看见了墨魉……对、对啊，是你特意出现在了我的必经之路上！</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DECLARE_WAR_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>呆货。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DECLARE_WAR_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>全力施为吧，管理员。战胜我，证明自己有向前走的资格。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DEFEAT_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>真是的，一点兴致都没了。</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀被消灭时的遗言（另一种触发方式）原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_DEFEAT_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>真是的，一点兴致都没了。</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_1" Language="zh_Hans_CN"><Text>缘缘庄</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_2" Language="zh_Hans_CN"><Text>武陵城</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_3" Language="zh_Hans_CN"><Text>应龙关</Text></Replace>
@@ -179,12 +185,18 @@
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_CULTURE" Language="en_US"><Text>Young at Heart: your [ICON_Culture] Culture is low</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_TOURISM" Language="en_US"><Text>Young at Heart: your [ICON_Tourism] Tourism is low</Text></Replace>
 		<Replace Tag="LOC_DIPLO_KUDO_LEADER_HONGSHAN_SI_REASON_ANY" Language="en_US"><Text>Here, a gift for you. Just something I doodled, no need to get so excited—ah, wrong one! That stick-figure self-portrait is only a scribble, give it back!</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀主动夸奖你时的主台词原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_KUDO_EXIT_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Here, a gift for you. Just something I doodled, no need to get so excited—ah, wrong one! That stick-figure self-portrait is only a scribble, give it back!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_WARNING_LEADER_HONGSHAN_SI_REASON_ANY" Language="en_US"><Text>...That thing you promised me ten years ago, when are you going to make up for it?</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀主动警告你时的主台词原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_WARNING_EXIT_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>...That thing you promised me ten years ago, when are you going to make up for it?</Text></Replace>
 		<Replace Tag="LOC_DIPLO_FIRST_MEET_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You little thing. Hold it steady, don't squirm. The ink isn't dry yet... This painting is for you. Never mind what's on it; the signature is what matters! Don't you forget my name again!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_GREETING_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Why do you always come find me whenever I visit the Dijiang? You say you just saw a Moliang around the corner... Y-yes! It was you who deliberately appeared on my path!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DECLARE_WAR_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You dolt.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DECLARE_WAR_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Give it your all, Endministrator. Defeat me, and prove you have the right to move forward.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_DEFEAT_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Honestly... you have completely killed my mood.</Text></Replace>
+		<!-- 2026-12-02 祀专用：祀被消灭时的遗言（另一种触发方式）原先缺失（游戏显示空白或通用台词），暂用上一行同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_DEFEAT_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Honestly... you have completely killed my mood.</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_1" Language="en_US"><Text>Yuanyuan Manor</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_2" Language="en_US"><Text>Wuling City</Text></Replace>
 		<Replace Tag="LOC_CITY_NAME_HONGSHAN_ACADEMY_3" Language="en_US"><Text>Yinglong Pass</Text></Replace>
@@ -324,6 +336,9 @@
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>You... you actually like this ceremonial nonsense too? Hey, who told you to take it back!</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，惹了麻烦，才想起来找我？</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. Only when you are in trouble do you think of me?</Text></Replace>
+		<!-- 2026-12-02 祀专用：结盟成立时游戏读的是 ACCEPT_MAKE_ALLIANCE_FROM_AI（上面 FROM_HUMAN 这个键没有任何语句用到，原先显示空白）。你提议她接受、她提议你接受两种情况共用这一句。暂用上面同一句，可替换 -->
+		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>哼，惹了麻烦，才想起来找我？</Text></Replace>
+		<Replace Tag="LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Hmph. Only when you are in trouble do you think of me?</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>这、这可是你说的，你要陪我玩，还要把基石统统干掉。要是再忘记，我就把你挂到天上的浮石上。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY" Language="en_US"><Text>Th-this is what you said—you'll play with me, and wipe out every last cornerstone. If you forget again, I'll hang you on the floating rocks in the sky.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY" Language="zh_Hans_CN"><Text>坐吧。想看夕阳的话，自己拿笔画几下。以前我一个人的时候，你也是这样不请自来，什么歪理到你嘴里都能变成安慰人的话……行了，我知道你暂时想不起来。但今后的事情，你要是敢再忘记，往后十年，不，一百五十年，我都不会和你说话了！</Text></Replace>

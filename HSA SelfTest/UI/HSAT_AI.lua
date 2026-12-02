@@ -1,6 +1,6 @@
--- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-1
+-- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-3
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
---   AI·外交文本   13 个外交 key 有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
+--   AI·外交文本   17 个外交 key 有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
 --   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
 --   AI·议程       AGENDA_HONGSHAN_CHILDLIKE 的绑定链
 --   AI·领袖登场   数据库绑定 + 本局是否有 AI 祀
@@ -9,7 +9,7 @@
 --                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）
 -- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
 
-local VERSION = "selftest-ai-2"
+local VERSION = "selftest-ai-3"
 local function log(s) print("HSATEST: [UI] " .. tostring(s)) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
 local function Num(v) return tonumber(v) or 0 end
@@ -69,7 +69,15 @@ local function Rows(tbl, pred)
 	return out
 end
 local function Row(tbl, key) return S(function() return GameInfo[tbl][key] end) end
-local function HasCJK(s) return type(s) == "string" and s:find("[\228-\233][\128-\191][\128-\191]") ~= nil end
+-- 2026-12-02：游戏里的 Lua 用 "[\228-\233]" 这类高位字节区间匹配不到汉字（上一局中文台词全被判成「不是中文」），改成逐字节比较
+local function HasCJK(s)
+	if type(s) ~= "string" then return false end
+	for i = 1, #s - 2 do
+		local a, b, c = s:byte(i, i + 2)
+		if a >= 228 and a <= 233 and b >= 128 and b <= 191 and c >= 128 and c <= 191 then return true end
+	end
+	return false
+end
 local function Translated(k) local s = Locale.Lookup(k); return s ~= k and s ~= "", s end
 local function BadText(s)
 	if type(s) ~= "string" or s == "" then return "空" end
@@ -88,6 +96,10 @@ local DIPLO = {
 	{ "ACCEPT_MAKE_DEAL_FROM_AI", "ANY" }, { "ACCEPT_MAKE_ALLIANCE_FROM_HUMAN", "ANY" },
 	{ "ACCEPT_DECLARE_FRIEND_FROM_HUMAN", "ANY" },
 	{ "DENOUNCE_FROM_AI", "ANY" }, { "MAKE_PEACE_FROM_AI", "ANY" }, { "MAKE_ALLIANCE_FROM_AI", "ANY" },
+	-- 2026-12-02 补：通用版是空文本，祀没有专属键时界面一片空白（礼物 / 警告的离场句），或用通用台词（战败）
+	{ "KUDO_EXIT", "ANY" }, { "WARNING_EXIT", "ANY" }, { "DEFEAT_FROM_AI", "ANY" },
+	-- 结盟成立时游戏读的是 FROM_AI 这个键（上面的 FROM_HUMAN 没有语句用到）
+	{ "ACCEPT_MAKE_ALLIANCE_FROM_AI", "ANY" },
 }
 local function DiploKey(stmt, leader, sel) return "LOC_DIPLO_" .. stmt .. "_" .. leader .. "_" .. sel end
 -- FROM_AI   = 祀（AI）向玩家宣战时祀说的话
