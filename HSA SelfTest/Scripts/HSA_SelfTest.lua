@@ -6,7 +6,8 @@
 -- 回合检查在原 mod 完成本回合处理之后进行；原 mod 没处理时只记时序失败，不拿旧状态做精确断言。
 
 local VERSION = "selftest-6"
-local function log(s) print("HSATEST: " .. tostring(s)) end
+-- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
+local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
 local function idx(tbl, t) local r = GameInfo[tbl] and GameInfo[tbl][t]; return r and r.Index end
 local function Num(v) return tonumber(v) or 0 end

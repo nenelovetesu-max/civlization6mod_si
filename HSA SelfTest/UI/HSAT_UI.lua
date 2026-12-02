@@ -11,7 +11,8 @@
 -- 与游戏端 Scripts/HSA_SelfTest.lua 通过首都市中心地块属性交接（HSAT_ACK / HSAT_RESULT 等）。
 
 local VERSION = "selftest-6"
-local function log(s) print("HSATEST: [UI] " .. tostring(s)) end
+-- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
+local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
 local function Num(v) return tonumber(v) or 0 end
 local includeOK, includeErr = pcall(include, "HSAWonderYields")

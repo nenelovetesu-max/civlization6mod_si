@@ -10,7 +10,8 @@
 -- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
 
 local VERSION = "selftest-ai-3"
-local function log(s) print("HSATEST: [UI] " .. tostring(s)) end
+-- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
+local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
 local function Num(v) return tonumber(v) or 0 end
 local function Truthy(v) return v == true or v == 1 end
