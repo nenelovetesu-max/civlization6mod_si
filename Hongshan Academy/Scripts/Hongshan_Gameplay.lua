@@ -30,10 +30,10 @@
 --                (7.5% per charge, independent overflow rewards): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
---                start (AIRush). A corps / army keeps the charges of both units (the
---                units are cached, see ReconcileFormations). 墨魉 the player did not
---                train (the starting one, the natural wonder gift, 写意) carry HSA_FREE
---                and get their gold maintenance back every turn.
+--                start (AIRush) but keep 4 per unit for 落款. A corps / army keeps the
+--                charges of both units (the units are cached, see ReconcileFormations).
+--                墨魉 the player did not train (the starting one, the natural wonder
+--                gift, 写意) carry HSA_FREE and get their gold maintenance back every turn.
 --   4. 缘缘庄    +1 housing per adjacent mountain, +2 per adjacent natural wonder or finished
 --                world wonder tile, +1 on a river; one amenity each.
 --      山河为墨  districts: the inherited tile yields (as for wonders above), on
@@ -45,6 +45,12 @@
 -- Everything is idempotent (guarded by player / plot / unit properties),
 -- so events that fire twice or on load do no harm.
 -- Log lines start with "Hongshan:" in Lua.log.
+--
+-- Civ6's Lua refuses to load a function that needs 200 registers ("Function or expression
+-- requires too many registers"), and then none of this file runs. Every top-level local keeps
+-- a register until the end of the file, so most of section 3 sits in a do-block and only the
+-- names it declares in front of the block outlive it. Put new helpers inside a block too
+-- (2026-12-03: one more top-level constant took the main chunk to 200).
 -- =====================================================================
 
 local function Log(msg)
@@ -90,6 +96,7 @@ local PROMO_CHARGES      = { YANMO = 3, QIBI = 3, BAIMIAO = 3, ZIZAI = 1, DICHEN
 local CHARGES_PER_ERA    = 2
 local AI_CHARGES_PER_TURN = 4   -- AI: charges each 墨魉 may spend at the start of its turn
 local AI_IDLE_SIGNOFF_TURNS = 3 -- AI: turn starts in a row with no world wonder under construction (at peace) before idle 墨魉 sign off
+local AI_SIGNOFF_RESERVE = 4    -- AI: charges each 墨魉 keeps back from 加速 for 落款 (4 x 7.5% = 30% of a wonder; 2026-12-03)
 -- 落款: progress per charge and refund per overflow charge (both % of the wonder's cost).
 -- Each overflow charge adds a random standard yield: +0.5 a turn on a wonder still being
 -- built, a fixed +0.2 (two tenths, FINISHED_TENTHS) on a wonder that already stands.
@@ -1206,6 +1213,12 @@ local function SwapStartingWarriors(pPlayer)
 	end
 end
 
+-- From here to section 4 the code runs in one do-block (not indented), so its other locals give
+-- their registers back at the end of it (see the header). These are the names used after it.
+local RefundFreeMaintenance, ReservedFirstWonder, ReleaseFirstWonder, ApplyWonderDiscount
+local OnWonderOrderChanged, OnRushRequest, OnSignoffRequest, ApplySignoffProduction
+local AIRush, AISignoffToFinish, AISignoffIdle
+do
 local function PlotDistance(x1, y1, x2, y2)
 	return SafeCall(function() return Map.GetPlotDistance(x1, y1, x2, y2) end, 99)
 end
@@ -1329,7 +1342,7 @@ local function UnitMaintenance(unit)
 	return base
 end
 
-local function RefundFreeMaintenance(playerID, pPlayer)
+function RefundFreeMaintenance(playerID, pPlayer)
 	local turn = Game.GetCurrentGameTurn()
 	local total, n = 0, 0
 	for _, unit in pPlayer:GetUnits():Members() do
@@ -1369,13 +1382,13 @@ local function WonderBaseCost(queue, row)
 end
 
 -- The wonder type holding the first-wonder discount (v0.6.22 saves hold "<city>:<wonder>").
-local function ReservedFirstWonder(player)
+function ReservedFirstWonder(player)
     local reserved = player:GetProperty("HSA_FIRST_WONDER_PROJECT")
     if type(reserved) ~= "string" or reserved == "" then return nil end
     return reserved:match(":(.+)$") or reserved
 end
 
-local function ReleaseFirstWonder(player, buildingType)
+function ReleaseFirstWonder(player, buildingType)
     player:SetProperty("HSA_FIRST_WONDER_PROJECT", "")
     Log("first wonder " .. tostring(buildingType) .. " was completed elsewhere; the extra discount goes to the next wonder")
 end
@@ -1405,7 +1418,7 @@ local function NetWonderCost(base, city, row)
     return math.max(1, base - (discount or math.floor(base * 0.20 + 0.5)))
 end
 
-local function ApplyWonderDiscount(city)
+function ApplyWonderDiscount(city)
     local owner = city:GetOwner()
     if not HasSiAbility(owner) then return end
     local player = Players[owner]
@@ -1449,7 +1462,7 @@ local function ApplyWonderDiscount(city)
     city:SetProperty("HSA_RUSH_REVISION", (city:GetProperty("HSA_RUSH_REVISION") or 0) + 1)
 end
 
-local function OnWonderOrderChanged(playerID, cityID)
+function OnWonderOrderChanged(playerID, cityID)
     if not HasSiAbility(playerID) then return end
     local city = Players[playerID]:GetCities():FindID(cityID)
     if city then ApplyWonderDiscount(city) end
@@ -1457,7 +1470,7 @@ end
 
 -- The UI has the construction plot, effective cost and current progress. Match
 -- that snapshot to the live production order and unit before changing either.
-local function OnRushRequest(playerID, params)
+function OnRushRequest(playerID, params)
     if type(params) ~= "table" or params.Turn ~= Game.GetCurrentGameTurn() then return end
     local player = Players[playerID]
     if player == nil or not player:IsTurnActive() or type(params.UnitID) ~= "number" then return end
@@ -1551,7 +1564,9 @@ local function SortAIWonderTargets(list)
 	end)
 end
 
-local function AIRush(playerID, pPlayer)
+-- Only the charges above AI_SIGNOFF_RESERVE go to 加速: the rest wait until a wonder is close
+-- enough to finish with 落款 (AISignoffToFinish), or for AISignoffIdle.
+function AIRush(playerID, pPlayer)
 	if SafeCall(function() return pPlayer:IsHuman() end, true) then return end
 	local targets = AIWonderTargets(pPlayer)
 	if #targets == 0 then return end
@@ -1563,7 +1578,7 @@ local function AIRush(playerID, pPlayer)
 		local here = Map.GetPlot(unit:GetX(), unit:GetY())
 		if IsMoliang(unit) and unit:GetProperty("HSA_SIGNOFF_USED") ~= 1 and here ~= nil and here:GetOwner() == playerID then
 			local spent = 0
-			while spent < AI_CHARGES_PER_TURN and #targets > 0 and (unit:GetProperty("HSA_CHARGES") or 0) > 0 do
+			while spent < AI_CHARGES_PER_TURN and #targets > 0 and (unit:GetProperty("HSA_CHARGES") or 0) > AI_SIGNOFF_RESERVE do
 				local t = targets[1]
 				local amount = math.floor(NetWonderCost(WonderBaseCost(t.queue, t.row), t.city, t.row) * RUSH_PCT / 100 + 0.5)
 				local ok, err = false, "no cost"
@@ -1591,7 +1606,7 @@ end
 
 -- Bank exact Production for the next active build. Clear the credit before
 -- applying it because completion can synchronously fire other game events.
-local function ApplySignoffProduction(city)
+function ApplySignoffProduction(city)
     local credit = city:GetProperty("HSA_SIGNOFF_PRODUCTION") or 0
     if credit <= 0 then return end
     local queue = city:GetBuildQueue()
@@ -1669,7 +1684,7 @@ end
 -- each adds +0.5 a turn to a random standard yield, or a fixed +0.2 (FINISHED_TENTHS) on a
 -- wonder that already stood before the Sign Off, and each banks SIGNOFF_REFUND_PCT% of the
 -- cost as Production. No Great Person points (v0.6.32-fix16).
-local function OnSignoffRequest(playerID, params)
+function OnSignoffRequest(playerID, params)
     if type(params) ~= "table" or type(playerID) ~= "number" or not IsHongshan(playerID) then return end
     local function Reject(reason)
         Log("Sign Off request rejected: " .. reason)
@@ -1764,6 +1779,8 @@ end
 --  2. AISignoffIdle, after AIRush: once AI_IDLE_SIGNOFF_TURNS turn starts in a row found no
 --     world wonder under construction (current or set aside) and no war with a civilization or
 --     city-state, every such 墨魉 signs off on a finished world wonder: all charges overflow.
+-- AIRush in between leaves AI_SIGNOFF_RESERVE charges on every unit (2026-12-03): before that the
+-- AI spent every charge on 加速 long before a wonder came close, and never signed off.
 -- Counts for the self-test: player properties HSA_AI_SIGNOFFS_FINISH, HSA_AI_SIGNOFFS_IDLE and
 -- HSA_AI_IDLE_TURNS (HSA_AI_RUSH_CHARGES comes from AIRush).
 
@@ -1857,7 +1874,7 @@ local function AISignoffOnBuild(playerID, pPlayer, unit, t)
 	return true
 end
 
-local function AISignoffToFinish(playerID, pPlayer)
+function AISignoffToFinish(playerID, pPlayer)
 	if SafeCall(function() return pPlayer:IsHuman() end, true) or #YIELD_LIST == 0 then return end
 	local units = AIReadyMoliang(playerID, pPlayer)
 	if #units == 0 then return end
@@ -1942,7 +1959,7 @@ local function AIWonderUnderConstruction(pPlayer)
 end
 
 local warUnknownLogged = false
-local function AISignoffIdle(playerID, pPlayer)
+function AISignoffIdle(playerID, pPlayer)
 	if SafeCall(function() return pPlayer:IsHuman() end, true) or #YIELD_LIST == 0 then return end
 	local war = AIAtWar(playerID, pPlayer)
 	if war == nil and not warUnknownLogged then
@@ -1986,6 +2003,8 @@ local function AISignoffIdle(playerID, pPlayer)
 		pPlayer:SetProperty("HSA_AI_SIGNOFFS_IDLE", NumericProperty(pPlayer, "HSA_AI_SIGNOFFS_IDLE") + 1)
 	end
 end
+
+end -- of the do-block that starts in front of PlotDistance
 
 -- 4. 缘缘庄 housing --------------------------------------------------------
 -- Retain the yield of this district site once, including natural wonder yields.
@@ -2616,3 +2635,6 @@ Log("loaded v0.6.32-fix37p (wonders " .. #WONDERS .. ", promotions " .. nPromos 
 if ggAuraSets == 0 then
 	Log("warning: no Great General era requirement was found, so only the game's own era rules reach Moliang")
 end
+-- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
+-- to load or stopped before its end (2026-12-03).
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix37p" end

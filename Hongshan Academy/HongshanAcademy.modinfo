@@ -467,6 +467,10 @@
 			<Properties><LoadOrder>265</LoadOrder></Properties>
 			<File>Data/Hongshan_AI_War.sql</File>
 		</UpdateDatabase>
+		<UpdateDatabase id="HSA_AI_Moliang" criteria="HSA_GatheringStorm">
+			<Properties><LoadOrder>266</LoadOrder></Properties>
+			<File>Data/Hongshan_AI_Moliang.sql</File>
+		</UpdateDatabase>
 		<UpdateDatabase id="HSA_Moments" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>260</LoadOrder></Properties>
 			<File>Data/Hongshan_Moments.xml</File>
@@ -641,6 +645,7 @@
 		<File>HongshanAcademy.dep</File>
 		<File>ArtDefs/Districts.artdef</File>
 		<File>Data/Hongshan_AI_War.sql</File>
+		<File>Data/Hongshan_AI_Moliang.sql</File>
 		<File>Data/Hongshan_Moments.xml</File>
 		<File>Textures/Moment_Hongshan_Yuanyuan.dds</File>
 		<File>Textures/Moment_Hongshan_Moliang.dds</File>

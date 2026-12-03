@@ -1,11 +1,13 @@
--- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-7
+-- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-8
 -- 输出以 "HSATEST: " 开头写入 Lua.log。
 -- 与界面端 UI/HSAT_UI.lua 的交接：界面端用 EXECUTE_SCRIPT 发请求（OnStart = HSAT_*，带 Seq），
 -- 本脚本处理后把结果写在首都市中心地块的属性上（下称「看板」）：先写 HSAT_RESULT，再写 HSAT_ACK = Seq。
 -- 每组检查单独捕获错误（出错记 FAIL）；不满足前提的用例记 SKIP 并写明原因，不会空过。
 -- 回合检查在原 mod 完成本回合处理之后进行；原 mod 没处理时只记时序失败，不拿旧状态做精确断言。
+-- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
+-- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-7"
+local VERSION = "selftest-8"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -50,7 +52,7 @@ local function Status(tag)
 	log(string.format("STATUS 游戏端 %s | PASS %d FAIL %d SKIP %d WARN %d | %s", tag or "",
 		total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
 end
-for _, n in ipairs({ "数据库", "场景搭建", "回合时序", "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益",
+for _, n in ipairs({ "数据库", "主脚本载入", "场景搭建", "回合时序", "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益",
 		"奇观抵扣", "奇观尤里卡鼓舞", "金字塔研墨", "造价记账", "界面请求" }) do G(n) end
 
 -- 常量与工具 ----------------------------------------------------------------
@@ -1334,5 +1336,19 @@ if Events.GameCoreEventPlaybackComplete then
 	end)
 else
 	log("WARN 没有 Events.GameCoreEventPlaybackComplete：原 mod 晚于本脚本时只记时序失败")
+end
+-- 主脚本最后一行写入 HSA_GAMEPLAY_LOADED。查完清掉，这样同一进程里再读档时，看到的只会是那次载入写的值
+if Events.LoadScreenClose then
+	Events.LoadScreenClose.Add(function()
+		RunGroup("主脚本载入", function()
+			local v = ExposedMembers and ExposedMembers.HSA_GAMEPLAY_LOADED
+			check("Hongshan_Gameplay.lua 已载入并跑到末尾", v ~= nil,
+				v or "没有标记：到 Lua.log 里找 Hongshan_Gameplay.lua 的 Syntax Error 或 Error loading file")
+			if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = nil end
+		end)
+		Status("载入画面关闭后")
+	end)
+else
+	log("ERROR 没有 Events.LoadScreenClose，不会检查主脚本是否载入")
 end
 log("loaded " .. VERSION)

@@ -1,15 +1,16 @@
--- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-4
+-- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-5
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
 --   AI·外交文本   祀的外交 key（数量见日志）都有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
 --   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
+--   AI·生产偏好   Hongshan_AI_Moliang.sql：祀训练单位时偏好墨魉（Units 名单，Value 20）是否写进数据库
 --   AI·议程       AGENDA_HONGSHAN_CHILDLIKE 的绑定链
 --   AI·领袖登场   数据库绑定 + 本局是否有 AI 祀
 --   AI·宣战观察   （仅本局有 AI 祀）祀主动宣战只记 WARN，不判 FAIL
---   AI·行动观察   （仅本局有 AI 祀）每 10 回合：第 10 回合起应已建城（判定）；墨魉个数与次数、
+--   AI·行动观察   （仅本局有 AI 祀）每 10 回合：第 10 回合起应已建城（判定）；墨魉个数（其中自己训练的）与次数、
 --                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）
 -- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
 
-local VERSION = "selftest-ai-4"
+local VERSION = "selftest-ai-5"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -50,7 +51,7 @@ local function Status(tag)
 	end
 	log(string.format("STATUS 界面端·AI %s | PASS %d FAIL %d SKIP %d WARN %d | %s", tag or "", total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
 end
-for _, n in ipairs({ "AI·外交文本", "AI·宣战倾向", "AI·议程", "AI·领袖登场", "AI·宣战观察", "AI·行动观察" }) do G(n) end
+for _, n in ipairs({ "AI·外交文本", "AI·宣战倾向", "AI·生产偏好", "AI·议程", "AI·领袖登场", "AI·宣战观察", "AI·行动观察" }) do G(n) end
 
 -- 常量与工具 ----------------------------------------------------------------
 local LEADER       = "LEADER_HONGSHAN_SI"
@@ -60,6 +61,9 @@ local AGENDA       = "AGENDA_HONGSHAN_CHILDLIKE"
 local AGENDA_TRAIT = "TRAIT_AGENDA_HONGSHAN_CHILDLIKE"
 local WAR_LIST     = "HSA_SI_WAR_LIMITS"
 local WAR_ITEMS    = { "DIPLOACTION_DECLARE_SURPRISE_WAR", "DIPLOACTION_DECLARE_FORMAL_WAR", "DIPLOACTION_DECLARE_WAR_MINOR_CIV" }
+local UNIT_LIST    = "HSA_SI_MOLIANG_UNITS"
+local MOLIANG      = "UNIT_HONGSHAN_MOLIANG"
+local UNIT_VALUE   = 20
 
 local function Rows(tbl, pred)
 	local ok, t = pcall(function() return GameInfo[tbl] end)
@@ -229,6 +233,27 @@ local function AIWarChecks()
 	log("INFO 祀特性上的其它 AI 名单: " .. (#t > 0 and table.concat(t, ", ") or "无"))
 end
 
+-- 2b. 生产偏好 SQL（2026-12-03）------------------------------------------------
+local function AIUnitChecks()
+	local types, why = Rows("AiListTypes", function(r) return r.ListType == UNIT_LIST end)
+	if types == nil then skip("AI 名单表可读", why .. "（需实测）"); return end
+	check("AiListTypes 有 " .. UNIT_LIST, #types == 1, #types .. " 行")
+
+	local lists = Rows("AiLists", function(r) return r.ListType == UNIT_LIST end) or {}
+	local l = lists[1]
+	check("AiLists: " .. UNIT_LIST .. " -> " .. TRAIT_LEADER .. " / Units",
+		#lists == 1 and l.LeaderType == TRAIT_LEADER and l.System == "Units",
+		l and (tostring(l.LeaderType) .. " / " .. tostring(l.System) .. "，共 " .. #lists .. " 行") or "无行")
+
+	local items, why2 = Rows("AiFavoredItems", function(r) return r.ListType == UNIT_LIST end)
+	if items == nil then skip("AiFavoredItems", why2 .. "（需实测）"); return end
+	local r = items[1]
+	check("AiFavoredItems " .. MOLIANG .. " Favored=1 Value=" .. UNIT_VALUE,
+		#items == 1 and r.Item == MOLIANG and Truthy(r.Favored) and Num(r.Value) == UNIT_VALUE,
+		r and (tostring(r.Item) .. " Favored=" .. tostring(r.Favored) .. " Value=" .. tostring(r.Value) .. "，共 " .. #items .. " 行") or "无行")
+	check("Item 是真实存在的单位 " .. MOLIANG, Row("Units", MOLIANG) ~= nil)
+end
+
 -- 3. 议程 --------------------------------------------------------------------
 local function AgendaChecks()
 	local a = Row("Agendas", AGENDA)
@@ -331,12 +356,14 @@ local function ActionSnapshot()
 		check("AI 祀第 10 回合前已建城", cities > 0, "回合 " .. t .. " 城市 " .. cities)
 	end
 	local ut = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"]
-	local charges, ready = {}, 0
+	local charges, ready, trained = {}, 0, 0
 	if ut then
 		for _, u in p:GetUnits():Members() do
 			if S(function() return u:GetUnitType() end) == ut.Index then
 				local count = Num(u:GetProperty("HSA_CHARGES"))
 				charges[#charges + 1] = count
+				-- 开局送的、自然奇观送的、写意生成的、点睛重生的都带 HSA_FREE；没带的是 AI 自己训练或购买的
+				if u:GetProperty("HSA_FREE") ~= 1 then trained = trained + 1 end
 				if count > 0 and u:GetProperty("HSA_SIGNOFF_USED") ~= 1 then
 					local owner = S(function() return Map.GetPlot(u:GetX(), u:GetY()):GetOwner() end)
 					if owner == siAI then ready = ready + 1 end
@@ -345,7 +372,7 @@ local function ActionSnapshot()
 		end
 	end
 	local function P(k) return Num(S(function() return p:GetProperty(k) end)) end
-	log("INFO 回合 " .. t .. " AI 祀城市 " .. cities .. "，墨魉 " .. #charges .. " 个（次数 " .. (#charges > 0 and table.concat(charges, ",") or "-")
+	log("INFO 回合 " .. t .. " AI 祀城市 " .. cities .. "，墨魉 " .. #charges .. " 个（自己训练 " .. trained .. " 个；次数 " .. (#charges > 0 and table.concat(charges, ",") or "-")
 		.. "，境内可落款 " .. ready .. " 个"
 		.. "），累计加速 " .. P("HSA_AI_RUSH_CHARGES") .. " 次，完工落款 " .. P("HSA_AI_SIGNOFFS_FINISH") .. " 次，闲置落款 "
 		.. P("HSA_AI_SIGNOFFS_IDLE") .. " 次，连续闲置 " .. P("HSA_AI_IDLE_TURNS") .. " 回合")
@@ -358,6 +385,7 @@ local function RunAll()
 	ran = true
 	RunGroup("AI·外交文本", DiploChecks)
 	RunGroup("AI·宣战倾向", AIWarChecks)
+	RunGroup("AI·生产偏好", AIUnitChecks)
 	RunGroup("AI·议程", AgendaChecks)
 	RunGroup("AI·领袖登场", LeaderChecks)
 	if siAI then
