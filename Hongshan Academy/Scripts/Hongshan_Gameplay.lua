@@ -22,7 +22,7 @@
 --                Hongshan_Leader_WonderTwice_*.sql; wonders cost 20% less through a
 --                one-time construction credit.)
 --   3. 墨魉      the starting Warrior becomes a 墨魉; starting promotion; build
---                charges: 1 of its own, then 研墨 3 (+2 with the Pyramids), 起笔 3,
+--                charges: 1 of its own (+2 while we own the Pyramids), then 研墨 3, 起笔 3,
 --                写意 3, 自在 / 涤尘 / 逍遥 1 each, 点睛 2 per era (unit property
 --                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; hidden inherent
 --                era growth (+2 per era after Ancient), 点睛 era strength and death respawn
@@ -1086,7 +1086,7 @@ local function CheckDiscoveryGift(playerID)
     end
 end
 
--- the Pyramids' extra Builder charges, for 研墨 (0 without the Pyramids in our territory)
+-- the Pyramids' extra Builder charges, for every 墨魉 (0 without the Pyramids in our territory)
 local function PyramidsBonus(pPlayer)
 	if PYRAMIDS == nil or pPlayer == nil then return 0 end
 	for _, pCity in pPlayer:GetCities():Members() do
@@ -1098,7 +1098,7 @@ local function PyramidsBonus(pPlayer)
 end
 
 -- charges: BASE_CHARGES of its own and each promotion's PROMO_CHARGES once (the credits
--- HSA_G_<key> hold what was given), the Pyramids bonus for 研墨 (once they are there), and for
+-- HSA_G_<key> hold what was given), the Pyramids bonus (once they are there), and for
 -- 点睛 CHARGES_PER_ERA per era passed since the Ancient era (eras already passed at once);
 -- 写意 also makes a new 墨魉 in the capital
 local function SyncMoliang(pUnit)
@@ -1142,7 +1142,9 @@ local function SyncMoliang(pUnit)
 			end
 		end
 	end
-	if HasPromo(pUnit, "YANMO") then
+	-- the Pyramids bonus: every 墨魉, like its own charge (v0.6.32-fix38; before, only with
+	-- 研墨). The credit is the same property, so a unit already paid is not paid again.
+	do
 		local bonus = PyramidsBonus(pPlayer)
 		local had = pUnit:GetProperty("HSA_G_PYRAMIDS") or 0
 		if bonus > had then
@@ -1240,7 +1242,7 @@ local function PickDonor(gone, unit, snap)
 end
 
 -- the credits that come with a promotion taken over from the other unit
-local CREDIT_GROUP = { YANMO = { "YANMO", "PYRAMIDS" }, DIANJING = { "DIANJING", "ERAS", "ERA_CHARGES" } }
+local CREDIT_GROUP = { DIANJING = { "DIANJING", "ERAS", "ERA_CHARGES" } }
 
 local function MergeInto(unit, donor, firstDonor)
 	local before = unit:GetProperty("HSA_CHARGES") or 0
@@ -1257,10 +1259,15 @@ local function MergeInto(unit, donor, firstDonor)
 			end
 		end
 	end
-	-- a unit the game made for the merge starts with what the merged units had
+	-- a unit the game made for the merge starts with what the merged units had: their own
+	-- charge and the Pyramids bonus are already in the charges added above
 	if unit:GetProperty("HSA_INIT") ~= 1 then
 		unit:SetProperty("HSA_INIT", 1)
 		unit:SetProperty("HSA_G_BASE", BASE_CHARGES)
+		local pyramids = donor.credits and donor.credits.PYRAMIDS
+		if pyramids ~= nil and pyramids > (unit:GetProperty("HSA_G_PYRAMIDS") or 0) then
+			unit:SetProperty("HSA_G_PYRAMIDS", pyramids)
+		end
 	end
 	-- free of maintenance only when both units were
 	if firstDonor then
@@ -2350,7 +2357,7 @@ AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildin
 	local player = Players[playerID]
 	if player == nil then return end
 	for _, unit in player:GetUnits():Members() do
-		if IsMoliang(unit) and HasPromo(unit, "YANMO") then SyncMoliang(unit) end
+		if IsMoliang(unit) then SyncMoliang(unit) end
 	end
 end)
 -- A finished wonder changes the housing and housing-derived yields of nearby 缘缘庄.

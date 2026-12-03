@@ -53,7 +53,7 @@ local function Status(tag)
 		total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
 end
 for _, n in ipairs({ "数据库", "主脚本载入", "场景搭建", "回合时序", "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益",
-		"奇观抵扣", "奇观尤里卡鼓舞", "金字塔研墨", "造价记账", "界面请求" }) do G(n) end
+		"奇观抵扣", "奇观尤里卡鼓舞", "金字塔次数", "造价记账", "界面请求" }) do G(n) end
 
 -- 常量与工具 ----------------------------------------------------------------
 local CIV = "CIVILIZATION_HONGSHAN_ACADEMY"
@@ -413,7 +413,7 @@ local function DBChecks()
 			local set = row and row.SubjectRequirementSetId
 			local wired = false
 			for _, rq in ipairs(reqOfSet[set or ""] or {}) do if reqArg[rq] == b then wired = true end end
-			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "2" or ArgValue(m, "YieldType") ~= "YIELD_SCIENCE" then bad[#bad + 1] = b .. "(数值/挂载)" end
+			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "1" or ArgValue(m, "YieldType") ~= "YIELD_SCIENCE" then bad[#bad + 1] = b .. "(数值/挂载)" end
 			if not wired then bad[#bad + 1] = b .. "(需求未指向该建筑)" end
 			if not expect[b] then bad[#bad + 1] = b .. "(不应计入)" end
 		end
@@ -423,7 +423,7 @@ local function DBChecks()
 	for b in pairs(expect) do
 		if not actual[b] then missing2[#missing2 + 1] = b; if CORE[b] then coreMissing[#coreMissing + 1] = b end end
 	end
-	check("壤流不息 每座建筑+2%：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
+	check("壤流不息 每座建筑+1%：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
 		"问题: " .. table.concat(bad, ",") .. " 缺本体建筑: " .. table.concat(coreMissing, ","))
 	if #missing2 > #coreMissing then warn("壤流不息 有符合条件但未计入的建筑（多为后加载的 mod 新增）", table.concat(missing2, ",")) end
 
@@ -604,8 +604,8 @@ local function CheckCharges(pid, player)
 	local era = EraLevel()
 	local pyr = false
 	if PYRAMIDS then for _, c in player:GetCities():Members() do if S(function() return c:GetBuildings():HasBuilding(PYRAMIDS) end, false) then pyr = true end end end
-	local wa, wb = 1 + 1 + 1 + 1 + 0 + 2 * era, 1 + 3 + 3 + 3 + (pyr and 2 or 0)
-	check("A(自在1 涤尘1 逍遥1 点睛0+2x" .. era .. "时代) 建造次数=" .. wa, Num(A:GetProperty("HSA_CHARGES")) == wa, A:GetProperty("HSA_CHARGES"))
+	local wa, wb = 1 + 1 + 1 + 1 + 0 + 2 * era + (pyr and 2 or 0), 1 + 3 + 3 + 3 + (pyr and 2 or 0)
+	check("A(自在1 涤尘1 逍遥1 点睛0+2x" .. era .. "时代" .. (pyr and " 金字塔2" or "") .. ") 建造次数=" .. wa, Num(A:GetProperty("HSA_CHARGES")) == wa, A:GetProperty("HSA_CHARGES"))
 	check("A 点睛晋升不固定发放次数", Num(A:GetProperty("HSA_G_DIANJING")) == 0, A:GetProperty("HSA_G_DIANJING"))
 	check("B(研墨3 起笔3 写意3" .. (pyr and " 金字塔2" or "") .. ") 建造次数=" .. wb, Num(B:GetProperty("HSA_CHARGES")) == wb, B:GetProperty("HSA_CHARGES"))
 	check("A 自在能力生效", AbilityCount(A, "ABILITY_HSA_ZIZAI") == 1)
@@ -805,12 +805,12 @@ end
 local function CheckPyramids(pid, player)
 	local has = false
 	if PYRAMIDS then for _, c in player:GetCities():Members() do if S(function() return c:GetBuildings():HasBuilding(PYRAMIDS) end, false) then has = true end end end
-	if not has then skip("金字塔使研墨+2", "没有金字塔"); return end
+	if not has then skip("金字塔使每个墨魉+2", "没有金字塔"); return end
 	local n = 0
 	for _, u in ipairs(Moliangs(player)) do
-		if HasPromo(u, "YANMO") then n = n + 1; check("墨魉#" .. u:GetID() .. " 研墨+金字塔 额外2次", Num(u:GetProperty("HSA_G_PYRAMIDS")) == 2, u:GetProperty("HSA_G_PYRAMIDS")) end
+		n = n + 1; check("墨魉#" .. u:GetID() .. " 金字塔 额外2次", Num(u:GetProperty("HSA_G_PYRAMIDS")) == 2, u:GetProperty("HSA_G_PYRAMIDS"))
 	end
-	if n == 0 then skip("金字塔使研墨+2", "没有带研墨的墨魉") end
+	if n == 0 then skip("金字塔使每个墨魉+2", "没有墨魉") end
 end
 
 local trainEvents = false
@@ -830,7 +830,7 @@ local function TurnChecks(pid, processed)
 			not processed and "等了 30 次事件回放仍未见原 mod 处理本回合（原 mod 脚本可能没加载）" or nil)
 	end)
 	if not processed then
-		for _, n in ipairs({ "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益", "奇观抵扣", "奇观尤里卡鼓舞", "金字塔研墨" }) do
+		for _, n in ipairs({ "开局换墨魉", "晋升与建造次数", "缘缘庄", "城市脚本收益", "奇观抵扣", "奇观尤里卡鼓舞", "金字塔次数" }) do
 			RunGroup(n, function() skip("本回合检查", "原 mod 未处理本回合，不用旧状态做断言") end)
 		end
 		Status("回合 " .. turn)
@@ -850,7 +850,7 @@ local function TurnChecks(pid, processed)
 	RunGroup("城市脚本收益", CheckCityBits, pid, player)
 	RunGroup("奇观抵扣", CheckDiscount, pid, player)
 	RunGroup("奇观尤里卡鼓舞", CheckBoosts, pid, player)
-	RunGroup("金字塔研墨", CheckPyramids, pid, player)
+	RunGroup("金字塔次数", CheckPyramids, pid, player)
 	RunGroup("造价记账", Bookkeeping, pid, player)
 	Status("回合 " .. turn)
 end

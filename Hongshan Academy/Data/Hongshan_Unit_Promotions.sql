@@ -2,7 +2,7 @@
 -- 墨魉 promotion tree (PROMOTION_CLASS_HSA_MOLIANG).
 --   left : 自在 (+5 strength, +1 charge) -> 涤尘 (+1 move, +1 charge, adjacent friendly combat units +2 strength, stacks)
 --          -> 逍遥 (+2 move, +1 range, move after attacking, +1 charge)
---   right: 研墨 (+3 charges, Pyramids +2) -> 起笔 (+1 move, +2 strength, +3 charges)
+--   right: 研墨 (+3 charges; the Pyramids' +2 is every 墨魉's own since v0.6.32-fix38) -> 起笔 (+1 move, +2 strength, +3 charges)
 --          -> 写意 (key BAIMIAO: +3 charges, a new 墨魉 appears in the capital, +1 sight and
 --             sees through woods and rainforest: the Spyglass / Sentry effects, copied)
 --   final: 点睛 (needs 逍遥 or 写意): attacks unaffected by ZOC (cost 1 movement), +2 attacks per turn,

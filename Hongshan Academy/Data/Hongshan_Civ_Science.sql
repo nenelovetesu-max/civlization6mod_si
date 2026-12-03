@@ -1,4 +1,5 @@
--- 壤流不息: base city Science and Production, plus civic buildings.
+-- 壤流不息: base city Science and Production, plus +1% Science per completed building in the City
+-- Center and Government Plaza (v0.6.32-fix38; +2% before).
 INSERT INTO Modifiers (ModifierId, ModifierType)
 VALUES ('HSA_CIV_SCIENCE', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER'),
        ('HSA_CIV_PRODUCTION', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER');
@@ -33,7 +34,7 @@ FROM HSA_CivicScienceBuildings;
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
 SELECT 'HSA_SCI_MOD_' || BuildingType, 'YieldType', 'YIELD_SCIENCE' FROM HSA_CivicScienceBuildings
 UNION ALL
-SELECT 'HSA_SCI_MOD_' || BuildingType, 'Amount', 2 FROM HSA_CivicScienceBuildings;
+SELECT 'HSA_SCI_MOD_' || BuildingType, 'Amount', 1 FROM HSA_CivicScienceBuildings;
 INSERT INTO TraitModifiers (TraitType, ModifierId)
 SELECT 'TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_SCI_MOD_' || BuildingType FROM HSA_CivicScienceBuildings;
 DROP TABLE HSA_CivicScienceBuildings;
