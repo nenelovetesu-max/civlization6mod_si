@@ -108,6 +108,9 @@
 			<File>Textures/LEADER_HONGSHAN_SI_LOADING_FG.dds</File>
 			<File>Textures/LEADER_HONGSHAN_SI_NEUTRAL.dds</File>
 		</ImportFiles>
+		<UpdateArt id="HSA_Art_FrontEnd">
+			<File>HongshanAcademy.dep</File>
+		</UpdateArt>
 	</FrontEndActions>
 	<InGameActions>
 		<UpdateDatabase id="HSA_Core" criteria="HSA_GatheringStorm">
@@ -649,5 +652,7 @@
 		<File>Data/Hongshan_Moments.xml</File>
 		<File>Textures/Moment_Hongshan_Yuanyuan.dds</File>
 		<File>Textures/Moment_Hongshan_Moliang.dds</File>
+		<File>Platforms/Windows/BLPs/HSA_SaveIcons.blp</File>
+		<File>Platforms/MacOS/BLPs/HSA_SaveIcons.blp</File>
 	</Files>
 </Mod>

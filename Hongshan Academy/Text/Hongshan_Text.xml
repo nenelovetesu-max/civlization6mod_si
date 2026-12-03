@@ -9,28 +9,28 @@
 		<Replace Tag="LOC_TRAIT_LEADER_HONGSHAN_SI_NAME" Language="zh_Hans_CN"><Text>山河为墨</Text></Replace>
 		<Replace Tag="LOC_TRAIT_LEADER_HONGSHAN_SI_DESCRIPTION" Language="zh_Hans_CN"><Text>领土内自然奇观和世界奇观的固有产出及可叠加效果翻倍，时代得分按游戏规则结算。有相邻加成的区域每相邻1格自然奇观或已完工的世界奇观，额外+1对应产出，可与原有的奇观相邻加成叠加。区域和世界奇观保留自然奇观相邻单元格的基础产出及奇观增益。[NEWLINE][NEWLINE]世界奇观所需 [ICON_Production] 生产力-20%，首座额外-50%。每座已完工的世界奇观提供六项基础产出各+1。建成世界奇观时，获得1项 [ICON_TechBoosted] 尤里卡和1项 [ICON_CivicBoosted] 鼓舞，优先选择该奇观所属时代的项目。建造专业区域时 -80% [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_NAME" Language="zh_Hans_CN"><Text>壤流不息</Text></Replace>
-		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION" Language="zh_Hans_CN"><Text>所有城市的 [ICON_Science] 科技值+10%，[ICON_Production] 生产力+5%。市中心或市政广场每有一座已建成的建筑，本城科技值额外增加2个百分点。城市每回合额外获得相当于本城科技值产出10%的 [ICON_Food] 粮食、[ICON_Gold] 金币和 [ICON_Production] 生产力。</Text></Replace>
+		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION" Language="zh_Hans_CN"><Text>所有城市的 [ICON_Science] 科技值+10%，[ICON_Production] 生产力+5%。市中心或市政广场每有一座已建成的建筑，本城 [ICON_Science] 科技值额外增加2个百分点。城市每回合额外获得相当于本城 [ICON_Science] 科技值产出10%的 [ICON_Food] 粮食、[ICON_Gold] 金币和 [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_UNIT_HONGSHAN_MOLIANG_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
-		<Replace Tag="LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION" Language="zh_Hans_CN"><Text>宏山科学院远古时代特色近战单位。研究「砌砖」科技后可训练。初始勇士由墨魉取代。可进行射程为1的远程攻击，受所有时代的大将军加成。忽略地形移动力消耗，初始可获得1次晋升。远程攻击至少消耗1点移动力；引擎因控制区扣除更多时，保留该消耗。获得「点睛」后，每次攻击只消耗1点移动力。移动力耗尽时无法攻击。[NEWLINE][NEWLINE]自带1次建造次数，可在己方正在建造的世界奇观单元格上消耗1次建造次数，提供相当于该奇观折后造价5%的 [ICON_Production] 生产力。晋升可获得更多建造次数，次数耗尽后仍可战斗。[NEWLINE][NEWLINE]有剩余建造次数时，可在己方施工中或已完工的世界奇观上「落款」，消耗单位和全部剩余次数。[NEWLINE][NEWLINE]首次发现自然奇观时，在 [ICON_Capital] 首都获得1个墨魉。每局一次。初始赠送、发现自然奇观和「写意」获得的墨魉无需维护费，也不会使后续墨魉涨价。</Text></Replace>
+		<Replace Tag="LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION" Language="zh_Hans_CN"><Text>宏山科学院远古时代特色近战单位。研究「砌砖」科技后可训练。初始勇士由墨魉取代。可进行 [ICON_Range] 射程为1的 [ICON_Ranged] 远程攻击，受所有时代的 [ICON_GreatGeneral] 大将军加成。忽略地形 [ICON_Movement] 移动力消耗，初始可获得1次 [ICON_Promotion] 晋升。[ICON_Ranged] 远程攻击至少消耗1点 [ICON_Movement] 移动力；引擎因控制区扣除更多时，保留该消耗。获得「点睛」后，每次攻击只消耗1点 [ICON_Movement] 移动力。[ICON_Movement] 移动力耗尽时无法攻击。[NEWLINE][NEWLINE]自带1次 [ICON_Charges] 建造次数，可在己方正在建造的世界奇观单元格上消耗1次 [ICON_Charges] 建造次数，提供相当于该奇观折后造价5%的 [ICON_Production] 生产力。晋升可获得更多 [ICON_Charges] 建造次数，次数耗尽后仍可战斗。[NEWLINE][NEWLINE]有剩余 [ICON_Charges] 建造次数时，可在己方施工中或已完工的世界奇观上「落款」，消耗单位和全部剩余次数。[NEWLINE][NEWLINE]首次发现自然奇观时，在 [ICON_Capital] 首都获得1个墨魉。每局一次。初始赠送、发现自然奇观和「写意」获得的墨魉无需维护费，也不会使后续墨魉涨价。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_CLASS_HSA_MOLIANG_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_YANMO_NAME" Language="zh_Hans_CN"><Text>研墨</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_YANMO_DESCRIPTION" Language="zh_Hans_CN"><Text>获得3次建造次数。拥有金字塔时，额外获得2次建造次数。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_YANMO_DESCRIPTION" Language="zh_Hans_CN"><Text>获得3次 [ICON_Charges] 建造次数。拥有金字塔时，额外获得2次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_QIBI_NAME" Language="zh_Hans_CN"><Text>起笔</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_QIBI_DESCRIPTION" Language="zh_Hans_CN"><Text>+1 [ICON_Movement] 移动力，+2 [ICON_Strength] 战斗力。获得3次建造次数。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_QIBI_DESCRIPTION" Language="zh_Hans_CN"><Text>+1 [ICON_Movement] 移动力，+2 [ICON_Strength] 战斗力。获得3次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_BAIMIAO_NAME" Language="zh_Hans_CN"><Text>写意</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_BAIMIAO_DESCRIPTION" Language="zh_Hans_CN"><Text>获得3次建造次数，并在 [ICON_Capital] 首都获得1个墨魉。视野+1，视线可穿过树林和雨林。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_BAIMIAO_DESCRIPTION" Language="zh_Hans_CN"><Text>获得3次 [ICON_Charges] 建造次数，并在 [ICON_Capital] 首都获得1个墨魉。视野+1，视线可穿过树林和雨林。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_ZIZAI_NAME" Language="zh_Hans_CN"><Text>自在</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_ZIZAI_DESCRIPTION" Language="zh_Hans_CN"><Text>+5 [ICON_Strength] 战斗力。获得1次建造次数。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_ZIZAI_DESCRIPTION" Language="zh_Hans_CN"><Text>+5 [ICON_Strength] 战斗力。获得1次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_DICHEN_NAME" Language="zh_Hans_CN"><Text>涤尘</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_DICHEN_DESCRIPTION" Language="zh_Hans_CN"><Text>+1 [ICON_Movement] 移动力。+1 [ICON_Charges] 建造次数。相邻的友方战斗单位+2 [ICON_Strength] 战斗力（可叠加）。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_XIAOYAO_NAME" Language="zh_Hans_CN"><Text>逍遥</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION" Language="zh_Hans_CN"><Text>+2 [ICON_Movement] 移动力，+1 射程，攻击后可移动。获得1次建造次数。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION" Language="zh_Hans_CN"><Text>+2 [ICON_Movement] 移动力，+1 [ICON_Range] 射程，攻击后可移动。获得1次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_DIANJING_NAME" Language="zh_Hans_CN"><Text>点睛</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_DIANJING_DESCRIPTION" Language="zh_Hans_CN"><Text>攻击不受控制区影响且攻击次数+2。每时代+2 [ICON_Strength] 战斗力、+2 [ICON_Charges] 建造次数。死亡后在原地生成1个墨魉。</Text></Replace>
 		<Replace Tag="LOC_HSA_PROMO_ZIZAI_PREVIEW" Language="zh_Hans_CN"><Text>+5 自在</Text></Replace>
 		<Replace Tag="LOC_HSA_PROMO_DICHEN_AURA_PREVIEW" Language="zh_Hans_CN"><Text>+{1_Amount} 涤尘：相邻的墨魉</Text></Replace>
 		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
-		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_DESCRIPTION" Language="zh_Hans_CN"><Text>忽略地形移动力消耗。</Text></Replace>
+		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_DESCRIPTION" Language="zh_Hans_CN"><Text>忽略地形 [ICON_Movement] 移动力消耗。</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_ADJACENCY_YIELD_FOOD" Language="zh_Hans_CN"><Text>+{1_Num} [ICON_Food] 自然奇观（山河为墨）</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_ADJACENCY_YIELD_PRODUCTION" Language="zh_Hans_CN"><Text>+{1_Num} [ICON_Production] 自然奇观（山河为墨）</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_ADJACENCY_YIELD_GOLD" Language="zh_Hans_CN"><Text>+{1_Num} [ICON_Gold] 自然奇观（山河为墨）</Text></Replace>
@@ -64,17 +64,17 @@
 		<Replace Tag="LOC_HONGSHAN_MOLIANG_GROWTH_6_PREVIEW" Language="zh_Hans_CN"><Text>时代成长+12力</Text></Replace>
 		<Replace Tag="LOC_HONGSHAN_MOLIANG_GROWTH_7_PREVIEW" Language="zh_Hans_CN"><Text>时代成长+14力</Text></Replace>
 		<Replace Tag="LOC_HONGSHAN_MOLIANG_GROWTH_8_PREVIEW" Language="zh_Hans_CN"><Text>时代成长+16力</Text></Replace>
-		<Replace Tag="LOC_HSA_UI_CHARGES" Language="zh_Hans_CN"><Text>墨魉　剩余建造次数 {1_Num}</Text></Replace>
+		<Replace Tag="LOC_HSA_UI_CHARGES" Language="zh_Hans_CN"><Text>墨魉　剩余 [ICON_Charges] 建造次数 {1_Num}</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_RUSH" Language="zh_Hans_CN"><Text>加速奇观建造</Text></Replace>
-		<Replace Tag="LOC_HSA_UI_RUSH_TT" Language="zh_Hans_CN"><Text>{1_Wonder}  +{2_Amount} [ICON_Production] 生产力，消耗1次</Text></Replace>
-		<Replace Tag="LOC_HSA_UI_RUSH_NO_CHARGES_TT" Language="zh_Hans_CN"><Text>建造次数已耗尽。</Text></Replace>
+		<Replace Tag="LOC_HSA_UI_RUSH_TT" Language="zh_Hans_CN"><Text>{1_Wonder}  +{2_Amount} [ICON_Production] 生产力，消耗1次 [ICON_Charges] 建造次数</Text></Replace>
+		<Replace Tag="LOC_HSA_UI_RUSH_NO_CHARGES_TT" Language="zh_Hans_CN"><Text> [ICON_Charges] 建造次数已耗尽。</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_RUSH_NOT_HERE_TT" Language="zh_Hans_CN"><Text>移至己方城市当前正在建造的奇观单元格。</Text></Replace>
 		<Replace Tag="LOC_HSA_FLOAT_RUSH" Language="zh_Hans_CN"><Text>+{1_Amount} [ICON_Production] 奇观生产力</Text></Replace>
 		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_NAME" Language="zh_Hans_CN"><Text>缘缘庄</Text></Replace>
 		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION" Language="zh_Hans_CN"><Text>宏山科学院特色区域，取代社区。解锁「封建主义」市政后可建造，所需 [ICON_Production] 生产力比社区更低。根据单元格魅力提供基础 [ICON_Housing] 住房。每相邻1个山脉单元格，+1 [ICON_Housing] 住房。每相邻1格自然奇观或已完工的世界奇观，+2 [ICON_Housing] 住房。与河流相邻时，额外+1 [ICON_Housing] 住房。[NEWLINE][NEWLINE]每座已完工的缘缘庄为本城提供+1 [ICON_Amenities] 宜居度，以及相当于基础住房25%的 [ICON_Food] 粮食、[ICON_Gold] 金币、[ICON_Tourism] 旅游业绩和 [ICON_Production] 生产力，每项最低为1，无需区域内建筑。</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_NAME" Language="zh_Hans_CN"><Text>烟火生缘</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_SHORT_NAME" Language="zh_Hans_CN"><Text>烟火生缘</Text></Replace>
-		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION" Language="zh_Hans_CN"><Text>拥有缘缘庄的城市可开展此项目。进行期间，每回合获得相当于本城 [ICON_Production] 生产力40%的 [ICON_Food] 粮食和20%的 [ICON_Gold] 金币。完成时，本城+1人口，并获得大科学家点数和大工程师点数。</Text></Replace>
+		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION" Language="zh_Hans_CN"><Text>拥有缘缘庄的城市可开展此项目。进行期间，每回合获得相当于本城 [ICON_Production] 生产力40%的 [ICON_Food] 粮食和20%的 [ICON_Gold] 金币。完成时，本城+1 [ICON_Citizen] 人口，并获得 [ICON_GreatPerson] 伟人点数。</Text></Replace>
 		<Replace Tag="LOC_AGENDA_HONGSHAN_CHILDLIKE_NAME" Language="zh_Hans_CN"><Text>童心未泯</Text></Replace>
 		<Replace Tag="LOC_AGENDA_HONGSHAN_CHILDLIKE_DESCRIPTION" Language="zh_Hans_CN"><Text>喜欢拥有较高 [ICON_Culture] 文化值或 [ICON_Tourism] 旅游业绩的文明。厌恶这两项指标中有一项较低的文明。也更友好地对待拥有已建成世界奇观的文明。</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_CULTURE" Language="zh_Hans_CN"><Text>童心未泯：你的 [ICON_Culture] 文化值很高</Text></Replace>
@@ -195,7 +195,7 @@
 		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION" Language="en_US"><Text>Hongshan unique district that replaces the Neighborhood. Unlocked with Feudalism. Requires less [ICON_Production] Production than the Neighborhood. Provides base [ICON_Housing] Housing based on the tile’s Appeal. +1 [ICON_Housing] Housing per adjacent Mountain, and +2 [ICON_Housing] Housing per adjacent natural wonder tile or completed world wonder. Grants another +1 [ICON_Housing] Housing when placed next to a River.[NEWLINE][NEWLINE]Each completed Yuanyuan Manor grants its city +1 [ICON_Amenities] Amenity, and [ICON_Food] Food, [ICON_Gold] Gold, [ICON_Tourism] Tourism, and [ICON_Production] Production each equal to 25% of its base Housing, with a minimum of 1 each. No building is needed.</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_NAME" Language="en_US"><Text>Fireworks of Fate</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_SHORT_NAME" Language="en_US"><Text>Fireworks of Fate</Text></Replace>
-		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION" Language="en_US"><Text>City project available in cities with a Yuanyuan Manor. Each turn, generates [ICON_Food] Food equal to 40% and [ICON_Gold] Gold equal to 20% of the city’s [ICON_Production] Production. Grants +1 Population in this city and awards Great Scientist and Great Engineer points when complete.</Text></Replace>
+		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION" Language="en_US"><Text>City project available in cities with a Yuanyuan Manor. Each turn, generates [ICON_Food] Food equal to 40% and [ICON_Gold] Gold equal to 20% of the city’s [ICON_Production] Production. Grants +1 Population in this city and awards [ICON_GreatPerson] Great Person points when complete.</Text></Replace>
 		<Replace Tag="LOC_AGENDA_HONGSHAN_CHILDLIKE_NAME" Language="en_US"><Text>Young at Heart</Text></Replace>
 		<Replace Tag="LOC_AGENDA_HONGSHAN_CHILDLIKE_DESCRIPTION" Language="en_US"><Text>Likes civilizations with high [ICON_Culture] Culture or [ICON_Tourism] Tourism. Dislikes civilizations with low Culture or Tourism. Also favors civilizations that own a completed world wonder.</Text></Replace>
 		<Replace Tag="LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_CULTURE" Language="en_US"><Text>Young at Heart: your [ICON_Culture] Culture is high</Text></Replace>
@@ -245,7 +245,7 @@
 		<Replace Tag="LOC_PEDIA_LEADERS_PAGE_LEADER_HONGSHAN_SI_CHAPTER_HISTORY_PARA_1" Language="en_US"><Text>【Codename】Si[NEWLINE]【Gender】Female[NEWLINE]【Affiliation】Hongshan Academy of Sciences[NEWLINE]【Birthday】September 15[NEWLINE]【Race】Undisclosed[NEWLINE]【Oripathy Infection Status】[NEWLINE]Medical examination confirms that the subject is uninfected.[NEWLINE][NEWLINE]【Comprehensive Physical Examination】[NEWLINE]Physical Strength: ■■[NEWLINE]Combat Skill: Excellent[NEWLINE]Tactical Planning: Standard[NEWLINE]Originium Arts Assimilation: Deficient</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_NEED_YANMO_TT" Language="zh_Hans_CN"><Text>需要「研墨」晋升。</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_NEED_YANMO_TT" Language="en_US"><Text>Requires the Grinding Ink promotion.</Text></Replace>
-		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_WONDER_DESCRIPTION" Language="zh_Hans_CN"><Text>自带1次建造次数。可在己方正在建造的世界奇观上消耗1次建造次数，提供相当于其折后造价5%的 [ICON_Production] 生产力。</Text></Replace>
+		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_WONDER_DESCRIPTION" Language="zh_Hans_CN"><Text>自带1次 [ICON_Charges] 建造次数。可在己方正在建造的世界奇观上消耗1次 [ICON_Charges] 建造次数，提供相当于其折后造价5%的 [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_WONDER_DESCRIPTION" Language="en_US"><Text>Starts with 1 build charge. May spend a charge on a wonder your city is constructing to provide 5% of its discounted [ICON_Production] Production cost.</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_RUSH_WAIT_TT" Language="zh_Hans_CN"><Text>请在你的回合使用。</Text></Replace>
 		<Replace Tag="LOC_HSA_UI_RUSH_WAIT_TT" Language="en_US"><Text>Available on your turn.</Text></Replace>
@@ -259,11 +259,11 @@
 		<Replace Tag="LOC_HSA_SIGNOFF_NAME" Language="en_US"><Text>Sign Off</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_SITE" Language="zh_Hans_CN"><Text>移至己方已完工或正在建造的世界奇观。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_SITE" Language="en_US"><Text>Move onto a completed wonder or a wonder your city is building.</Text></Replace>
-		<Replace Tag="LOC_HSA_SIGNOFF_BUILD" Language="zh_Hans_CN"><Text>投入 {1_Num} 点生产力。</Text></Replace>
+		<Replace Tag="LOC_HSA_SIGNOFF_BUILD" Language="zh_Hans_CN"><Text>投入 {1_Num} 点 [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_BUILD" Language="en_US"><Text>Adds {1_Num} Production.</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_FINISH" Language="zh_Hans_CN"><Text>完成奇观。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_FINISH" Language="en_US"><Text>Completes the wonder.</Text></Replace>
-		<Replace Tag="LOC_HSA_SIGNOFF_CONSUME" Language="zh_Hans_CN"><Text>墨魉隐退，消耗全部 {1_Num} 次建造次数。</Text></Replace>
+		<Replace Tag="LOC_HSA_SIGNOFF_CONSUME" Language="zh_Hans_CN"><Text>墨魉隐退，消耗全部 {1_Num} 次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_CONSUME" Language="en_US"><Text>The Moliang retires and consumes all {1_Num} build charges.</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_RANDOM_RESULT" Language="zh_Hans_CN"><Text>落款：{1_Yield} 永久 +{2_Num}</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_RANDOM_RESULT" Language="en_US"><Text>Sign Off: {1_Yield} permanently +{2_Num}</Text></Replace>
@@ -273,17 +273,17 @@
 		<Replace Tag="LOC_HSA_SIGNOFF_PART_YIELD" Language="en_US"><Text>+{2_Amount} {1_Yield}</Text></Replace>
 		<Replace Tag="LOC_HSA_EFFECTIVE_WONDER_COST" Language="zh_Hans_CN"><Text>本城奇观实际造价：{1_Num} [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_HSA_EFFECTIVE_WONDER_COST" Language="en_US"><Text>Effective wonder cost in this city: {1_Num} [ICON_Production] Production.</Text></Replace>
-		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_SIGNOFF_DESCRIPTION" Language="zh_Hans_CN"><Text>有剩余建造次数时，可在己方施工中或已完工的世界奇观上「落款」，消耗单位和全部剩余次数。</Text></Replace>
+		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_SIGNOFF_DESCRIPTION" Language="zh_Hans_CN"><Text>有剩余 [ICON_Charges] 建造次数时，可在己方施工中或已完工的世界奇观上「落款」，消耗单位和全部剩余次数。</Text></Replace>
 		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_SIGNOFF_DESCRIPTION" Language="en_US"><Text>With build charges remaining, may Sign Off on a world wonder you own that is under construction or complete. Retires the unit and spends all its remaining charges.</Text></Replace>
-		<Replace Tag="LOC_HSA_SIGNOFF_PAID" Language="zh_Hans_CN"><Text>奇观已付清造价，将在回合结束时建成：全部建造次数视为溢出。</Text></Replace>
+		<Replace Tag="LOC_HSA_SIGNOFF_PAID" Language="zh_Hans_CN"><Text>奇观已付清造价，将在回合结束时建成：全部 [ICON_Charges] 建造次数视为溢出。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_PAID" Language="en_US"><Text>Already paid in full, finished when the turn ends: every charge overflows.</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_CHARGE_PREVIEW" Language="zh_Hans_CN"><Text>施工 {1_Num} 次，溢出 {2_Num} 次。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_CHARGE_PREVIEW" Language="en_US"><Text>{1_Num} charges for construction, {2_Num} overflow.</Text></Replace>
-		<Replace Tag="LOC_HSA_FINISHED_ODDS" Language="zh_Hans_CN"><Text>每次溢出使随机一项基础产出永久+0.2，生产力也在其中。</Text></Replace>
+		<Replace Tag="LOC_HSA_FINISHED_ODDS" Language="zh_Hans_CN"><Text>每次溢出使随机一项基础产出永久+0.2，[ICON_Production] 生产力也在其中。</Text></Replace>
 		<Replace Tag="LOC_HSA_FINISHED_ODDS" Language="en_US"><Text>Each overflow charge permanently adds +0.2 to a random standard yield, Production included.</Text></Replace>
-		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_ODDS" Language="zh_Hans_CN"><Text>每次溢出使随机一项基础产出永久+0.5，生产力也在其中。</Text></Replace>
+		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_ODDS" Language="zh_Hans_CN"><Text>每次溢出使随机一项基础产出永久+0.5，[ICON_Production] 生产力也在其中。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_ODDS" Language="en_US"><Text>Each overflow charge permanently adds +0.5 to a random standard yield, Production included.</Text></Replace>
-		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_REFUND" Language="zh_Hans_CN"><Text>返还生产力合计 {1_Num}。</Text></Replace>
+		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_REFUND" Language="zh_Hans_CN"><Text>返还 [ICON_Production] 生产力合计 {1_Num}。</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_PREVIEW_REFUND" Language="en_US"><Text>Total Production returned: {1_Num}.</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_LEDGER" Language="zh_Hans_CN"><Text>奇观每回合合计</Text></Replace>
 		<Replace Tag="LOC_HSA_SIGNOFF_LEDGER" Language="en_US"><Text>Wonder totals per turn</Text></Replace>
@@ -302,7 +302,7 @@
 		<Replace Tag="LOC_HSA_WW_ADJACENCY_YIELD_CULTURE" Language="en_US"><Text>+{1_Num} [ICON_Culture] World wonder (Si +1/tile)</Text></Replace>
 		<Replace Tag="LOC_HSA_WW_ADJACENCY_YIELD_FAITH" Language="en_US"><Text>+{1_Num} [ICON_Faith] World wonder (Si +1/tile)</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_COMBAT_NAME" Language="zh_Hans_CN"><Text>山河为墨</Text></Replace>
-		<Replace Tag="LOC_HSA_NW_COMBAT_DESCRIPTION" Language="zh_Hans_CN"><Text>拥有赋予此能力的自然奇观时，该能力的战斗力、移动力等数值增益翻倍。</Text></Replace>
+		<Replace Tag="LOC_HSA_NW_COMBAT_DESCRIPTION" Language="zh_Hans_CN"><Text>拥有赋予此能力的自然奇观时，该能力的 [ICON_Strength] 战斗力、[ICON_Movement] 移动力等数值增益翻倍。</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_COMBAT_NAME" Language="en_US"><Text>Mountains and Rivers in Ink</Text></Replace>
 		<Replace Tag="LOC_HSA_NW_COMBAT_DESCRIPTION" Language="en_US"><Text>While you own the natural wonder that granted this ability, its Combat Strength, Movement and other numerical bonuses are doubled.</Text></Replace>
 	
@@ -330,7 +330,7 @@
 		<Replace Tag="LOC_HSA_WONDER_TOTAL_WW_YIELD_CULTURE" Language="en_US"><Text>+{1_Num} [ICON_Culture] World wonder (incl. Si +1/tile)</Text></Replace>
 		<Replace Tag="LOC_HSA_WONDER_TOTAL_WW_YIELD_FAITH" Language="zh_Hans_CN"><Text>+{1_Num} [ICON_Faith] 世界奇观（含山河为墨每格+1）</Text></Replace>
 		<Replace Tag="LOC_HSA_WONDER_TOTAL_WW_YIELD_FAITH" Language="en_US"><Text>+{1_Num} [ICON_Faith] World wonder (incl. Si +1/tile)</Text></Replace>
-	<Replace Tag="LOC_HSA_GG_SOURCE" Language="zh_Hans_CN"><Text>使两格内的友方墨魉获得大将军的战斗力和移动力加成。</Text></Replace>
+	<Replace Tag="LOC_HSA_GG_SOURCE" Language="zh_Hans_CN"><Text>使两格内的友方墨魉获得 [ICON_GreatGeneral] 大将军的 [ICON_Strength] 战斗力和 [ICON_Movement] 移动力加成。</Text></Replace>
 <Replace Tag="LOC_HSA_GG_SOURCE" Language="en_US"><Text>Grants the usual Great General strength and movement bonuses to friendly Moliang within 2 tiles.</Text></Replace>
         <Replace Tag="LOC_HSA_STAT_HOUSING" Language="zh_Hans_CN"><Text>住房</Text></Replace>
         <Replace Tag="LOC_HSA_STAT_HOUSING" Language="en_US"><Text>Housing</Text></Replace>

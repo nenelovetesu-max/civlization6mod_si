@@ -24,7 +24,8 @@ SET Cost = (SELECT Cost * 2 FROM Template),
     CostProgressionParam1 = (SELECT CostProgressionParam1 FROM Template)
 WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Template);
 
--- Read the same template as Hongshan_Project_Rewards.sql after balance mods have adjusted Great Person points.
+-- Read the same template as Hongshan_Project_Rewards.sql after balance mods have adjusted Great Person points
+-- (every class row of 烟火生缘).
 WITH GPPTemplate AS (
     SELECT Points, PointProgressionModel, PointProgressionParam1
     FROM Project_GreatPersonPoints
@@ -38,7 +39,6 @@ SET Points = (SELECT MAX(1, CAST(ROUND(Points * 2.0 / 3) AS INTEGER)) FROM GPPTe
     PointProgressionModel = (SELECT PointProgressionModel FROM GPPTemplate),
     PointProgressionParam1 = (SELECT PointProgressionParam1 FROM GPPTemplate)
 WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS'
-  AND GreatPersonClassType IN ('GREAT_PERSON_CLASS_SCIENTIST', 'GREAT_PERSON_CLASS_ENGINEER')
   AND EXISTS (SELECT 1 FROM GPPTemplate);
 
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:

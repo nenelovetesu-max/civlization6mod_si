@@ -368,8 +368,18 @@ local function DBChecks()
 		local gp = {}
 		for r in GameInfo.Project_GreatPersonPoints() do if r.ProjectType == p.ProjectType then gp[r.GreatPersonClassType] = r.Points end end
 		local keys = Keys(gp)
-		check("烟火生缘 大科学家与大工程师点数各 " .. tostring(want), #keys == 2 and gp["GREAT_PERSON_CLASS_SCIENTIST"] == want and gp["GREAT_PERSON_CLASS_ENGINEER"] == want,
-			table.concat(keys, ",") .. " " .. tostring(gp["GREAT_PERSON_CLASS_SCIENTIST"]) .. "/" .. tostring(gp["GREAT_PERSON_CLASS_ENGINEER"]))
+		-- 通用伟人点数：每类伟人各一份（大哥伦比亚的指挥官随时代获得，不算在内）
+		local wantN, bad = 0, {}
+		for _, c in ipairs({ "GREAT_PERSON_CLASS_ADMIRAL", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_ENGINEER",
+				"GREAT_PERSON_CLASS_GENERAL", "GREAT_PERSON_CLASS_MERCHANT", "GREAT_PERSON_CLASS_MUSICIAN",
+				"GREAT_PERSON_CLASS_PROPHET", "GREAT_PERSON_CLASS_SCIENTIST", "GREAT_PERSON_CLASS_WRITER" }) do
+			if GameInfo.GreatPersonClasses[c] then
+				wantN = wantN + 1
+				if gp[c] ~= want then bad[#bad + 1] = c .. "=" .. tostring(gp[c]) end
+			end
+		end
+		check("烟火生缘 每类伟人点数各 " .. tostring(want), #keys == wantN and #bad == 0,
+			table.concat(keys, ",") .. (#bad > 0 and (" 不符 " .. table.concat(bad, ",")) or ""))
 	end
 
 	-- 壤流不息
