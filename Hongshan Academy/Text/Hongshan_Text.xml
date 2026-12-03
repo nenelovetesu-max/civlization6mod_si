@@ -71,7 +71,7 @@
 		<Replace Tag="LOC_HSA_UI_RUSH_NOT_HERE_TT" Language="zh_Hans_CN"><Text>移至己方城市当前正在建造的奇观单元格。</Text></Replace>
 		<Replace Tag="LOC_HSA_FLOAT_RUSH" Language="zh_Hans_CN"><Text>+{1_Amount} [ICON_Production] 奇观生产力</Text></Replace>
 		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_NAME" Language="zh_Hans_CN"><Text>缘缘庄</Text></Replace>
-		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION" Language="zh_Hans_CN"><Text>祀的特色区域，取代社区。解锁「封建主义」市政后即可建造，所需 [ICON_Production] 生产力更低。每相邻1个山脉单元格，+1 [ICON_Housing] 住房。每相邻1格奇观，+2 [ICON_Housing] 住房。与河流相邻时，额外+1 [ICON_Housing] 住房。[NEWLINE][NEWLINE]+1 [ICON_Amenities] 宜居度，额外提供基础 [ICON_Housing] 住房25%的 [ICON_Food] 粮食、[ICON_Gold] 金币、[ICON_Tourism] 旅游业绩和 [ICON_Production] 生产力，每项最低为1，无需区域内建筑。</Text></Replace>
+		<Replace Tag="LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION" Language="zh_Hans_CN"><Text>祀的特色区域，取代社区。解锁「封建主义」市政后即可建造，所需 [ICON_Production] 生产力更低。每相邻1个山脉单元格，+1 [ICON_Housing] 住房。每相邻1格奇观，+2 [ICON_Housing] 住房。与河流相邻时，额外+1 [ICON_Housing] 住房。[NEWLINE][NEWLINE]+1 [ICON_Amenities] 宜居度，额外提供基础 [ICON_Housing] 住房25%的 [ICON_Food] 粮食、[ICON_Gold] 金币、[ICON_Tourism] 旅游业绩和 [ICON_Production] 生产力。</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_NAME" Language="zh_Hans_CN"><Text>烟火生缘</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_SHORT_NAME" Language="zh_Hans_CN"><Text>烟火生缘</Text></Replace>
 		<Replace Tag="LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION" Language="zh_Hans_CN"><Text>拥有缘缘庄的城市可开展此项目。每回合获得相当于 [ICON_Production] 生产力40%的 [ICON_Food] 粮食和20%的 [ICON_Gold] 金币。完成时，+1 [ICON_Citizen] 人口，并获得 [ICON_GreatPerson] 伟人点数。</Text></Replace>
