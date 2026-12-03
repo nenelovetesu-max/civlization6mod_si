@@ -1,4 +1,4 @@
--- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-5
+-- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-6
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
 --   AI·外交文本   祀的外交 key（数量见日志）都有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
 --   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
@@ -7,10 +7,11 @@
 --   AI·领袖登场   数据库绑定 + 本局是否有 AI 祀
 --   AI·宣战观察   （仅本局有 AI 祀）祀主动宣战只记 WARN，不判 FAIL
 --   AI·行动观察   （仅本局有 AI 祀）每 10 回合：第 10 回合起应已建城（判定）；墨魉个数（其中自己训练的）与次数、
---                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）
+--                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）；
+--                 AI 祀每训练 / 购买一个单位记一行 INFO，每 10 回合汇总一次并列出各城在造什么（ai-6）
 -- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
 
-local VERSION = "selftest-ai-5"
+local VERSION = "selftest-ai-6"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -378,6 +379,36 @@ local function ActionSnapshot()
 		.. P("HSA_AI_SIGNOFFS_IDLE") .. " 次，连续闲置 " .. P("HSA_AI_IDLE_TURNS") .. " 回合")
 end
 
+-- 7. 生产观察（ai-6，2026-12-03）------------------------------------------------
+-- 第 150–160 回合 AI 祀一个墨魉都没造。这里记下它训练或购买的每个单位，以及各城当时在造什么，
+-- 用来分辨是这段时间根本不造单位，还是造了别的单位。
+local madeUnits, madeOrder = {}, {}
+local function CountUnitMade(pid, unitRef, how)
+	if siAI == nil or pid ~= siAI then return end
+	local row = S(function() return GameInfo.Units[unitRef] end)
+	local name = row and row.UnitType or tostring(unitRef)
+	if madeUnits[name] == nil then madeOrder[#madeOrder + 1] = name end
+	madeUnits[name] = (madeUnits[name] or 0) + 1
+	log("INFO 回合 " .. Game.GetCurrentGameTurn() .. " AI 祀" .. how .. " " .. name)
+end
+local function OnProductionCompleted(pid, cityID, orderType, objType, canceled)
+	if orderType == 0 and canceled ~= true then CountUnitMade(pid, objType, "训练了") end
+end
+local function OnPurchase(pid, cityID, x, y, purchaseType, objType)
+	if EventSubTypes ~= nil and purchaseType ~= EventSubTypes.UNIT then return end
+	CountUnitMade(pid, objType, "购买了")
+end
+local function ProductionSnapshot()
+	local made, building = {}, {}
+	for _, n in ipairs(madeOrder) do made[#made + 1] = n .. "×" .. madeUnits[n] end
+	for _, c in Players[siAI]:GetCities():Members() do
+		building[#building + 1] = tostring(S(function() return c:GetBuildQueue():CurrentlyBuilding() end, "?"))
+	end
+	log("INFO 回合 " .. Game.GetCurrentGameTurn() .. " AI 祀上次汇总以来训练/购买的单位: "
+		.. (#made > 0 and table.concat(made, ", ") or "无") .. "；各城在造: " .. (#building > 0 and table.concat(building, ", ") or "无"))
+	madeUnits, madeOrder = {}, {}
+end
+
 -- 挂载 ----------------------------------------------------------------------
 local ran = false
 local function RunAll()
@@ -391,6 +422,8 @@ local function RunAll()
 	if siAI then
 		if Events.DiplomacyDeclareWar then Events.DiplomacyDeclareWar.Add(OnDeclareWar); G("AI·宣战观察").state = "观察中"
 		else cur = "AI·宣战观察"; skip("宣战观察", "没有 Events.DiplomacyDeclareWar（需实测）"); cur = "未分组" end
+		if Events.CityProductionCompleted then Events.CityProductionCompleted.Add(OnProductionCompleted) end
+		if Events.CityMadePurchase then Events.CityMadePurchase.Add(OnPurchase) end
 	end
 	Status("载入")
 end
@@ -398,7 +431,9 @@ if Events.LoadScreenClose then Events.LoadScreenClose.Add(RunAll) else RunAll() 
 if Events.LocalPlayerTurnBegin then
 	Events.LocalPlayerTurnBegin.Add(function()
 		local t = Game.GetCurrentGameTurn()
-		if siAI and t % 10 == 0 then WarSnapshot(); RunGroup("AI·行动观察", ActionSnapshot); Status("回合 " .. t) end
+		if siAI and t % 10 == 0 then
+			WarSnapshot(); RunGroup("AI·行动观察", ActionSnapshot); RunGroup("AI·行动观察", ProductionSnapshot); Status("回合 " .. t)
+		end
 	end)
 end
 log("loaded " .. VERSION)
