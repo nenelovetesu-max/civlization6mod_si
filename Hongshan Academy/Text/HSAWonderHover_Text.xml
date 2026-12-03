@@ -45,8 +45,6 @@
         <Replace Tag="LOC_HSA_YYZ_PREVIEW_BUILDING" Language="en_US"><Text>With a building in it: +{1_Num} [ICON_Production] Production</Text></Replace>
         <Replace Tag="LOC_HSA_YYZ_PREVIEW_PRODUCTION" Language="zh_Hans_CN"><Text>[ICON_Production] 生产力 +{1_Num}（住房总量的25%，无需建筑）</Text></Replace>
         <Replace Tag="LOC_HSA_YYZ_PREVIEW_PRODUCTION" Language="en_US"><Text>+{1_Num} [ICON_Production] Production (25% of the total Housing, no building needed)</Text></Replace>
-        <Replace Tag="LOC_HSA_YYZ_PREVIEW_STRATEGIC" Language="zh_Hans_CN"><Text>本城开采 {1_Num} 种战略资源：[ICON_Production] 生产力 +{1_Num}</Text></Replace>
-        <Replace Tag="LOC_HSA_YYZ_PREVIEW_STRATEGIC" Language="en_US"><Text>{1_Num} kinds of strategic resource extracted here: +{1_Num} [ICON_Production] Production</Text></Replace>
         <Replace Tag="LOC_HSA_HOVER_PLANNED_TOTAL" Language="zh_Hans_CN"><Text>建成后每回合产出[NEWLINE]{1_Icons}</Text></Replace>
         <Replace Tag="LOC_HSA_HOVER_PLANNED_TOTAL" Language="en_US"><Text>Per turn on completion[NEWLINE]{1_Icons}</Text></Replace>
     </LocalizedText>

@@ -1,4 +1,4 @@
--- 宏山科学院 自检 · 界面端（仅测试用）  selftest-6
+-- 宏山科学院 自检 · 界面端（仅测试用）  selftest-7
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log。
 --   文本格式      mod 文本里的所有键套示例参数，查未翻译、未替换参数、nil、nan/inf、长小数
 --   收益排版      调 mod 自己的奇观/缘缘庄提示函数，查格式，并按公式核对奇观每项总量
@@ -7,10 +7,11 @@
 --   墨魉造价      用金币实买一个：造价应 +60×速度；脚本创建（与赠送同法）的不涨价
 --   专业区域惩罚  专业区域实际进度 ≈ 城市产能 20%，缘缘庄不受影响
 --   攻击机制      刷蛮族长枪兵当靶子，真实发起远程/近战攻击并量移动力
+--   点睛重生      第 N 回合刷点睛墨魉，第 N+1 回合在它旁边刷强敌、近战送死，核对原地重生（跨两回合）
 --   加速与施工中落款、已完工落款  走与单位面板完全相同的 EXECUTE_SCRIPT 请求
 -- 与游戏端 Scripts/HSA_SelfTest.lua 通过首都市中心地块属性交接（HSAT_ACK / HSAT_RESULT 等）。
 
-local VERSION = "selftest-6"
+local VERSION = "selftest-7"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -18,7 +19,7 @@ local function Num(v) return tonumber(v) or 0 end
 local includeOK, includeErr = pcall(include, "HSAWonderYields")
 
 -- 2026-12-02 按 Hongshan_Text.xml 与 HSAWonderHover_Text.xml 的全部 Tag 重新生成（去掉已废弃的 FIRST_GREETING 键）
-local KEYS = {"LOC_ABILITY_HONGSHAN_MOLIANG_ERA_1_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_2_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_3_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_4_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_5_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_6_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_7_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_8_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_9_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_NAME","LOC_ABILITY_HONGSHAN_MOLIANG_SIGNOFF_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_NAME","LOC_ABILITY_HONGSHAN_MOLIANG_WONDER_DESCRIPTION","LOC_AGENDA_HONGSHAN_CHILDLIKE_DESCRIPTION","LOC_AGENDA_HONGSHAN_CHILDLIKE_NAME","LOC_CITY_NAME_HONGSHAN_ACADEMY_1","LOC_CITY_NAME_HONGSHAN_ACADEMY_10","LOC_CITY_NAME_HONGSHAN_ACADEMY_11","LOC_CITY_NAME_HONGSHAN_ACADEMY_12","LOC_CITY_NAME_HONGSHAN_ACADEMY_13","LOC_CITY_NAME_HONGSHAN_ACADEMY_14","LOC_CITY_NAME_HONGSHAN_ACADEMY_15","LOC_CITY_NAME_HONGSHAN_ACADEMY_16","LOC_CITY_NAME_HONGSHAN_ACADEMY_17","LOC_CITY_NAME_HONGSHAN_ACADEMY_18","LOC_CITY_NAME_HONGSHAN_ACADEMY_19","LOC_CITY_NAME_HONGSHAN_ACADEMY_2","LOC_CITY_NAME_HONGSHAN_ACADEMY_20","LOC_CITY_NAME_HONGSHAN_ACADEMY_21","LOC_CITY_NAME_HONGSHAN_ACADEMY_3","LOC_CITY_NAME_HONGSHAN_ACADEMY_4","LOC_CITY_NAME_HONGSHAN_ACADEMY_5","LOC_CITY_NAME_HONGSHAN_ACADEMY_6","LOC_CITY_NAME_HONGSHAN_ACADEMY_7","LOC_CITY_NAME_HONGSHAN_ACADEMY_8","LOC_CITY_NAME_HONGSHAN_ACADEMY_9","LOC_CIVILIZATION_HONGSHAN_ACADEMY_ADJECTIVE","LOC_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION","LOC_CIVILIZATION_HONGSHAN_ACADEMY_NAME","LOC_CIVINFO_HONGSHAN_ACADEMY_CAPITAL","LOC_CIVINFO_HONGSHAN_ACADEMY_LOCATION","LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_EMBASSY_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_AI_ACCEPT_DEMAND_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_AI_REFUSE_DEMAND_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_WAR_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_WAR_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DEFEAT_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DEFEAT_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DENOUNCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DENOUNCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_NEAR_INITIATOR_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_NO_MANS_INFO_EXCHANGE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_VISIT_RECIPIENT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_GREETING_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_HUMAN_ACCEPT_DEMAND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_HUMAN_REFUSE_DEMAND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_KUDO_EXIT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_KUDO_LEADER_HONGSHAN_SI_REASON_ANY","LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_ADJUST_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_REFUSE_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_AI_REFUSE_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_CULTURE","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_TOURISM","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_CULTURE","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_TOURISM","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_WONDER","LOC_DIPLO_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_EMBASSY_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_EXIT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_LEADER_HONGSHAN_SI_REASON_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_LEADER_HONGSHAN_SI_ANY","LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION","LOC_DISTRICT_HONGSHAN_YUANYUAN_NAME","LOC_HONGSHAN_MOLIANG_ERA_1_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_2_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_3_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_4_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_5_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_6_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_7_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_8_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_9_PREVIEW","LOC_HSA_EFFECTIVE_WONDER_COST","LOC_HSA_FINISHED_ODDS","LOC_HSA_FLOAT_RUSH","LOC_HSA_GG_SOURCE","LOC_HSA_HOUSE_FROM_APPEAL","LOC_HSA_HOUSE_FROM_MOUNTAINS","LOC_HSA_HOUSE_FROM_RIVER","LOC_HSA_HOUSE_FROM_WONDERS","LOC_HSA_HOVER_BASE","LOC_HSA_HOVER_NO_RETAINED","LOC_HSA_HOVER_NO_YIELDS","LOC_HSA_HOVER_PLANNED_TITLE","LOC_HSA_HOVER_PLANNED_TOTAL","LOC_HSA_HOVER_POINTS","LOC_HSA_HOVER_RETAINED","LOC_HSA_HOVER_SI","LOC_HSA_HOVER_SIGNOFF","LOC_HSA_HOVER_TITLE","LOC_HSA_HOVER_TOTAL","LOC_HSA_HOVER_WONDER_TITLE","LOC_HSA_HOVER_YIELDS","LOC_HSA_NW_ADJACENCY_YIELD_CULTURE","LOC_HSA_NW_ADJACENCY_YIELD_FAITH","LOC_HSA_NW_ADJACENCY_YIELD_FOOD","LOC_HSA_NW_ADJACENCY_YIELD_GOLD","LOC_HSA_NW_ADJACENCY_YIELD_PRODUCTION","LOC_HSA_NW_ADJACENCY_YIELD_SCIENCE","LOC_HSA_NW_COMBAT_DESCRIPTION","LOC_HSA_NW_COMBAT_NAME","LOC_HSA_PROMO_DICHEN_AURA_PREVIEW","LOC_HSA_PROMO_QIBI_PREVIEW","LOC_HSA_PROMO_ZIZAI_PREVIEW","LOC_HSA_RETAINED_SITE_YIELDS","LOC_HSA_SIGNOFF_BUILD","LOC_HSA_SIGNOFF_CHARGE_PREVIEW","LOC_HSA_SIGNOFF_CONSUME","LOC_HSA_SIGNOFF_FINISH","LOC_HSA_SIGNOFF_LEDGER","LOC_HSA_SIGNOFF_LEDGER_EMPTY","LOC_HSA_SIGNOFF_NAME","LOC_HSA_SIGNOFF_PAID","LOC_HSA_SIGNOFF_PART_YIELD","LOC_HSA_SIGNOFF_PREVIEW_ODDS","LOC_HSA_SIGNOFF_PREVIEW_REFUND","LOC_HSA_SIGNOFF_RANDOM_RESULT","LOC_HSA_SIGNOFF_RESULT","LOC_HSA_SIGNOFF_SITE","LOC_HSA_STAT_AMENITIES","LOC_HSA_STAT_HOUSING","LOC_HSA_STAT_TOURISM","LOC_HSA_UI_CHARGES","LOC_HSA_UI_NEED_YANMO_TT","LOC_HSA_UI_RUSH","LOC_HSA_UI_RUSH_NOT_HERE_TT","LOC_HSA_UI_RUSH_NO_CHARGES_TT","LOC_HSA_UI_RUSH_TT","LOC_HSA_UI_RUSH_WAIT_TT","LOC_HSA_UNIT_STAT_BUILD_CHARGES","LOC_HSA_WONDER_POINTS_TOTAL","LOC_HSA_WONDER_TOTAL","LOC_HSA_WONDER_TOTAL_NW_YIELD_CULTURE","LOC_HSA_WONDER_TOTAL_NW_YIELD_FAITH","LOC_HSA_WONDER_TOTAL_NW_YIELD_FOOD","LOC_HSA_WONDER_TOTAL_NW_YIELD_GOLD","LOC_HSA_WONDER_TOTAL_NW_YIELD_PRODUCTION","LOC_HSA_WONDER_TOTAL_NW_YIELD_SCIENCE","LOC_HSA_WONDER_TOTAL_WW_YIELD_CULTURE","LOC_HSA_WONDER_TOTAL_WW_YIELD_FAITH","LOC_HSA_WONDER_TOTAL_WW_YIELD_FOOD","LOC_HSA_WONDER_TOTAL_WW_YIELD_GOLD","LOC_HSA_WONDER_TOTAL_WW_YIELD_PRODUCTION","LOC_HSA_WONDER_TOTAL_WW_YIELD_SCIENCE","LOC_HSA_WW_ADJACENCY_YIELD_CULTURE","LOC_HSA_WW_ADJACENCY_YIELD_FAITH","LOC_HSA_WW_ADJACENCY_YIELD_FOOD","LOC_HSA_WW_ADJACENCY_YIELD_GOLD","LOC_HSA_WW_ADJACENCY_YIELD_PRODUCTION","LOC_HSA_WW_ADJACENCY_YIELD_SCIENCE","LOC_HSA_YYZ_PREVIEW_ADJ","LOC_HSA_YYZ_PREVIEW_BASE","LOC_HSA_YYZ_PREVIEW_BUILDING","LOC_HSA_YYZ_PREVIEW_PRODUCTION","LOC_HSA_YYZ_PREVIEW_STRATEGIC","LOC_HSA_YYZ_PREVIEW_TITLE","LOC_HSA_YYZ_PREVIEW_TOTAL","LOC_HSA_YYZ_SITE_TITLE","LOC_LEADER_HONGSHAN_SI_NAME","LOC_LOADING_INFO_LEADER_HONGSHAN_SI","LOC_PEDIA_CIVILIZATIONS_PAGE_CIVILIZATION_HONGSHAN_ACADEMY_CHAPTER_HISTORY_PARA_1","LOC_PEDIA_LEADERS_PAGE_LEADER_HONGSHAN_SI_CHAPTER_HISTORY_PARA_1","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_NAME","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_SHORT_NAME","LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION","LOC_PROJECT_HONGSHAN_FIREWORKS_NAME","LOC_PROJECT_HONGSHAN_FIREWORKS_SHORT_NAME","LOC_PROMOTION_CLASS_HSA_MOLIANG_NAME","LOC_PROMOTION_HSA_BAIMIAO_DESCRIPTION","LOC_PROMOTION_HSA_BAIMIAO_NAME","LOC_PROMOTION_HSA_DIANJING_DESCRIPTION","LOC_PROMOTION_HSA_DIANJING_NAME","LOC_PROMOTION_HSA_DICHEN_DESCRIPTION","LOC_PROMOTION_HSA_DICHEN_NAME","LOC_PROMOTION_HSA_QIBI_DESCRIPTION","LOC_PROMOTION_HSA_QIBI_NAME","LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION","LOC_PROMOTION_HSA_XIAOYAO_NAME","LOC_PROMOTION_HSA_YANMO_DESCRIPTION","LOC_PROMOTION_HSA_YANMO_NAME","LOC_PROMOTION_HSA_ZIZAI_DESCRIPTION","LOC_PROMOTION_HSA_ZIZAI_NAME","LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION","LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_NAME","LOC_TRAIT_LEADER_HONGSHAN_SI_DESCRIPTION","LOC_TRAIT_LEADER_HONGSHAN_SI_NAME","LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION","LOC_UNIT_HONGSHAN_MOLIANG_NAME"}
+local KEYS = {"LOC_ABILITY_HONGSHAN_MOLIANG_ERA_1_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_2_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_3_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_4_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_5_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_6_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_7_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_8_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_9_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_ERA_NAME","LOC_ABILITY_HONGSHAN_MOLIANG_SIGNOFF_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_DESCRIPTION","LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_NAME","LOC_ABILITY_HONGSHAN_MOLIANG_WONDER_DESCRIPTION","LOC_AGENDA_HONGSHAN_CHILDLIKE_DESCRIPTION","LOC_AGENDA_HONGSHAN_CHILDLIKE_NAME","LOC_CITY_NAME_HONGSHAN_ACADEMY_1","LOC_CITY_NAME_HONGSHAN_ACADEMY_10","LOC_CITY_NAME_HONGSHAN_ACADEMY_11","LOC_CITY_NAME_HONGSHAN_ACADEMY_12","LOC_CITY_NAME_HONGSHAN_ACADEMY_13","LOC_CITY_NAME_HONGSHAN_ACADEMY_14","LOC_CITY_NAME_HONGSHAN_ACADEMY_15","LOC_CITY_NAME_HONGSHAN_ACADEMY_16","LOC_CITY_NAME_HONGSHAN_ACADEMY_17","LOC_CITY_NAME_HONGSHAN_ACADEMY_18","LOC_CITY_NAME_HONGSHAN_ACADEMY_19","LOC_CITY_NAME_HONGSHAN_ACADEMY_2","LOC_CITY_NAME_HONGSHAN_ACADEMY_20","LOC_CITY_NAME_HONGSHAN_ACADEMY_21","LOC_CITY_NAME_HONGSHAN_ACADEMY_3","LOC_CITY_NAME_HONGSHAN_ACADEMY_4","LOC_CITY_NAME_HONGSHAN_ACADEMY_5","LOC_CITY_NAME_HONGSHAN_ACADEMY_6","LOC_CITY_NAME_HONGSHAN_ACADEMY_7","LOC_CITY_NAME_HONGSHAN_ACADEMY_8","LOC_CITY_NAME_HONGSHAN_ACADEMY_9","LOC_CIVILIZATION_HONGSHAN_ACADEMY_ADJECTIVE","LOC_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION","LOC_CIVILIZATION_HONGSHAN_ACADEMY_NAME","LOC_CIVINFO_HONGSHAN_ACADEMY_CAPITAL","LOC_CIVINFO_HONGSHAN_ACADEMY_LOCATION","LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_EMBASSY_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_ALLIANCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_ACCEPT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_AI_ACCEPT_DEMAND_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_AI_REFUSE_DEMAND_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_WAR_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DECLARE_WAR_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DEFEAT_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DEFEAT_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DENOUNCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_DENOUNCE_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_NEAR_INITIATOR_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_NO_MANS_INFO_EXCHANGE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_FIRST_MEET_VISIT_RECIPIENT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_GREETING_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_HUMAN_ACCEPT_DEMAND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_HUMAN_REFUSE_DEMAND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_KUDO_EXIT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_KUDO_LEADER_HONGSHAN_SI_REASON_ANY","LOC_DIPLO_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_ADJUST_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_DEAL_AI_REFUSE_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_AI_ACCEPT_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_AI_REFUSE_DEAL_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_CULTURE","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_HIGH_TOURISM","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_CULTURE","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_LOW_TOURISM","LOC_DIPLO_MODIFIER_HSA_CHILDLIKE_WONDER","LOC_DIPLO_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DECLARE_FRIEND_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DELEGATION_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_DELEGATION_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_EMBASSY_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_EMBASSY_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_ALLIANCE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_DEAL_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_MAKE_PEACE_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_REJECT_OPEN_BORDERS_FROM_HUMAN_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_DONT_SETTLE_NEAR_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_EXIT_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_LEADER_HONGSHAN_SI_REASON_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_CONVERTING_MY_CITIES_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_DIGGING_UP_ARTIFACTS_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_STOP_SPYING_ON_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_NEGATIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_AI_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_HUMAN_RESPONSE_POSITIVE_LEADER_HONGSHAN_SI_ANY","LOC_DIPLO_WARNING_TOO_MANY_TROOPS_NEAR_ME_LEADER_HONGSHAN_SI_ANY","LOC_DISTRICT_HONGSHAN_YUANYUAN_DESCRIPTION","LOC_DISTRICT_HONGSHAN_YUANYUAN_NAME","LOC_HONGSHAN_MOLIANG_ERA_1_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_2_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_3_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_4_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_5_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_6_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_7_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_8_PREVIEW","LOC_HONGSHAN_MOLIANG_ERA_9_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_1_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_2_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_3_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_4_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_5_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_6_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_7_PREVIEW","LOC_HONGSHAN_MOLIANG_GROWTH_8_PREVIEW","LOC_HSA_EFFECTIVE_WONDER_COST","LOC_HSA_FINISHED_ODDS","LOC_HSA_FLOAT_RUSH","LOC_HSA_GG_SOURCE","LOC_HSA_HOUSE_FROM_APPEAL","LOC_HSA_HOUSE_FROM_MOUNTAINS","LOC_HSA_HOUSE_FROM_RIVER","LOC_HSA_HOUSE_FROM_WONDERS","LOC_HSA_HOVER_BASE","LOC_HSA_HOVER_NO_RETAINED","LOC_HSA_HOVER_NO_YIELDS","LOC_HSA_HOVER_PLANNED_TITLE","LOC_HSA_HOVER_PLANNED_TOTAL","LOC_HSA_HOVER_POINTS","LOC_HSA_HOVER_RETAINED","LOC_HSA_HOVER_SI","LOC_HSA_HOVER_SIGNOFF","LOC_HSA_HOVER_TITLE","LOC_HSA_HOVER_TOTAL","LOC_HSA_HOVER_WONDER_TITLE","LOC_HSA_HOVER_YIELDS","LOC_HSA_NW_ADJACENCY_YIELD_CULTURE","LOC_HSA_NW_ADJACENCY_YIELD_FAITH","LOC_HSA_NW_ADJACENCY_YIELD_FOOD","LOC_HSA_NW_ADJACENCY_YIELD_GOLD","LOC_HSA_NW_ADJACENCY_YIELD_PRODUCTION","LOC_HSA_NW_ADJACENCY_YIELD_SCIENCE","LOC_HSA_NW_COMBAT_DESCRIPTION","LOC_HSA_NW_COMBAT_NAME","LOC_HSA_PROMO_DICHEN_AURA_PREVIEW","LOC_HSA_PROMO_QIBI_PREVIEW","LOC_HSA_PROMO_ZIZAI_PREVIEW","LOC_HSA_RETAINED_SITE_YIELDS","LOC_HSA_SIGNOFF_BUILD","LOC_HSA_SIGNOFF_CHARGE_PREVIEW","LOC_HSA_SIGNOFF_CONSUME","LOC_HSA_SIGNOFF_FINISH","LOC_HSA_SIGNOFF_LEDGER","LOC_HSA_SIGNOFF_LEDGER_EMPTY","LOC_HSA_SIGNOFF_NAME","LOC_HSA_SIGNOFF_PAID","LOC_HSA_SIGNOFF_PART_YIELD","LOC_HSA_SIGNOFF_PREVIEW_ODDS","LOC_HSA_SIGNOFF_PREVIEW_REFUND","LOC_HSA_SIGNOFF_RANDOM_RESULT","LOC_HSA_SIGNOFF_RESULT","LOC_HSA_SIGNOFF_SITE","LOC_HSA_STAT_AMENITIES","LOC_HSA_STAT_HOUSING","LOC_HSA_STAT_TOURISM","LOC_HSA_UI_CHARGES","LOC_HSA_UI_NEED_YANMO_TT","LOC_HSA_UI_RUSH","LOC_HSA_UI_RUSH_NOT_HERE_TT","LOC_HSA_UI_RUSH_NO_CHARGES_TT","LOC_HSA_UI_RUSH_TT","LOC_HSA_UI_RUSH_WAIT_TT","LOC_HSA_UNIT_STAT_BUILD_CHARGES","LOC_HSA_WONDER_POINTS_TOTAL","LOC_HSA_WONDER_TOTAL","LOC_HSA_WONDER_TOTAL_NW_YIELD_CULTURE","LOC_HSA_WONDER_TOTAL_NW_YIELD_FAITH","LOC_HSA_WONDER_TOTAL_NW_YIELD_FOOD","LOC_HSA_WONDER_TOTAL_NW_YIELD_GOLD","LOC_HSA_WONDER_TOTAL_NW_YIELD_PRODUCTION","LOC_HSA_WONDER_TOTAL_NW_YIELD_SCIENCE","LOC_HSA_WONDER_TOTAL_WW_YIELD_CULTURE","LOC_HSA_WONDER_TOTAL_WW_YIELD_FAITH","LOC_HSA_WONDER_TOTAL_WW_YIELD_FOOD","LOC_HSA_WONDER_TOTAL_WW_YIELD_GOLD","LOC_HSA_WONDER_TOTAL_WW_YIELD_PRODUCTION","LOC_HSA_WONDER_TOTAL_WW_YIELD_SCIENCE","LOC_HSA_WW_ADJACENCY_YIELD_CULTURE","LOC_HSA_WW_ADJACENCY_YIELD_FAITH","LOC_HSA_WW_ADJACENCY_YIELD_FOOD","LOC_HSA_WW_ADJACENCY_YIELD_GOLD","LOC_HSA_WW_ADJACENCY_YIELD_PRODUCTION","LOC_HSA_WW_ADJACENCY_YIELD_SCIENCE","LOC_HSA_YYZ_PREVIEW_ADJ","LOC_HSA_YYZ_PREVIEW_BASE","LOC_HSA_YYZ_PREVIEW_BUILDING","LOC_HSA_YYZ_PREVIEW_PRODUCTION","LOC_HSA_YYZ_PREVIEW_TITLE","LOC_HSA_YYZ_PREVIEW_TOTAL","LOC_HSA_YYZ_SITE_TITLE","LOC_LEADER_HONGSHAN_SI_NAME","LOC_LOADING_INFO_LEADER_HONGSHAN_SI","LOC_PEDIA_CIVILIZATIONS_PAGE_CIVILIZATION_HONGSHAN_ACADEMY_CHAPTER_HISTORY_PARA_1","LOC_PEDIA_LEADERS_PAGE_LEADER_HONGSHAN_SI_CHAPTER_HISTORY_PARA_1","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_DESCRIPTION","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_NAME","LOC_PROJECT_GRANT_RESOURCE_YUANSHI_HD_SHORT_NAME","LOC_PROJECT_HONGSHAN_FIREWORKS_DESCRIPTION","LOC_PROJECT_HONGSHAN_FIREWORKS_NAME","LOC_PROJECT_HONGSHAN_FIREWORKS_SHORT_NAME","LOC_PROMOTION_CLASS_HSA_MOLIANG_NAME","LOC_PROMOTION_HSA_BAIMIAO_DESCRIPTION","LOC_PROMOTION_HSA_BAIMIAO_NAME","LOC_PROMOTION_HSA_DIANJING_DESCRIPTION","LOC_PROMOTION_HSA_DIANJING_NAME","LOC_PROMOTION_HSA_DICHEN_DESCRIPTION","LOC_PROMOTION_HSA_DICHEN_NAME","LOC_PROMOTION_HSA_QIBI_DESCRIPTION","LOC_PROMOTION_HSA_QIBI_NAME","LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION","LOC_PROMOTION_HSA_XIAOYAO_NAME","LOC_PROMOTION_HSA_YANMO_DESCRIPTION","LOC_PROMOTION_HSA_YANMO_NAME","LOC_PROMOTION_HSA_ZIZAI_DESCRIPTION","LOC_PROMOTION_HSA_ZIZAI_NAME","LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION","LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_NAME","LOC_TRAIT_LEADER_HONGSHAN_SI_DESCRIPTION","LOC_TRAIT_LEADER_HONGSHAN_SI_NAME","LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION","LOC_UNIT_HONGSHAN_MOLIANG_NAME"}
 
 -- 计数与分组 ----------------------------------------------------------------
 local total = { PASS = 0, FAIL = 0, SKIP = 0, WARN = 0 }
@@ -53,7 +54,7 @@ local function Status(tag)
 	end
 	log(string.format("STATUS 界面端 %s | PASS %d FAIL %d SKIP %d WARN %d | %s", tag or "", total.PASS, total.FAIL, total.SKIP, total.WARN, table.concat(parts, "  ")))
 end
-for _, n in ipairs({ "载入", "文本格式", "收益排版", "单位属性", "奇观进度抵扣", "墨魉造价", "专业区域惩罚", "攻击机制", "加速与施工中落款", "已完工落款" }) do G(n) end
+for _, n in ipairs({ "载入", "文本格式", "收益排版", "单位属性", "奇观进度抵扣", "墨魉造价", "专业区域惩罚", "攻击机制", "点睛重生", "加速与施工中落款", "已完工落款" }) do G(n) end
 RunGroup("载入", function()
 	check("载入 mod 的收益模块 HSAWonderYields", includeOK and HSAWonderYields ~= nil, includeOK and "模块为空" or tostring(includeErr))
 end)
@@ -264,7 +265,7 @@ for r in GameInfo.Building_YieldChanges() do
 	end
 end
 local function SignoffOf(plot, yi)
-	local v = Num(plot:GetProperty("HSA_SIGNOFF_YIELDS")) + Num(plot:GetProperty("HSA_SIGNOFF_HY_" .. yi)) / 2 + Num(plot:GetProperty("HSA_FINISHED_TY_" .. yi)) / 10
+	local v = Num(plot:GetProperty("HSA_SIGNOFF_HY_" .. yi)) / 2 + Num(plot:GetProperty("HSA_FINISHED_TY_" .. yi)) / 10
 	if plot:GetProperty("HSA_SIGNOFF_BONUS_YIELD") == yi then v = v + Num(plot:GetProperty("HSA_SIGNOFF_BONUS_AMOUNT")) end
 	return v
 end
@@ -331,7 +332,12 @@ local function LayoutChecks()
 					local ok, title, lines = pcall(function() return HSAWonderYields.PlotSupplement(plot, pid, nil) end)
 					if not ok then check("缘缘庄提示@" .. plot:GetX() .. "," .. plot:GetY(), false, "出错: " .. tostring(title))
 					elseif title == nil then check("缘缘庄提示@" .. plot:GetX() .. "," .. plot:GetY(), false, "已完工的缘缘庄没有返回提示")
-					else LinesOK("缘缘庄@" .. plot:GetX() .. "," .. plot:GetY(), title, lines) end
+					elseif LinesOK("缘缘庄@" .. plot:GetX() .. "," .. plot:GetY(), title, lines) then
+						local got = ParseLines(lines)
+						local fi, pi, gi = GameInfo.Yields["YIELD_FOOD"].Index, GameInfo.Yields["YIELD_PRODUCTION"].Index, GameInfo.Yields["YIELD_GOLD"].Index
+						check("缘缘庄四项产出转化比一致（均按25%）", got[fi] ~= nil and got[fi] == got[pi] and got[fi] == got[gi],
+							string.format("粮=%s 产=%s 金=%s", tostring(got[fi]), tostring(got[pi]), tostring(got[gi])))
+					end
 				end
 			end
 		end
@@ -351,7 +357,7 @@ local function UnitStats()
 	local am, ar, bm, br = n(function() return A:GetMaxMoves() end), n(function() return A:GetRange() end), n(function() return B:GetMaxMoves() end), n(function() return B:GetRange() end)
 	if am == nil or ar == nil or bm == nil or br == nil then skip("A/B 移动力与射程", "读不到单位属性"); return end
 	check("A(涤尘/逍遥/点睛) 最大移动力 = " .. base .. "+3", am == base + 3, am)
-	check("A(点睛) 射程 = 2", ar == 2, ar)
+	check("A(逍遥) 射程 = 2", ar == 2, ar)
 	check("B(起笔) 最大移动力 = " .. base .. "+1", bm == base + 1, bm)
 	check("B 射程 = 1", br == 1, br)
 end
@@ -407,8 +413,12 @@ local pendingPurchaseCost
 local function CheckPendingPurchaseCost(turn)
 	local p = pendingPurchaseCost
 	if not p or turn <= p.buyTurn then return end
-	pendingPurchaseCost = nil
 	local c1 = UnitCost()
+	if c1 ~= nil and p.c0 ~= nil and c1 == p.c0 and turn < p.buyTurn + 2 then
+		log("INFO 回合 " .. turn .. " 初 GetUnitCost 仍缓存为 " .. tostring(c1) .. "，延后至下回合初复核成对造价")
+		return
+	end
+	pendingPurchaseCost = nil
 	local dn = (Num(BP("HSAT_TRAIN_EVENTS")) == 1) and math.max(1, Num(BP("HSAT_TRAINED_N")) - p.n0) or 1
 	local wantDelta = dn * 60 * SPEED
 	check("用金币买 " .. dn .. " 个墨魉后，下一个造价 +" .. wantDelta .. "（跨回合刷新）",
@@ -422,6 +432,10 @@ local function CostCheck()
 	if Num(BP("HSAT_TRAIN_EVENTS")) ~= 1 then skip("墨魉造价公式", "游戏端没有训练/购买事件可记账"); return end
 	local n = Num(BP("HSAT_TRAINED_N"))
 	local want = (200 + 60 * n) * SPEED
+	if pendingPurchaseCost ~= nil and math.abs(c - want) > 1 then
+		skip("墨魉造价公式", "等待购买后的 UI 造价缓存刷新（当前 " .. tostring(c) .. "）")
+		return
+	end
 	check("墨魉造价 = (200 + 60x" .. n .. "（训练/购买数）) x " .. SPEED .. " = " .. want, math.abs(c - want) <= 1, c)
 end
 local function PurchaseSteps()
@@ -534,6 +548,9 @@ local function EvaluateDistrict()
 					skip(label, "上回合装备了影响区域产能的政策 " .. s.policy)
 				elseif s.credit > 0 then
 					skip(label, "本回合开始时投入了落款返还 " .. s.credit .. "，进度不只来自产能")
+				elseif s.prog <= 0 then
+					-- 2026-12-02：上回合结束时进度为 0 说明区域刚开工，首回合还会收到上一项的溢出生产力（实测 0 -> 6.0，比例 0.34）
+					skip(label, "区域刚开工（上回合结束时进度为 0），首回合含上一项溢出的生产力")
 				else
 					local ratio = (prog - s.prog) / s.rate
 					local cost = S(function() return q:GetDistrictCost(d.Index) end)
@@ -614,7 +631,7 @@ local function Preview(att, def, ranged, label, expectKeys, expectBase)
 	log("PREVIEW " .. label .. " 基础=" .. tostring(base) .. " 加成=" .. tostring(a[CombatResultParameters.STRENGTH_MODIFIER]) .. " | " .. all)
 	if expectBase then check(label .. " 基础战斗力 = " .. expectBase, base == expectBase, base) end
 	for _, k in ipairs(expectKeys) do
-		local want = Locale.Lookup(k)
+		local want = type(k) == "table" and Locale.Lookup(k[1], k[2]) or Locale.Lookup(k)
 		check(label .. " 攻方加成含「" .. want .. "」", all:find(want, 1, true) ~= nil, all)
 	end
 end
@@ -622,7 +639,7 @@ end
 local function AttackSteps()
 	local ctx, ids, steps = {}, {}, {}
 	local function add(fn) steps[#steps + 1] = fn end
-	local function U(key) if key == "A" or key == "B" or key == "C" then return MyUnit(ids[key]) end; return GetUnitOf(ids.enemy, ids[key]) end
+	local function U(key) if key == "A" or key == "B" or key == "C" or key == "D" then return MyUnit(ids[key]) end; return GetUnitOf(ids.enemy, ids[key]) end
 	-- 一次攻击：发起 -> 等命中 -> 等操作结束（软等待）-> 等移动力稳定 -> 量消耗；确认命中才计数
 	local function attack(attKey, defKey, kind, label, exact, counter)
 		add(function()
@@ -677,12 +694,17 @@ local function AttackSteps()
 	add(function()
 		if not (U("T1") and U("T2")) then Abort("FAIL", "刷出靶子 T1/T2", "看板上看不到刷出的靶子"); return end
 		check("靶子已刷出", true, string.format("T1=%s T2=%s T3=%s C=%s", tostring(ids.T1), tostring(ids.T2), tostring(ids.T3), tostring(ids.C)))
-		local era = math.max(0, Num(S(function() return Game.GetEras():GetCurrentEra() end, 0))) + 1
+		local eraIdx = math.max(0, Num(S(function() return Game.GetEras():GetCurrentEra() end, 0)))
+		local era = eraIdx + 1
 		local eraKey = "LOC_HONGSHAN_MOLIANG_ERA_" .. math.min(era, 9) .. "_PREVIEW"
-		Preview(U("A"), U("T1"), true, "A远程", { "LOC_HSA_PROMO_ZIZAI_PREVIEW", eraKey }, Num(ML.RangedCombat))
-		Preview(U("A"), U("T1"), false, "A近战", { "LOC_HSA_PROMO_ZIZAI_PREVIEW", eraKey }, Num(ML.Combat))
+		local growthKey = eraIdx >= 1 and ("LOC_HONGSHAN_MOLIANG_GROWTH_" .. math.min(eraIdx, 8) .. "_PREVIEW") or nil
+		local aKeys = { "LOC_HSA_PROMO_ZIZAI_PREVIEW", eraKey }
+		if growthKey then aKeys[#aKeys + 1] = growthKey end
+		Preview(U("A"), U("T1"), true, "A远程", aKeys, Num(ML.RangedCombat))
+		Preview(U("A"), U("T1"), false, "A近战", aKeys, Num(ML.Combat))
 		local bKeys = { "LOC_HSA_PROMO_QIBI_PREVIEW" }
-		if Dist(U("A"), U("B")) == 1 then bKeys[#bKeys + 1] = "LOC_HSA_PROMO_DICHEN_AURA_PREVIEW" else skip("B 的涤尘光环预览", "A 与 B 已不相邻") end
+		if growthKey then bKeys[#bKeys + 1] = growthKey end
+		if Dist(U("A"), U("B")) == 1 then bKeys[#bKeys + 1] = { "LOC_HSA_PROMO_DICHEN_AURA_PREVIEW", 2 } else skip("B 的涤尘光环预览", "A 与 B 已不相邻") end
 		Preview(U("B"), U("T2"), true, "B远程", bKeys, Num(ML.RangedCombat))
 	end)
 	add(function()   -- 射程
@@ -690,9 +712,9 @@ local function AttackSteps()
 		if not (A and B) then skip("射程检查", "A 或 B 已不在"); return end
 		if T3 and Num(BP("HSAT_T3_CLEAR")) == 1 and Dist(A, T3) == 2 then
 			local can, why = CanOp(A, "ranged", T3)
-			ctx.t3ok = check("点睛射程+1：A 能打 2 格外的靶子", can == "yes", can .. " " .. why)
+			ctx.t3ok = check("逍遥射程+1：A 能打 2 格外的靶子", can == "yes", can .. " " .. why)
 		else
-			skip("点睛射程+1", "没找到距 A 两格且视线不受阻的空地")
+			skip("逍遥射程+1", "没找到距 A 两格且视线不受阻的空地")
 		end
 		if T3 and Dist(B, T3) == 2 then
 			local can, why = CanOp(B, "ranged", T3)
@@ -739,7 +761,17 @@ local function AttackSteps()
 		check("移动力为0时不能近战攻击（实际发起未命中）", T2 ~= nil and Damage(T2) == ctx.cDmg0 and C ~= nil and C:GetX() == ctx.cX and C:GetY() == ctx.cY,
 			"T2 伤害 " .. tostring(ctx.cDmg0) .. " -> " .. tostring(T2 and Damage(T2)) .. "，C 位置 " .. tostring(C and C:GetX()) .. "," .. tostring(C and C:GetY()))
 	end)
-	-- A（点睛）在 T1 控制区内：远程、远程、近战，每次只扣 1；三次都完成后第 4 次不可用
+	-- A（逍遥 + 点睛）在 T1 控制区内：远程、远程、近战，每次只扣 1；之后可移动且第 4 次不可用
+	add(function()
+		local A = U("A")
+		ctx.aLegal = {}
+		if A then
+			for dir = 0, 5 do
+				local p = Map.GetAdjacentPlot(A:GetX(), A:GetY(), dir)
+				if p and CanMoveTo(A, p) then ctx.aLegal[#ctx.aLegal + 1] = p:GetIndex() end
+			end
+		end
+	end)
 	attack("A", "T1", "ranged", "A(点睛,控制区内) 第1次远程", true, "aHits")
 	attack("A", "T1", "ranged", "A(点睛,控制区内) 第2次远程", true, "aHits")
 	attack("A", "T1", "melee", "A(点睛,控制区内) 第3次近战", true, "aHits")
@@ -751,8 +783,14 @@ local function AttackSteps()
 		if not tgt then skip("点睛：每回合至多额外攻击2次", "没有存活且已确认可攻击的靶子"); return end
 		local r, w = CanOp(A, "ranged", tgt)
 		check("点睛：第4次攻击不可用（每回合共3次）", r == "no", r .. " " .. w .. "，剩余移动 " .. tostring(Moves(A)))
+		if #ctx.aLegal == 0 then skip("逍遥：攻击后可移动", "攻击前就没有可走的相邻格")
+		else
+			local any = false
+			for _, i in ipairs(ctx.aLegal) do if CanMoveTo(A, Map.GetPlotByIndex(i)) then any = true; break end end
+			check("逍遥：攻击后仍可移动", any, "攻击前可走 " .. #ctx.aLegal .. " 格，剩余移动 " .. tostring(Moves(A)))
+		end
 	end)
-	-- B（无点睛）在 T2 控制区内：至少扣 1；之后不能再攻击；有剩余移动力时可以移动
+	-- B（无逍遥、无点睛）在 T2 控制区内：攻击后不能再攻击，也不能再移动
 	add(function()
 		local B = U("B")
 		ctx.legal = {}
@@ -768,20 +806,151 @@ local function AttackSteps()
 		local B, T2 = U("B"), U("T2")
 		if Num(ctx.bHits) ~= 1 then skip("B 攻击后的限制", "B 的攻击没有完成"); return end
 		if not B then check("B 攻击后仍在", false, "B 消失"); return end
-		if Num(Moves(B)) < 1 then skip("B 攻击后的限制", "攻击后移动力为 0（控制区或引擎扣光），无法检验「不能再攻击」和「攻击后移动」"); return end
-		if T2 then
+		if T2 and Num(Moves(B)) >= 1 then
 			local r, w = CanOp(B, "ranged", T2)
 			check("无点睛：每回合只能攻击1次", r == "no", r .. " " .. w)
 		else
-			skip("无点睛：每回合只能攻击1次", "T2 已不在")
+			skip("无点睛：每回合只能攻击1次", T2 and "攻击后移动力已为 0" or "T2 已不在")
 		end
-		if #ctx.legal == 0 then skip("攻击后仍可移动", "攻击前就没有可走的相邻格"); return end
-		local any = false
-		for _, i in ipairs(ctx.legal) do if CanMoveTo(B, Map.GetPlotByIndex(i)) then any = true; break end end
-		check("攻击后仍可移动（攻击后移动）", any, "攻击前可走 " .. #ctx.legal .. " 格")
+		if #ctx.legal == 0 then skip("无逍遥：攻击后不可移动", "攻击前就没有可走的相邻格")
+		else
+			local any = false
+			if Num(Moves(B)) > 0 then
+				for _, i in ipairs(ctx.legal) do if CanMoveTo(B, Map.GetPlotByIndex(i)) then any = true; break end end
+			end
+			check("无逍遥：攻击后不可移动", not any, "攻击前可走 " .. #ctx.legal .. " 格，剩余移动 " .. tostring(Moves(B)))
+		end
 	end)
+	-- 点睛阵亡原地重生改由下面的「点睛重生」组跨两回合核对（2026-12-02）
 	local function cleanup(aborted, retry)
 		Request("HSAT_Cleanup", { Done = retry and 0 or 1 })
+	end
+	return steps, cleanup
+end
+
+-- 7b. 点睛阵亡原地重生 -------------------------------------------------------
+-- 2026-12-02：原先在攻击机制末尾当回合刷墨魉、晋升点睛、塞进 T2 控制区后近战送死，两局都超时
+-- （上一局用 C、这一局新刷的 D：近战请求发出后没有任何战斗）；而第 1 回合建好的 A 在本回合挪位、
+-- 再在它旁边刷靶子后近战正常。现改为跨两回合，送死那回合的条件与 A 一致：
+--   第 N 回合：游戏端在首都附近刷点睛墨魉 DJ，本回合不动它（本组记「待重试」）
+--   第 N+1 回合：先把 DJ 挪到 2 格内没有其他单位的空地，再在相邻格刷强敌（机械化步兵），
+--   DJ 满血近战送死；核对原地生成带 1 次晋升、免维护、不涨价的新墨魉
+local function DianjingSteps()
+	local ctx, steps = {}, {}
+	local function add(fn) steps[#steps + 1] = fn end
+	local function Defer(why)
+		log("INFO " .. why)
+		if active then active.aborted = true; active.retry = true end
+	end
+	-- 送死前后的单位状态，判不过时写进 FAIL 详情
+	local function Diag(d, e)
+		if not d then return "墨魉已不在" end
+		local parts = {
+			"墨魉@" .. tostring(d:GetX()) .. "," .. tostring(d:GetY()),
+			"移动 " .. tostring(Moves(d)) .. "/" .. tostring(S(function() return d:GetMaxMoves() end)),
+			"剩余攻击 " .. tostring(S(function() return d:GetAttacksRemaining() end)),
+			"伤害 " .. tostring(Damage(d)),
+			"已进控制区 " .. tostring(S(function() return d:HasMovedIntoZOC() end)),
+			"已结束操作 " .. tostring(opDone[d:GetID()] or 0),
+		}
+		if e then
+			local idx = S(function() return Map.GetPlot(e:GetX(), e:GetY()):GetIndex() end)
+			local reach = S(function()
+				for _, i in ipairs(UnitManager.GetReachableTargets(d) or {}) do if i == idx then return "是" end end
+				return "否"
+			end, "读不到")
+			parts[#parts + 1] = "强敌@" .. tostring(e:GetX()) .. "," .. tostring(e:GetY()) .. " 伤害 " .. tostring(Damage(e))
+			parts[#parts + 1] = "可近战目标含强敌 " .. reach
+		end
+		return table.concat(parts, "，")
+	end
+	add(function()
+		ctx.dj = BP("HSAT_DJ")
+		local d = type(ctx.dj) == "number" and MyUnit(ctx.dj) or nil
+		local prepTurn = BP("HSAT_DJ_TURN")
+		if d and type(prepTurn) == "number" then
+			if prepTurn < Game.GetCurrentGameTurn() then ctx.ready = true
+			else Defer("点睛阵亡：点睛墨魉 " .. tostring(ctx.dj) .. " 本回合刚刷出，留到下回合送死") end
+			return
+		end
+		ctx.seq = Request("HSAT_DJPrep")
+		WaitFor(function() return Acked(ctx.seq) end, 300, "刷点睛墨魉")
+	end)
+	add(function()
+		if ctx.ready then return end
+		if BP("HSAT_RESULT") ~= "ok" then Abort("FAIL", "刷点睛墨魉", tostring(BP("HSAT_RESULT"))); return end
+		if Num(BP("HSAT_DJ")) < 0 then Abort("SKIP", "点睛阵亡原地重生", "没有蛮族或自由城邦玩家（请开启蛮族）"); return end
+		Defer("点睛阵亡：已在首都附近刷出点睛墨魉 " .. tostring(BP("HSAT_DJ")) .. "，下回合挪到空地、在旁边刷强敌后近战送死")
+	end)
+	add(function()
+		ctx.seq = Request("HSAT_DJArena", { UnitID = ctx.dj })
+		WaitFor(function() return Acked(ctx.seq) end, 300, "点睛阵亡场地")
+	end)
+	add(function()
+		if BP("HSAT_RESULT") ~= "ok" then Abort("FAIL", "点睛阵亡场地", tostring(BP("HSAT_RESULT"))); return end
+		ctx.enemy = BP("HSAT_ENEMY")
+		if Num(ctx.enemy) < 0 then Abort("SKIP", "点睛阵亡原地重生", "没有蛮族或自由城邦玩家（请开启蛮族）"); return end
+		ctx.e, ctx.x, ctx.y = BP("HSAT_DJ_E"), BP("HSAT_DJ_X"), BP("HSAT_DJ_Y")
+		WaitFor(function()
+			local d, e = MyUnit(ctx.dj), GetUnitOf(ctx.enemy, ctx.e)
+			return d ~= nil and e ~= nil and d:GetX() == ctx.x and d:GetY() == ctx.y and Num(Moves(d)) >= 1
+		end, 600, "界面看到挪好的点睛墨魉与相邻强敌")
+	end)
+	add(function()   -- 等挪位、刷强敌的事件回放完，移动力与伤害不再变
+		WaitFor(Stable(function()
+			local d = MyUnit(ctx.dj)
+			return d and (tostring(Moves(d)) .. "/" .. tostring(Damage(d))) or "gone"
+		end, 30), 300, "点睛墨魉状态稳定")
+	end)
+	add(function()
+		local d, e = MyUnit(ctx.dj), GetUnitOf(ctx.enemy, ctx.e)
+		if not (d and e) then Abort("FAIL", "点睛阵亡前提", "墨魉或强敌不在：" .. Diag(d, e)); return end
+		log("INFO 点睛送死前：" .. Diag(d, e))
+		local can, why = CanOp(d, "melee", e)
+		if not check("点睛墨魉可以近战相邻强敌", can == "yes", can .. " " .. why .. "；" .. Diag(d, e)) then return end
+		ctx.go, ctx.e0, ctx.frames = true, Damage(e), 0
+		UnitManager.RequestOperation(d, OPS.melee.op, AtParams(e:GetX(), e:GetY(), OPS.melee.mods))
+		-- 自己数帧：到点不在这里判超时，下一步带着单位状态再判
+		WaitFor(function() ctx.frames = ctx.frames + 1; return MyUnit(ctx.dj) == nil or ctx.frames >= 900 end, 1000, "点睛墨魉战斗阵亡")
+	end)
+	add(function()
+		if not ctx.go then return end
+		local d, e = MyUnit(ctx.dj), GetUnitOf(ctx.enemy, ctx.e)
+		ctx.died = d == nil
+		local hit = "强敌伤害 " .. tostring(ctx.e0) .. " -> " .. tostring(e and Damage(e) or "已不在")
+		check("点睛墨魉近战强敌后战斗阵亡", ctx.died,
+			ctx.died and ("第 " .. ctx.frames .. " 帧消失，" .. hit) or (ctx.frames .. " 帧后仍在：" .. Diag(d, e) .. "，" .. hit))
+	end)
+	add(function()
+		if not ctx.died then return end
+		local known = {}
+		for id in tostring(BP("HSAT_KNOWN_ML") or ""):gmatch("%d+") do known[tonumber(id)] = true end
+		ctx.newborn = function(needInit)
+			local _, player = LocalPlayer()
+			for _, u in player:GetUnits():Members() do
+				if ML and u:GetUnitType() == ML.Index and Alive(u) and not known[u:GetID()]
+					and (not needInit or u:GetProperty("HSA_INIT") == 1) then return u end
+			end
+		end
+		WaitFor(function() return ctx.newborn(true) ~= nil end, 300, "点睛原地重生墨魉完成初始化")
+	end)
+	add(function()
+		if not ctx.died then return end
+		local u = ctx.newborn(false)
+		if not check("点睛阵亡后生成新墨魉", u ~= nil, u and ("#" .. u:GetID()) or "没找到") then return end
+		check("点睛重生在原格(" .. ctx.x .. "," .. ctx.y .. ")", u:GetX() == ctx.x and u:GetY() == ctx.y, u:GetX() .. "," .. u:GetY())
+		local exp = S(function() return u:GetExperience() end)
+		local hasPromo = exp ~= nil and (Num(S(function() return exp:GetStoredPromotions() end, 0)) >= 1
+			or Num(S(function() return exp:GetExperiencePoints() end, 0)) >= Num(S(function() return exp:GetExperienceForNextLevel() end, 1)))
+		check("点睛重生自带初始1次晋升且免维护", u:GetProperty("HSA_FREE") == 1 and hasPromo,
+			"HSA_FREE=" .. tostring(u:GetProperty("HSA_FREE")) .. " promo=" .. tostring(hasPromo))
+		local cost0, cost1 = Num(BP("HSAT_RESPAWN_COST0")), UnitCost()
+		if cost0 > 0 and cost1 then check("点睛重生不计入已生产单位造价递增", cost1 == cost0, cost0 .. " -> " .. cost1) end
+		ctx.tagSeq = Request("HSAT_TagRespawn", { UnitID = u:GetID() })
+		WaitFor(function() return Acked(ctx.tagSeq) end, 150, "标记重生单位")
+	end)
+	local function cleanup(aborted, retry)
+		Request("HSAT_DJCleanup", { Done = retry and 0 or 1 })
 	end
 	return steps, cleanup
 end
@@ -814,11 +983,10 @@ local function SumProp(plot, prefix) local n = 0; for _, y in ipairs(YIELDS) do 
 -- 与原 mod UpdateCityYields 相同的落款发放：按城市汇总四分位/十分位后取整
 local function SignoffPayout(city)
 	local turn = Game.GetCurrentGameTurn()
-	local bonus, q, t = 0, {}, {}
+	local q, t = {}, {}
 	for _, p in ipairs(Plots(city)) do
 		local w = S(function() return HSAWonderYields.WonderAt(p, city) end)
 		if w and w >= 0 and HSAWonderYields.IsCompletedWonder(p, w, city) and p:GetProperty("HSA_SIGNOFF_WONDER") == w then
-			bonus = bonus + Num(p:GetProperty("HSA_SIGNOFF_YIELDS"))
 			for _, y in ipairs(YIELDS) do
 				t[y.index] = (t[y.index] or 0) + Num(p:GetProperty("HSA_FINISHED_TY_" .. y.index))
 				q[y.index] = (q[y.index] or 0) + 2 * Num(p:GetProperty("HSA_SIGNOFF_HY_" .. y.index))
@@ -827,7 +995,7 @@ local function SignoffPayout(city)
 	end
 	local out = {}
 	for _, y in ipairs(YIELDS) do
-		out[y.index] = bonus + math.floor(((q[y.index] or 0) + turn % 4) / 4) + math.floor(((t[y.index] or 0) + turn % 10) / 10)
+		out[y.index] = math.floor(((q[y.index] or 0) + turn % 4) / 4) + math.floor(((t[y.index] or 0) + turn % 10) / 10)
 	end
 	return out
 end
@@ -842,7 +1010,9 @@ local function Snapshot(city, site)
 	local w = S(function() return HSAWonderYields.WonderAt(p, city) end)
 	local tyBy = {}
 	for _, y in ipairs(YIELDS) do tyBy[y.index] = Num(p:GetProperty("HSA_FINISHED_TY_" .. y.index)) end
+	local cp = Map.GetPlot(city:GetX(), city:GetY())
 	return {
+		conv = Num(cp and cp:GetProperty("HSA_CONV_PART")),   -- 壤流不息：本城科技 10% 转粮/金/锤，取整前
 		hy = SumProp(p, "HSA_SIGNOFF_HY_"), ty = SumProp(p, "HSA_FINISHED_TY_"), rolls = Num(p:GetProperty("HSA_FINISHED_ROLLS")),
 		sy = Num(p:GetProperty("HSA_SIGNOFF_YIELDS")), credit = Num(city:GetProperty("HSA_SIGNOFF_PRODUCTION")),
 		bits = CityBits(city), pay = SignoffPayout(city), complete = w ~= nil and HSAWonderYields.IsCompletedWonder(p, w, city),
@@ -1005,7 +1175,7 @@ local function E12Steps()
 		local prog = q():GetBuildingProgress(row.Index)
 		ctx.cost = Num(ctx.costG)
 		ctx.remaining = ctx.cost - prog
-		ctx.per = NetCost(ctx.cost, city, row) * 6.25 / 100
+		ctx.per = NetCost(ctx.cost, city, row) * 7.5 / 100
 		if ctx.remaining > 0 then
 			ctx.needed = math.max(1, math.ceil((ctx.remaining - 0.5) / ctx.per - 1e-9))
 			ctx.K = ctx.needed + 3
@@ -1031,14 +1201,13 @@ local function E12Steps()
 			local after = Snapshot(city, site)
 			check("落款后墨魉隐退", MyUnit(ctx.uid) == nil and not MoliangIDs()[ctx.uid], "单位#" .. tostring(ctx.uid))
 			check("溢出 3 次 -> 3 份 +0.5", after.hy - ctx.before.hy == 3, after.hy - ctx.before.hy)
+			check("施工中落款不增加六项固定产出", after.sy == ctx.before.sy, after.sy - ctx.before.sy)
 			local refund
 			if ctx.remaining > 0 then
 				local doneNow = after.complete or q():GetBuildingProgress(row.Index) >= ctx.cost or S(function() return city:GetBuildings():HasBuilding(row.Index) end, false)
 				check("落款补足造价", doneNow, "进度 " .. tostring(S(function() return q():GetBuildingProgress(row.Index) end)) .. "/" .. ctx.cost)
-				check("落款完成奇观 -> 六项各 +1 标记", after.sy == 1, after.sy)
 				refund = math.max(0, math.floor(ctx.per * ctx.needed + 0.5) - ctx.remaining) + math.floor(ctx.cost * 3 / 100 + 0.5)
 			else
-				check("已付清待建成：不标记六项 +1", after.sy == ctx.before.sy, after.sy)
 				refund = math.floor(ctx.cost * 3 / 100 + 0.5)
 			end
 			credit = after.credit - ctx.before.credit
@@ -1049,11 +1218,18 @@ local function E12Steps()
 					if y.key ~= "FOOD" and y.key ~= "PRODUCTION" then
 						local kept = Num(p:GetProperty("HSA_WRET_" .. y.index))
 						local want = (after.pay[y.index] - ctx.before.pay[y.index]) + kept
+						local note = ""
+						if y.key == "GOLD" then
+							-- 2026-12-02：奇观建成让本城科技 +2%，10% 转化的金取整后可能多 1（实测 GOLD +3 应 +2）
+							local dc = math.floor(after.conv + 0.5) - math.floor(ctx.before.conv + 0.5)
+							want = want + dc
+							note = string.format("（科技转金 %.2f -> %.2f，取整差 %d）", ctx.before.conv, after.conv, dc)
+						end
 						local got = after.bits[y.index] - ctx.before.bits[y.index]
-						if got ~= want then diff[#diff + 1] = y.key .. " +" .. got .. " 应 +" .. want end
+						if got ~= want then diff[#diff + 1] = y.key .. " +" .. got .. " 应 +" .. want .. note end
 					end
 				end
-				check("落款当场使城市脚本收益按公式增加（金/科/文/信，含六项+1）", #diff == 0, table.concat(diff, "; "))
+				check("落款当场的城市脚本收益与溢出、地块继承之和一致（金/科/文/信）", #diff == 0, table.concat(diff, "; "))
 			else
 				skip("落款当场的城市收益", "奇观要到回合结束才建成，收益改由「已完工落款」核对")
 			end
@@ -1194,6 +1370,7 @@ local function OnTurnBegin()
 		if not Events.PlayerTurnActivated then RunGroup("专业区域惩罚", EvaluateDistrict) end
 		if setup and turn >= setup + 1 and not queued.buy then QueueSuite("buy", "墨魉造价", PurchaseSteps) end
 		if setup and turn >= setup + 2 and BP("HSAT_ATTACK_DONE") == nil and not queued.attack then QueueSuite("attack", "攻击机制", AttackSteps) end
+		if setup and turn >= setup + 2 and BP("HSAT_DJ_DONE") == nil and not queued.dj then QueueSuite("dj", "点睛重生", DianjingSteps) end
 		local okW, wcity = pcall(WonderInProduction)
 		if not okW then cur = "加速与施工中落款"; check("查找在建奇观", false, tostring(wcity)) end
 		if setup and BP("HSAT_E12_DONE") == nil and not queued.e12 and okW and wcity then QueueSuite("e12", "加速与施工中落款", E12Steps) end

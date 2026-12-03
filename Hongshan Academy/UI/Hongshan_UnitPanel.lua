@@ -37,7 +37,7 @@ local function ModParameter(name, default)
 end
 local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
 -- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
-local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 6.25, 1
+local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 7.5, 1
 
 local function NetWonderCost(base, city, row)
     local cfg = PlayerConfigurations[city:GetOwner()]
@@ -170,7 +170,7 @@ local function SignoffState(unit)
             -- paid in full, the game finishes it when the turn ends: every charge overflows
             table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PAID"))
         else
-            -- 6.25% of the cost per charge, as many charges as the wonder still needs
+            -- 7.5% of the cost per charge, as many charges as the wonder still needs
             local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
             spent = math.min(charges, needed)
             local amount = math.floor(per * spent + 0.5)
@@ -234,6 +234,17 @@ if originalStats then
                                 if arg.ModifierId == "HSA_MOLIANG_ERA_CS_" .. era and arg.Name == "Amount" then
                                     strength = strength + tonumber(arg.Value)
                                     break
+                                end
+                            end
+                        else
+                            local growth = name:match("^ABILITY_HONGSHAN_MOLIANG_GROWTH_(%d+)$")
+                            if growth then
+                                local args = GameInfo.ModifierArguments
+                                for arg in args() do
+                                    if arg.ModifierId == "HSA_MOLIANG_GROWTH_CS_" .. growth and arg.Name == "Amount" then
+                                        strength = strength + tonumber(arg.Value)
+                                        break
+                                    end
                                 end
                             end
                         end

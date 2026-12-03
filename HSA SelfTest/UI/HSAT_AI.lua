@@ -1,4 +1,4 @@
--- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-3
+-- 宏山科学院 自检 · 祀作为 AI（仅测试用）  selftest-ai-4
 -- 输出以 "HSATEST: [UI]" 开头写入 Lua.log；组名带「AI·」前缀，与 HSAT_UI 的组区分。
 --   AI·外交文本   祀的外交 key（数量见日志）都有译文且格式正常；宣战两条没写反；命名模式与原版领袖对照
 --   AI·宣战倾向   Hongshan_AI_War.sql 的三张表是否写进数据库
@@ -9,7 +9,7 @@
 --                 累计加速次数、完工落款 / 闲置落款次数、连续闲置回合（只记 INFO，AI 何时用由局势决定）
 -- 与 HSAT_UI 互不依赖：不读看板、不发 EXECUTE_SCRIPT。无论玩家扮演谁都会跑。
 
-local VERSION = "selftest-ai-3"
+local VERSION = "selftest-ai-4"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: [UI] " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -182,8 +182,9 @@ local function DiploChecks()
 			local k = DiploKey(d[1], b.LeaderType, d[2])
 			if Locale.Lookup(k) ~= k then n = n + 1; sample = sample or k end
 		end
-		-- 原版领袖都没单独写、但有通用版 _ANY_<选项> 时，说明引擎确实会查这条语句，祀的专属 key 照常生效
-		local generic = "LOC_DIPLO_" .. d[1] .. "_ANY_" .. d[2]
+		-- 原版通用键可把领袖位置写成 LEADER_ANY 或 ANY。
+		local generic = DiploKey(d[1], "LEADER_ANY", d[2])
+		if Locale.Lookup(generic) == generic then generic = DiploKey(d[1], "ANY", d[2]) end
 		if n == 0 and Locale.Lookup(generic) ~= generic then
 			log("INFO 命名模式 " .. d[1] .. "/" .. d[2] .. " 原版领袖没有单独写，但有通用版 " .. generic .. "，祀的专属 key 应可生效")
 		elseif n == 0 then warn("命名模式 LOC_DIPLO_" .. d[1] .. "_<领袖>_" .. d[2], "没有任何原版领袖用这个格式，也没有通用版，引擎可能不读，需进外交界面实测")
@@ -251,18 +252,16 @@ local function AgendaChecks()
 
 	check("Traits 有 " .. AGENDA_TRAIT, Row("Traits", AGENDA_TRAIT) ~= nil)
 	local tm = Rows("TraitModifiers", function(r) return r.TraitType == AGENDA_TRAIT end) or {}
-	local missing, noText = {}, {}
+	local missing, noText, descriptions = {}, {}, {}
+	local arguments = Rows("ModifierArguments", function(row) return row.Name == "SimpleModifierDescription" end) or {}
+	for _, row in ipairs(arguments) do descriptions[row.ModifierId] = row.Value end
 	for _, r in ipairs(tm) do
 		if Row("Modifiers", r.ModifierId) == nil then missing[#missing + 1] = r.ModifierId end
-		local ms = Rows("ModifierStrings", function(x) return x.ModifierId == r.ModifierId end)
-		if ms then
-			local ok = false
-			for _, x in ipairs(ms) do if Translated(x.Text) then ok = true end end
-			if not ok then noText[#noText + 1] = r.ModifierId end
-		end
+		local key = descriptions[r.ModifierId]
+		if not key or not Translated(key) then noText[#noText + 1] = r.ModifierId end
 	end
 	check("议程特性挂了修正器且都存在", #tm > 0 and #missing == 0, #tm .. " 个，缺 [" .. table.concat(missing, ",") .. "]")
-	if #noText > 0 then warn("议程修正器没有可用的外交提示文本", table.concat(noText, ",")) end
+	check("议程修正器的外交提示均有译文", #tm > 0 and #noText == 0, table.concat(noText, ","))
 end
 
 -- 4. 领袖登场 ----------------------------------------------------------------
@@ -332,14 +331,22 @@ local function ActionSnapshot()
 		check("AI 祀第 10 回合前已建城", cities > 0, "回合 " .. t .. " 城市 " .. cities)
 	end
 	local ut = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"]
-	local charges = {}
+	local charges, ready = {}, 0
 	if ut then
 		for _, u in p:GetUnits():Members() do
-			if S(function() return u:GetUnitType() end) == ut.Index then charges[#charges + 1] = Num(u:GetProperty("HSA_CHARGES")) end
+			if S(function() return u:GetUnitType() end) == ut.Index then
+				local count = Num(u:GetProperty("HSA_CHARGES"))
+				charges[#charges + 1] = count
+				if count > 0 and u:GetProperty("HSA_SIGNOFF_USED") ~= 1 then
+					local owner = S(function() return Map.GetPlot(u:GetX(), u:GetY()):GetOwner() end)
+					if owner == siAI then ready = ready + 1 end
+				end
+			end
 		end
 	end
 	local function P(k) return Num(S(function() return p:GetProperty(k) end)) end
 	log("INFO 回合 " .. t .. " AI 祀城市 " .. cities .. "，墨魉 " .. #charges .. " 个（次数 " .. (#charges > 0 and table.concat(charges, ",") or "-")
+		.. "，境内可落款 " .. ready .. " 个"
 		.. "），累计加速 " .. P("HSA_AI_RUSH_CHARGES") .. " 次，完工落款 " .. P("HSA_AI_SIGNOFFS_FINISH") .. " 次，闲置落款 "
 		.. P("HSA_AI_SIGNOFFS_IDLE") .. " 次，连续闲置 " .. P("HSA_AI_IDLE_TURNS") .. " 回合")
 end

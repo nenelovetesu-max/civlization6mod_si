@@ -6,16 +6,14 @@
 --   1. City yields, worked out every turn and written as binary "bit"
 --      properties on the city-centre plot (Hongshan_Civ_LuaYields.sql turns
 --      them into real yields):
---        壤流不息  food / production = 10% of the city's science;
+--        壤流不息  food / gold / production = 10% of the city's science;
 --        山河为墨  world wonders next to a natural wonder, or on a tile that had
 --                  extra yields, also give what the tile gave when it was empty
 --                  (plot properties HSA_S_* / HSA_SB_*, recorded every turn on our
 --                  empty tiles); 落款 rewards on the wonder tile; the old
 --                  natural-wonder appeal bits (HSA_NWAPPEAL) are kept at zero;
---        缘缘庄    production = 25% of base appeal housing, rounded per completed
---                  缘缘庄 (minimum 1). After Urbanization: +0.1 of every yield per citizen per
---                  improved luxury type, +5% growth per improved resource type with
---                  Feudalism (HSA_GROW bits), both x2 in the capital;
+--        缘缘庄    production = 25% of base appeal housing, minimum 1 per completed
+--                  缘缘庄;
 --        烟火生缘  while it runs: food = 40% of the city's production.
 --   2. 山河为墨  first world wonder discount, one Eureka and one Inspiration per
 --                finished wonder (the wonder's own era first), +3 era score the first
@@ -24,11 +22,12 @@
 --                Hongshan_Leader_WonderTwice_*.sql; wonders cost 20% less through a
 --                one-time construction credit.)
 --   3. 墨魉      the starting Warrior becomes a 墨魉; starting promotion; build
---                charges: 1 of its own, then 研墨 3 (+2 with the Pyramids), 起笔 2,
---                写意 3, 自在 / 涤尘 / 逍遥 1 each, 点睛 1 + 2 per era (unit property
---                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; 点睛 era strength
+--                charges: 1 of its own, then 研墨 3 (+2 with the Pyramids), 起笔 3,
+--                写意 3, 自在 / 涤尘 / 逍遥 1 each, 点睛 2 per era (unit property
+--                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; hidden inherent
+--                era growth (+2 per era after Ancient), 点睛 era strength and death respawn
 --                (abilities); Qin-style wonder speed-up (5% per charge) and 落款
---                (6.25% per charge, independent overflow rewards): the
+--                (7.5% per charge, independent overflow rewards): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
 --                start (AIRush). A corps / army keeps the charges of both units (the
@@ -59,12 +58,12 @@ local CIV_TYPE = "CIVILIZATION_HONGSHAN_ACADEMY"
 -- tunables (bit counts must match the SQL files) -----------------------
 local Y_BITS             = 20   -- Hongshan_Civ_LuaYields.sql
 local HOUSE_BITS         = 6    -- Hongshan_District_Housing.sql
-local GROW_BITS          = 5    -- Hongshan_District_Growth.sql (one unit = 5% growth)
+local GROW_BITS          = 5    -- clear retired resource-growth properties from older saves
 local DT_BITS            = 5    -- Hongshan_Leader_NWDistrictTiles.sql
 local NWAPP_BITS         = 2    -- Hongshan_Leader_NWAppeal.sql
 local MAX_ERA_LEVEL      = 9    -- ABILITY_HONGSHAN_MOLIANG_ERA_1..9
-local CONVERSION_PCT     = 10   -- food and production = 10% of science
-local RESOURCE_PER_POP   = 0.1  -- 缘缘庄: per citizen, per improved luxury type
+local MAX_GROWTH_LEVEL   = 8    -- ABILITY_HONGSHAN_MOLIANG_GROWTH_1..8
+local CONVERSION_PCT     = 10   -- food, gold and production = 10% of science
 -- one charge = 5% of the wonder's cost. A mod's own GlobalParameters row is read
 -- from GameInfo: the GlobalParameters.NAME shortcut only holds the base game's values.
 local function ModParameter(name, default)
@@ -87,7 +86,7 @@ local PROJECT_FOOD_PCT   = 40   -- 烟火生缘: food per turn = 40% of the city
 -- 墨魉 build charges: every unit has BASE_CHARGES; each promotion adds its own amount
 -- once; 点睛 adds CHARGES_PER_ERA per era since the Ancient era (eras already passed too)
 local BASE_CHARGES       = 1
-local PROMO_CHARGES      = { YANMO = 3, QIBI = 2, BAIMIAO = 3, ZIZAI = 1, DICHEN = 1, XIAOYAO = 1, DIANJING = 1 }
+local PROMO_CHARGES      = { YANMO = 3, QIBI = 3, BAIMIAO = 3, ZIZAI = 1, DICHEN = 1, XIAOYAO = 1, DIANJING = 0 }
 local CHARGES_PER_ERA    = 2
 local AI_CHARGES_PER_TURN = 4   -- AI: charges each 墨魉 may spend at the start of its turn
 local AI_IDLE_SIGNOFF_TURNS = 3 -- AI: turn starts in a row with no world wonder under construction (at peace) before idle 墨魉 sign off
@@ -95,7 +94,7 @@ local AI_IDLE_SIGNOFF_TURNS = 3 -- AI: turn starts in a row with no world wonder
 -- Each overflow charge adds a random standard yield: +0.5 a turn on a wonder still being
 -- built, a fixed +0.2 (two tenths, FINISHED_TENTHS) on a wonder that already stands.
 -- v0.6.32-fix16: Sign Off no longer grants Great Person points.
-local SIGNOFF_PCT        = 6.25
+local SIGNOFF_PCT        = 7.5
 local SIGNOFF_REFUND_PCT = 1
 local SIGNOFF_GP_BITS    = 24   -- twentieth-point bits in Hongshan_Leader_WonderTwice_GreatPeople.sql
 local FINISHED_TENTHS    = 2
@@ -124,12 +123,11 @@ local PYRAMIDS      = RowIndex("Buildings", "BUILDING_PYRAMIDS")
 local DISTRICT_YYZ  = RowIndex("Districts", "DISTRICT_HONGSHAN_YUANYUAN")
 local CITY_CENTER   = RowIndex("Districts", "DISTRICT_CITY_CENTER")
 local WONDER_DIST   = RowIndex("Districts", "DISTRICT_WONDER")
-local FEUDALISM = RowIndex("Civics", "CIVIC_FEUDALISM")
-local URBANIZATION  = RowIndex("Civics", "CIVIC_URBANIZATION")
 local YIELD_CULTURE = RowIndex("Yields", "YIELD_CULTURE")
 local PROJECT_FW    = RowIndex("Projects", "PROJECT_HONGSHAN_FIREWORKS")
 local YIELD_SCIENCE = RowIndex("Yields", "YIELD_SCIENCE")
 local YIELD_FOOD    = RowIndex("Yields", "YIELD_FOOD")
+local YIELD_GOLD    = RowIndex("Yields", "YIELD_GOLD")
 local YIELD_PROD    = RowIndex("Yields", "YIELD_PRODUCTION")
 
 local YIELD_LIST = {}            -- { index, prefix }
@@ -186,17 +184,6 @@ for row in GameInfo.Boosts() do
 	end
 end
 
-local IS_LUXURY, nLuxuries = {}, 0
-local IS_STRATEGIC = {}           -- resource index -> hash
-for row in GameInfo.Resources() do
-	if row.ResourceClassType == "RESOURCECLASS_LUXURY" then
-		IS_LUXURY[row.Index] = true
-		nLuxuries = nLuxuries + 1
-	elseif row.ResourceClassType == "RESOURCECLASS_STRATEGIC" then
-		IS_STRATEGIC[row.Index] = row.Hash
-	end
-end
-
 -- 山河为墨: the yields natural wonders give to the tiles next to them
 local NW_ADJ_YIELD = {}          -- feature index -> { yield index -> amount }
 pcall(function()
@@ -226,17 +213,6 @@ for row in GameInfo.Feature_YieldChanges() do
 end
 for row in GameInfo.Resource_YieldChanges() do
 	AddYieldRow(RESOURCE_YIELD, RowIndex("Resources", row.ResourceType), row.YieldType, row.YieldChange)
-end
-
--- which improvement improves which resource
-local IMPROVES = {}
-for row in GameInfo.Improvement_ValidResources() do
-	local i = RowIndex("Improvements", row.ImprovementType)
-	local r = RowIndex("Resources", row.ResourceType)
-	if i ~= nil and r ~= nil then
-		if IMPROVES[i] == nil then IMPROVES[i] = {} end
-		IMPROVES[i][r] = true
-	end
 end
 
 -- small helpers ----------------------------------------------------------
@@ -302,13 +278,6 @@ local function CurrentEra()
 	return e
 end
 
-local function IsCapitalCity(pPlayer, pCity)
-	local ok, isCap = pcall(function() return pCity:IsCapital() end)
-	if ok and isCap ~= nil then return isCap end
-	local pCap = SafeCall(function() return pPlayer:GetCities():GetCapitalCity() end, nil)
-	return pCap ~= nil and pCap:GetID() == pCity:GetID()
-end
-
 local function OwnedPlots(pCity)
 	local list = {}
 	local ok, plots = pcall(function() return pCity:GetOwnedPlots() end)
@@ -361,16 +330,6 @@ local function DistrictsOf(pCity)
 	return list
 end
 
-local function CityHasYYZ(pCity)
-	if DISTRICT_YYZ == nil then return false end
-	for _, pDistrict in ipairs(DistrictsOf(pCity)) do
-		if pDistrict:GetType() == DISTRICT_YYZ and IsDistrictComplete(pDistrict) then
-			return true
-		end
-	end
-	return false
-end
-
 local function FloatText(x, y, amount)
 	pcall(function()
 		Game.AddWorldViewText(0, Locale.Lookup("LOC_HSA_FLOAT_RUSH", amount), x, y, 0)
@@ -389,40 +348,9 @@ local function BaseTileYield(plot, y)
 	return v
 end
 
-local function IsPillaged(plot)
-	local ok, p = pcall(function() return plot:IsImprovementPillaged() end)
-	return ok and p == true
-end
-
 local function IsDistrictPillaged(pDistrict)
 	local ok, p = pcall(function() return pDistrict:IsPillaged() end)
 	return ok and p == true
-end
-
--- 缘缘庄: kinds of strategic resource the city extracts (a visible resource on one of its
--- tiles with an unpillaged improvement that works it)
-local function ExtractedResource(player, plot)
-	local resource = plot:GetResourceType()
-	local improvement = plot:GetImprovementType()
-	if resource == nil or resource < 0 or improvement == nil or improvement < 0 or IsPillaged(plot) then return nil end
-	local resources = player and player:GetResources()
-	if resources and resources.IsResourceExtractableAt then
-		if resources:IsResourceExtractableAt(plot) then return resource end
-		return nil
-	end
-	local info = GameInfo.Resources[resource]
-	if info and resources and resources.IsResourceVisible and not resources:IsResourceVisible(info.Hash) then return nil end
-	if IMPROVES[improvement] and IMPROVES[improvement][resource] then return resource end
-end
-
-local function StrategicTypes(pCity, owned)
-	local pPlayer = Players[SafeCall(function() return pCity:GetOwner() end, -1)]
-	local seen, n = {}, 0
-	for _, p in ipairs(owned) do
-		local r = ExtractedResource(pPlayer, p)
-		if r and IS_STRATEGIC[r] and not seen[r] then seen[r] = true; n = n + 1 end
-	end
-	return n
 end
 
 local function AddTo(extra, y, v)
@@ -631,33 +559,25 @@ local function UpdateCityYields(pPlayer, pCity)
 	if not pPlayer or not pCity then return end
 	local plot = CityPlot(pCity)
 	if plot == nil then return end
-	local isCapital = IsCapitalCity(pPlayer, pCity)
 	-- quarters: amounts kept in quarter points and paid out over four turns (the four turns
 	-- add up to the exact amount); Sign Off halves count as two quarters each
 	local extra, quarters, tenths = {}, {}, {}
 	for _, y in ipairs(YIELD_LIST) do extra[y[1]] = 0 end
 
-	-- 壤流不息: 10% of the city's science as food and production
+	-- 壤流不息: 10% of the city's science as food, gold and production
 	if YIELD_SCIENCE ~= nil then
 		local science = SafeCall(function() return pCity:GetYield(YIELD_SCIENCE) end, 0)
 		local part = science * CONVERSION_PCT / 100
 		AddTo(extra, YIELD_FOOD, part)
+		AddTo(extra, YIELD_GOLD, part)
 		AddTo(extra, YIELD_PROD, part)
+		-- the amount used this time, before rounding: lets the self-test tell a science change
+		-- (a finished wonder adds +2%) from a wrong payout (2026-12-02)
+		SetProp(plot, "HSA_CONV_PART", part)
 	end
 
-	local hasYYZ = CityHasYYZ(pCity)
-	local growthUnlocked = hasYYZ and FEUDALISM ~= nil
-		and SafeCall(function() return pPlayer:GetCulture():HasCivic(FEUDALISM) end, false) == true
-	local urbanized = hasYYZ and URBANIZATION ~= nil
-		and SafeCall(function() return pPlayer:GetCulture():HasCivic(URBANIZATION) end, false) == true
-	local resSeen, resTypes, luxTypes = {}, 0, 0
-	local nwSeen, nwCount = {}, 0
 	local sites = CityWonderSites(pCity)
 	for _, p in ipairs(OwnedPlots(pCity)) do
-		if p:IsNaturalWonder() then
-			local f = p:GetFeatureType()
-			if f ~= nil and not nwSeen[f] then nwSeen[f] = true; nwCount = nwCount + 1 end
-		end
 		local w = WonderOnPlot(p, pCity, sites)
 		-- finished: the tile says so or the city has the wonder (the tile flag alone is not reliable)
 		local completedWonder = IsCompletedWonder(p, w, pCity)
@@ -675,8 +595,6 @@ local function UpdateCityYields(pPlayer, pCity)
 		end
 		if completedWonder then
 			if p:GetProperty("HSA_SIGNOFF_WONDER") == w then
-				local bonus = p:GetProperty("HSA_SIGNOFF_YIELDS") or 0
-				for _, y in ipairs(YIELD_LIST) do AddTo(extra, y[1], bonus) end
 				local randomYield = p:GetProperty("HSA_SIGNOFF_BONUS_YIELD")
 				if randomYield ~= nil then
 					AddTo(extra, randomYield, p:GetProperty("HSA_SIGNOFF_BONUS_AMOUNT") or 0)
@@ -690,26 +608,9 @@ local function UpdateCityYields(pPlayer, pCity)
 				end
 			end
 		end
-		if growthUnlocked or urbanized then
-			local resource = ExtractedResource(pPlayer, p)
-			if resource and not resSeen[resource] then
-				resSeen[resource] = true
-				resTypes = resTypes + 1
-				if IS_LUXURY[resource] then luxTypes = luxTypes + 1 end
-			end
-		end
 	end
 
-	-- 缘缘庄: growth with Feudalism, luxury yields with Urbanization. Both double in the capital.
-	local grow = growthUnlocked and resTypes or 0
-	if urbanized and luxTypes > 0 then
-		local pop = SafeCall(function() return pCity:GetPopulation() end, 0)
-		local each = RESOURCE_PER_POP * pop * luxTypes
-		if isCapital then each = each * 2 end
-		for _, y in ipairs(YIELD_LIST) do AddTo(extra, y[1], each) end
-	end
-	if isCapital then grow = grow * 2 end
-	SetBits(plot, "HSA_GROW", grow, GROW_BITS)
+	SetBits(plot, "HSA_GROW", 0, GROW_BITS)
 
 	-- 山河为墨: the natural-wonder appeal bonus was removed (2026-11-29). Write zero so
 	-- saves from older versions lose the bits they already carry.
@@ -722,9 +623,7 @@ local function UpdateCityYields(pPlayer, pCity)
 	end
 
 	-- Each completed Manor contributes an integer every turn.
-	if hasYYZ and YIELD_PROD ~= nil then
-		AddTo(extra, YIELD_PROD, YuanyuanProduction(pCity))
-	end
+	if YIELD_PROD ~= nil then AddTo(extra, YIELD_PROD, YuanyuanProduction(pCity)) end
 	local turn = Game.GetCurrentGameTurn()
 	local phase4 = turn % 4
 	for _, y in ipairs(YIELD_LIST) do
@@ -1004,7 +903,7 @@ local CHARGE_KEYS = { "BASE", "YANMO", "QIBI", "BAIMIAO", "ZIZAI", "DICHEN", "XI
 	"PYRAMIDS", "ERAS", "ERA_CHARGES" }
 local PROMO_KEYS = { "YANMO", "QIBI", "BAIMIAO", "ZIZAI", "DICHEN", "XIAOYAO", "DIANJING" }
 local moliangCache = {}           -- player -> unit ID -> snapshot
-local formationGone = {}          -- player -> { { snap = snapshot, seq = n }, ... } units gone since
+local formationGone = {}          -- player -> { { id = unitID, snap = snapshot, seq = n }, ... }
 local reconciling = {}
 local goneSeq = 0
 local ReconcileFormations         -- defined after SyncMoliang
@@ -1022,14 +921,23 @@ local function IsGoneUnit(unit)
 	return unit == nil or not IsMoliang(unit) or SafeCall(function() return unit:IsDelayedDeath() end, false) == true
 end
 
-local function Snapshot(unit, formation)
+local function UnitPlot(x, y)
+	if type(x) ~= "number" or type(y) ~= "number" or x < 0 or y < 0 then return nil end
+	local plot = SafeCall(function() return Map.GetPlot(x, y) end)
+	if plot and plot:GetX() == x and plot:GetY() == y then return plot end
+end
+
+local function Snapshot(unit, formation, previous)
+	local x, y = unit:GetX(), unit:GetY()
+	-- The engine can invalidate a unit's coordinates before reporting its death.
+	if not UnitPlot(x, y) and previous then x, y = previous.x, previous.y end
 	local credits, promos = {}, {}
 	for _, key in ipairs(CHARGE_KEYS) do credits[key] = unit:GetProperty("HSA_G_" .. key) end
 	for _, key in ipairs(PROMO_KEYS) do promos[key] = HasPromo(unit, key) end
 	return {
 		charges = unit:GetProperty("HSA_CHARGES") or 0, credits = credits, promos = promos,
 		free = unit:GetProperty("HSA_FREE") == 1, freeTurn = unit:GetProperty("HSA_FREE_TURN"), formation = formation,
-		x = unit:GetX(), y = unit:GetY(),
+		x = x, y = y,
 	}
 end
 
@@ -1050,7 +958,7 @@ local function CacheMoliang(unit, settled)
 			formation = old.formation
 		end
 	end
-	cache[unit:GetID()] = Snapshot(unit, formation)
+	cache[unit:GetID()] = Snapshot(unit, formation, old)
 end
 
 -- the unit is a corps / army not yet matched with the unit(s) it took in
@@ -1079,16 +987,41 @@ end
 -- on a free tile next to it. It carries HSA_FREE: its maintenance is paid back every turn
 -- (RefundFreeMaintenance). The game's cost for the next 墨魉 counts only 墨魉 the player trained
 -- or bought; the log shows it before and after. Returns the new unit, or nil.
-local function CreateMoliang(pPlayer, x, y, reason)
+local function PlotHasUnit(x, y)
+	local plot = Map.GetPlot(x, y)
+	if plot == nil then return true end
+	local ok, units = pcall(function() return Map.GetUnitsAt(plot) end)
+	if ok and units ~= nil then
+		for u in units:Units() do
+			if u ~= nil and SafeCall(function() return u:IsDelayedDeath() end, false) ~= true then return true end
+		end
+	end
+	local list = SafeCall(function() return Units.GetUnitsInPlot(plot) end, nil)
+	if type(list) == "table" then
+		for _, u in ipairs(list) do
+			if u ~= nil and SafeCall(function() return u:IsDelayedDeath() end, false) ~= true then return true end
+		end
+	end
+	return false
+end
+
+local function CreateMoliang(pPlayer, x, y, reason, preferExact)
 	if UNIT_MOLIANG == nil then return nil end
 	local playerID = pPlayer:GetID()
 	local before = MoliangIDs(pPlayer)
 	local costBefore = MoliangCost(pPlayer)
-	local tries = {
-		function() UnitManager.InitUnitValidAdjacentHex(playerID, "UNIT_HONGSHAN_MOLIANG", x, y, 1) end,
-		function() UnitManager.InitUnit(playerID, "UNIT_HONGSHAN_MOLIANG", x, y) end,
-		function() pPlayer:GetUnits():Create(UNIT_MOLIANG, x, y) end,
-	}
+	local plot = UnitPlot(x, y)
+	if plot == nil then return nil end
+	local canExact = preferExact and not plot:IsWater() and not plot:IsMountain()
+		and not plot:IsNaturalWonder() and not PlotHasUnit(x, y)
+	local function InitExact() UnitManager.InitUnit(playerID, "UNIT_HONGSHAN_MOLIANG", x, y) end
+	local function InitNearby() UnitManager.InitUnitValidAdjacentHex(playerID, "UNIT_HONGSHAN_MOLIANG", x, y, 1) end
+	local function CreateExact() pPlayer:GetUnits():Create(UNIT_MOLIANG, x, y) end
+	local tries = { InitNearby, InitExact, CreateExact }
+	if preferExact then
+		-- A melee attacker can occupy the tile where a defending 墨魉 died.
+		tries = canExact and { InitExact, CreateExact, InitNearby } or { InitNearby }
+	end
 	for _, fn in ipairs(tries) do
 		pcall(fn)
 		for _, pUnit in pPlayer:GetUnits():Members() do
@@ -1210,7 +1143,9 @@ local function SyncMoliang(pUnit)
 			pUnit:SetProperty("HSA_G_PYRAMIDS", bonus)
 		end
 	end
-	local era = CurrentEra() + 1
+	local eraIndex = CurrentEra()
+	local era = eraIndex + 1
+	local growthLevel = math.min(eraIndex, MAX_GROWTH_LEVEL)
 	local level = 0
 	if HasPromo(pUnit, "DIANJING") then
 		-- charges given for eras so far; v0.5.7 and earlier gave 1 per era (HSA_G_ERAS)
@@ -1227,6 +1162,9 @@ local function SyncMoliang(pUnit)
 	if gained > 0 then
 		pUnit:SetProperty("HSA_CHARGES", charges + gained)
 		Log("Moliang " .. pUnit:GetID() .. ": +" .. gained .. " build charge(s), now " .. (charges + gained))
+	end
+	for k = 1, MAX_GROWTH_LEVEL do
+		SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_GROWTH_" .. k, k == growthLevel)
 	end
 	for k = 1, MAX_ERA_LEVEL do
 		SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_ERA_" .. k, k == level)
@@ -1342,7 +1280,7 @@ ReconcileFormations = function(playerID, settleAll)
 			if IsGoneUnit(units:FindID(id)) then
 				cache[id] = nil
 				goneSeq = goneSeq + 1
-				table.insert(gone, { snap = snap, seq = goneSeq })
+				table.insert(gone, { id = id, snap = snap, seq = goneSeq })
 			end
 		end
 		for id, snap in pairs(cache) do
@@ -1361,7 +1299,7 @@ ReconcileFormations = function(playerID, settleAll)
 					Log("Moliang " .. id .. " is a corps / army now, but the Moliang it took in was not found")
 					snap.formation = now
 				end
-				if merged[id] then cache[id] = Snapshot(unit, snap.formation) end
+				if merged[id] then cache[id] = Snapshot(unit, snap.formation, snap) end
 			end
 		end
 		if settleAll then formationGone[playerID] = {} end
@@ -1701,7 +1639,6 @@ local function SettleSignoff(s)
     local credit = s.credit + math.floor(s.cost * s.overflow * SIGNOFF_REFUND_PCT / 100 + 0.5)
 
     plot:SetProperty("HSA_SIGNOFF_WONDER", row.Index)
-    if s.completedNow then plot:SetProperty("HSA_SIGNOFF_YIELDS", 1) end
     city:SetProperty("HSA_RUSH_REVISION", s.revision + 1)
     if credit > 0 then
         city:SetProperty("HSA_SIGNOFF_PRODUCTION", (city:GetProperty("HSA_SIGNOFF_PRODUCTION") or 0) + credit)
@@ -1731,8 +1668,7 @@ end
 -- Charges left after the wonder is complete (all of them on a finished wonder) overflow:
 -- each adds +0.5 a turn to a random standard yield, or a fixed +0.2 (FINISHED_TENTHS) on a
 -- wonder that already stood before the Sign Off, and each banks SIGNOFF_REFUND_PCT% of the
--- cost as Production. No Great Person points (v0.6.32-fix16). Completing the wonder
--- this way adds +1 to all six yields of the wonder.
+-- cost as Production. No Great Person points (v0.6.32-fix16).
 local function OnSignoffRequest(playerID, params)
     if type(params) ~= "table" or type(playerID) ~= "number" or not IsHongshan(playerID) then return end
     local function Reject(reason)
@@ -1821,8 +1757,7 @@ end
 -- charges left that stands anywhere in its own territory (as for AIRush, it does not go to the
 -- wonder) may sign off:
 --  1. AISignoffToFinish, before AIRush: on a world wonder under construction when its charges
---     are enough to finish it, so the wonder also gets the completion bonus (+1 to all six
---     yields). When the build queue does not give the progress here, the Production still
+--     are enough to finish it. When the build queue does not give the progress here, the Production still
 --     needed is estimated as turns left x the city's Production, which leaves out Production
 --     bonuses toward wonders: the unit must then have one charge to spare. The wonder that
 --     needs the fewest charges is served first, by the unit with the fewest charges that suffice.
@@ -1889,7 +1824,9 @@ local function AISignoffOnBuild(playerID, pPlayer, unit, t)
 	while spent < charges and not done do
 		local amount = math.floor(per * (spent + 1) + 0.5) - added
 		if t.exact then amount = math.min(amount, t.remaining - added) end
-		if amount <= 0 or not pcall(function() queue:AddProgress(amount) end) then break end
+		if amount <= 0 then break end
+		local ok, accepted = pcall(function() return queue:AddProgress(amount) end)
+		if not ok or accepted == false then break end
 		spent, added = spent + 1, added + amount
 		if t.exact then
 			done = added >= t.remaining or Built()
@@ -1897,8 +1834,8 @@ local function AISignoffOnBuild(playerID, pPlayer, unit, t)
 			done = Built() or FinishesThisTurn(TurnsLeft(queue, row))
 		end
 	end
-	if not done and spent < charges then
-		-- adding Production failed: the unit keeps what is left, as after a rush
+	if not done then
+		-- A failed or insufficient push is a regular rush. Keep the unit and account for what it spent.
 		unit:SetProperty("HSA_SIGNOFF_USED", 0)
 		if spent > 0 then
 			unit:SetProperty("HSA_CHARGES", charges - spent)
@@ -2053,7 +1990,6 @@ end
 -- 4. 缘缘庄 housing --------------------------------------------------------
 -- Retain the yield of this district site once, including natural wonder yields.
 local function UpdateDistrictTiles(pCity)
-	local strategic = nil             -- counted once, when the city has a 缘缘庄
 	for _, pDistrict in ipairs(DistrictsOf(pCity)) do
 		local d = pDistrict:GetType()
 		if d ~= CITY_CENTER and d ~= WONDER_DIST then
@@ -2066,11 +2002,6 @@ local function UpdateDistrictTiles(pCity)
 						for _, y in ipairs(DT_LIST) do
 							vals[y[1]] = EmptyTileYield(dp, y[1], nwYields)
 						end
-					end
-					-- 缘缘庄: +1 production per kind of strategic resource the city extracts
-					if d == DISTRICT_YYZ and YIELD_PROD ~= nil and not IsDistrictPillaged(pDistrict) then
-						if strategic == nil then strategic = StrategicTypes(pCity, OwnedPlots(pCity)) end
-						vals[YIELD_PROD] = (vals[YIELD_PROD] or 0) + strategic
 					end
 				end
 				for _, y in ipairs(DT_LIST) do
@@ -2132,6 +2063,102 @@ local function RefreshPlayer(playerID, pPlayer)
 	for _, unit in pPlayer:GetUnits():Members() do SyncNaturalWonderCombat(playerID, unit) end
 end
 
+local pendingDianjingRespawn = {}
+local handledDianjingDeath = {}
+
+local function DianjingUnitKey(playerID, unitID)
+	return tostring(playerID) .. ":" .. tostring(unitID)
+end
+
+local function FlushDianjingRespawn(key)
+	local entry = pendingDianjingRespawn[key]
+	if entry == nil then return end
+	local _, live = FindUnit(entry.playerID, entry.unitID)
+	if live and UnitPlot(live:GetX(), live:GetY()) then return end
+	pendingDianjingRespawn[key] = nil
+	local pPlayer = Players[entry.playerID]
+	if pPlayer == nil or SafeCall(function() return pPlayer:IsAlive() end, false) ~= true then return end
+	local spawned = CreateMoliang(pPlayer, entry.x, entry.y, "点睛死亡重生", true)
+	Log("点睛重生: player=" .. tostring(entry.playerID) .. " deadUnit=" .. tostring(entry.unitID)
+		.. " at " .. tostring(entry.x) .. "," .. tostring(entry.y)
+		.. (spawned ~= nil and (" -> unit " .. spawned:GetID() .. " at " .. spawned:GetX() .. "," .. spawned:GetY()) or " (failed)"))
+end
+
+local function FlushAllDianjingRespawns()
+	local keys = {}
+	for key in pairs(pendingDianjingRespawn) do table.insert(keys, key) end
+	for _, key in ipairs(keys) do FlushDianjingRespawn(key) end
+end
+
+local function QueueDianjingRespawn(playerID, unitID, unit)
+	local key = DianjingUnitKey(playerID, unitID)
+	if handledDianjingDeath[key] then return end
+	if unit and (not IsMoliang(unit) or not HasPromo(unit, "DIANJING")
+		or unit:GetProperty("HSA_SIGNOFF_USED") == 1) then return end
+	local cache, gone = moliangCache[playerID], formationGone[playerID]
+	local snap = cache and cache[unitID]
+	local goneIndex
+	-- Some removal callbacks run before the combat-kill callback.
+	for i = #(gone or {}), 1, -1 do
+		if gone[i].id == unitID then
+			snap, goneIndex = snap or gone[i].snap, i
+			break
+		end
+	end
+	if unit == nil and not (snap and snap.promos.DIANJING) then return end
+	local x, y
+	if unit then x, y = unit:GetX(), unit:GetY() end
+	if not UnitPlot(x, y) and snap then x, y = snap.x, snap.y end
+	if not UnitPlot(x, y) then
+		Log("点睛重生: no last map tile for player " .. playerID .. " unit " .. unitID)
+		return
+	end
+	handledDianjingDeath[key] = true
+	if unit then unit:SetProperty("HSA_DIANJING_DEAD", 1) end
+	if cache then cache[unitID] = nil end
+	if goneIndex then table.remove(gone, goneIndex) end
+	pendingDianjingRespawn[key] = { playerID = playerID, unitID = unitID, x = x, y = y }
+	-- Wait for removal or playback so the original unit no longer occupies the tile.
+end
+
+local function OnCombatDianjingDeath(result)
+	if not result or not CombatResultParameters then return end
+	for _, paramKey in ipairs({ CombatResultParameters.ATTACKER, CombatResultParameters.DEFENDER }) do
+		local side = result[paramKey]
+		local info = side and side[CombatResultParameters.ID]
+		if info and (not ComponentType or not info.type or info.type == ComponentType.UNIT)
+			and type(info.player) == "number" and type(info.id) == "number" then
+			local _, unit = FindUnit(info.player, info.id)
+			if IsMoliang(unit) and HasPromo(unit, "DIANJING") then
+				local finalDmg = side[CombatResultParameters.FINAL_DAMAGE_TO]
+				local maxDmg = SafeCall(function() return unit:GetMaxDamage() end, nil)
+				local dead = (type(finalDmg) == "number" and type(maxDmg) == "number" and finalDmg >= maxDmg)
+					or SafeCall(function() return unit:IsDead() end, false) == true
+					or SafeCall(function() return unit:IsDelayedDeath() end, false) == true
+				if dead then QueueDianjingRespawn(info.player, info.id, unit) end
+			end
+		end
+	end
+end
+
+local function OnUnitKilledInCombatRespawn(killedPlayerID, killedUnitID)
+	if type(killedPlayerID) ~= "number" or type(killedUnitID) ~= "number" then return end
+	local _, unit = FindUnit(killedPlayerID, killedUnitID)
+	QueueDianjingRespawn(killedPlayerID, killedUnitID, unit)
+end
+
+local function SyncAllMoliang()
+	for playerID = 0, 63 do
+		local pPlayer = Players[playerID]
+		local units = pPlayer and SafeCall(function() return pPlayer:IsAlive() end, false) and SafeCall(function() return pPlayer:GetUnits() end)
+		if units then
+			for _, pUnit in units:Members() do
+				if IsMoliang(pUnit) then SyncMoliang(pUnit) end
+			end
+		end
+	end
+end
+
 local function OnTurnStart(playerID)
 	if not IsHongshan(playerID) then return end
 	local pPlayer = Players[playerID]
@@ -2142,6 +2169,7 @@ local function OnTurnStart(playerID)
 	if pPlayer:GetProperty("HSA_LAST_TURN") == turn then return end
 	pPlayer:SetProperty("HSA_LAST_TURN", turn)
 
+	FlushAllDianjingRespawns()
 	-- corps / armies still unmatched are settled, then every 墨魉 is cached as it is now
 	ReconcileFormations(playerID, true)
 	for _, pUnit in units:Members() do
@@ -2175,6 +2203,10 @@ end
 
 local function OnUnitAdded(playerID, unitID)
 	local _, pUnit = FindUnit(playerID, unitID)
+	local key = DianjingUnitKey(playerID, unitID)
+	if pendingDianjingRespawn[key] == nil and pUnit ~= nil and pUnit:GetProperty("HSA_DIANJING_DEAD") ~= 1 then
+		handledDianjingDeath[key] = nil
+	end
 	if IsMoliang(pUnit) then
 		CacheMoliang(pUnit)
 		ReconcileFormations(playerID)
@@ -2262,14 +2294,21 @@ AddHandler(GameEvents, "HSA_MoliangSignoff", OnSignoffRequest)
 -- corps / army: match a 墨魉 that grew with the one it took in (see ReconcileFormations).
 -- GameEvents.UnitCommandStarted, used up to v0.6.28, is not a game event: GameEvents takes any
 -- name without complaint and such an event never fires, so the charges were never merged.
-local function OnMoliangFormationEvent(playerID)
+local function OnMoliangFormationEvent(playerID, unitID)
+	if type(playerID) == "number" and type(unitID) == "number" then
+		FlushDianjingRespawn(DianjingUnitKey(playerID, unitID))
+	end
 	if type(playerID) == "number" and moliangCache[playerID] ~= nil then ReconcileFormations(playerID) end
 end
+AddHandler(Events, "Combat", OnCombatDianjingDeath)
+AddHandler(Events, "UnitKilledInCombat", OnUnitKilledInCombatRespawn)
+AddHandler(Events, "GameEraChanged", SyncAllMoliang)
 for _, name in ipairs({ "UnitRemovedFromMap", "UnitFormCorps", "UnitFormArmy", "UnitFormationChanged", "UnitOperationSegmentComplete" }) do
 	AddHandler(Events, name, OnMoliangFormationEvent)
 	if name ~= "UnitOperationSegmentComplete" then AddHandler(GameEvents, name, OnMoliangFormationEvent) end
 end
 AddHandler(Events, "GameCoreEventPlaybackComplete", function()
+	FlushAllDianjingRespawns()
 	for playerID in pairs(moliangCache) do ReconcileFormations(playerID) end
 end)
 AddHandler(GameEvents, "BuildingConstructed", OnWorldWonderConstructed)
@@ -2473,6 +2512,7 @@ do
         local _, unit = FindUnit(owner,id)
         local k = key(owner,id)
         if not IsMoliang(unit) then operations[k] = nil; return end
+        CacheMoliang(unit)
         local before = movesRemaining(unit)
         if before == nil then operations[k] = nil; return end
         local ranged = operationID ~= nil and (
@@ -2570,7 +2610,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix37p (wonders " .. #WONDERS .. ", luxuries " .. nLuxuries .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix37p (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then

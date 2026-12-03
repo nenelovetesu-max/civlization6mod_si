@@ -60,9 +60,11 @@ SELECT 'UNIT_HONGSHAN_MOLIANG',AiType FROM UnitAiInfos WHERE UnitType='UNIT_SLIN
 INSERT OR IGNORE INTO Tags(Tag,Vocabulary) VALUES ('CLASS_HSA_DUST_RECIPIENT','ABILITY_CLASS');
 INSERT OR IGNORE INTO TypeTags(Type,Tag) SELECT UnitType,'CLASS_HSA_DUST_RECIPIENT' FROM Units
  WHERE Combat>0 OR RangedCombat>0 OR Bombard>0 OR AntiAirCombat>0;
--- Use the engine's attack-and-move handling for both attacks of the hybrid unit.
-INSERT OR IGNORE INTO UnitAbilityModifiers(UnitAbilityType,ModifierId)
- SELECT 'ABILITY_HONGSHAN_MOLIANG_TERRAIN',ModifierId FROM Modifiers WHERE ModifierId='COSSACK_MOVE_AND_ATTACK';
+-- Attach move-after-attack to 逍遥 after balance mods (remove any stray innate copy if present).
+DELETE FROM UnitAbilityModifiers WHERE UnitAbilityType='ABILITY_HONGSHAN_MOLIANG_TERRAIN' AND ModifierId='COSSACK_MOVE_AND_ATTACK';
+INSERT OR IGNORE INTO UnitPromotionModifiers(UnitPromotionType,ModifierId)
+ SELECT 'PROMOTION_HSA_XIAOYAO',ModifierId FROM Modifiers WHERE ModifierId='COSSACK_MOVE_AND_ATTACK'
+ AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType='PROMOTION_HSA_XIAOYAO');
 
 -- Distinct owner-only strength modifiers for the bits of the adjacent source count.
 CREATE TEMP TABLE HSA_DustBits AS
@@ -70,10 +72,10 @@ WITH RECURSIVE Bits(n) AS (VALUES(1) UNION ALL SELECT n*2 FROM Bits WHERE n<128)
 SELECT n, 'ABILITY_HSA_DUST_' || n AS ability, 'HSA_DUST_CS_' || n AS modifier FROM Bits;
 INSERT INTO Types(Type,Kind) SELECT ability,'KIND_ABILITY' FROM HSA_DustBits;
 INSERT INTO UnitAbilities(UnitAbilityType,Name,Description,Inactive)
- SELECT ability,'LOC_PROMOTION_HSA_DICHEN_NAME','LOC_HSA_PROMO_DICHEN_AURA_PREVIEW',1 FROM HSA_DustBits;
+ SELECT ability,'LOC_PROMOTION_HSA_DICHEN_NAME',NULL,1 FROM HSA_DustBits;
 INSERT INTO TypeTags(Type,Tag) SELECT ability,'CLASS_HSA_DUST_RECIPIENT' FROM HSA_DustBits;
 INSERT INTO Modifiers(ModifierId,ModifierType) SELECT modifier,'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH' FROM HSA_DustBits;
-INSERT INTO ModifierArguments(ModifierId,Name,Value) SELECT modifier,'Amount',n FROM HSA_DustBits;
+INSERT INTO ModifierArguments(ModifierId,Name,Value) SELECT modifier,'Amount',n*2 FROM HSA_DustBits;
 INSERT INTO ModifierStrings(ModifierId,Context,Text) SELECT modifier,'Preview','LOC_HSA_PROMO_DICHEN_AURA_PREVIEW' FROM HSA_DustBits;
 INSERT INTO UnitAbilityModifiers(UnitAbilityType,ModifierId) SELECT ability,modifier FROM HSA_DustBits;
 DROP TABLE HSA_DustBits;

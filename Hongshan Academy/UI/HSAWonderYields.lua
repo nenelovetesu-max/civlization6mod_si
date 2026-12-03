@@ -37,7 +37,7 @@ end
 
 -- Sign Off rewards recorded on the wonder tile, including legacy save properties.
 local function SignoffYield(plot, row)
-    local amount = (plot:GetProperty("HSA_SIGNOFF_YIELDS") or 0) + (plot:GetProperty("HSA_SIGNOFF_HY_" .. row.Index) or 0) / 2
+    local amount = (plot:GetProperty("HSA_SIGNOFF_HY_" .. row.Index) or 0) / 2
     local tenths = plot:GetProperty("HSA_FINISHED_TY_" .. row.Index)
     amount = amount + (tonumber(tenths) or 0) / 10
     if plot:GetProperty("HSA_SIGNOFF_BONUS_YIELD") == row.Index then
@@ -270,59 +270,9 @@ local function PlotWonder(plot, data)
     return WonderAt(plot, data and data.OwnerCity), false
 end
 
--- 缘缘庄 (the rules of Scripts/Hongshan_Gameplay.lua): the game's appeal housing, +1 per
--- adjacent Mountain, +2 per adjacent natural wonder tile or finished world wonder, +1 on a
--- river; 25% of all of it as production, no building needed (v0.6.29); +1 production per kind
--- of strategic resource the city extracts.
+-- 缘缘庄: appeal housing plus adjacent mountains, wonders, and a river.
 local YYZ = GameInfo.Districts and GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"]
 local HOUSE_PER_MOUNTAIN, HOUSE_PER_WONDER, HOUSE_PER_RIVER = 1, 2, 1
-
-local STRATEGIC, IMPROVES = {}, {}
-if GameInfo.Resources then
-    for row in GameInfo.Resources() do
-        if row.ResourceClassType == "RESOURCECLASS_STRATEGIC" then STRATEGIC[row.Index] = row.Hash end
-    end
-end
-if GameInfo.Improvement_ValidResources and GameInfo.Improvements then
-    for row in GameInfo.Improvement_ValidResources() do
-        local i, r = GameInfo.Improvements[row.ImprovementType], GameInfo.Resources[row.ResourceType]
-        if i and r then
-            IMPROVES[i.Index] = IMPROVES[i.Index] or {}
-            IMPROVES[i.Index][r.Index] = true
-        end
-    end
-end
-
--- kinds of strategic resource the city extracts (the gameplay script's test)
-local function CityStrategicTypes(city, player)
-    if city == nil then return nil end
-    local ok, owned = pcall(function() return city:GetOwnedPlots() end)
-    if not ok or type(owned) ~= "table" or next(owned) == nil then
-        ok, owned = pcall(function() return Map.GetCityPlots():GetPurchasedPlots(city) end)
-    end
-    if not ok or type(owned) ~= "table" then return nil end
-    local seen, count = {}, 0
-    for _, entry in pairs(owned) do
-        local p = entry
-        if type(p) == "number" then p = Map.GetPlotByIndex(p) end
-        if p ~= nil then
-            local r, i = p:GetResourceType(), p:GetImprovementType()
-            if r ~= nil and STRATEGIC[r] and not seen[r] and i ~= nil and i >= 0
-                and not p:IsImprovementPillaged() then
-                local visibleOK, visible = pcall(function()
-                    local resources = Players[player]:GetResources()
-                    if resources.IsResourceExtractableAt then return resources:IsResourceExtractableAt(p) end
-                    return IMPROVES[i] and IMPROVES[i][r] and resources:IsResourceVisible(STRATEGIC[r])
-                end)
-                if visible == true or (not visibleOK and IMPROVES[i] and IMPROVES[i][r]) then
-                    seen[r] = true
-                    count = count + 1
-                end
-            end
-        end
-    end
-    return count
-end
 
 -- Appeal housing shared by gameplay and UI.
 local YYZ_APPEAL_HOUSING = {}
@@ -354,12 +304,12 @@ local function YuanyuanAppealHousing(appeal)
 end
 
 -- Keep this in sync with Data/Hongshan_District_AppealYields.sql.
-local function YuanyuanBaseYield(housing)
-    return math.max(1, math.floor(housing / 4 + 0.5))
+local function YuanyuanBaseYield(housing, ratio)
+    return math.max(1, math.floor(housing * (ratio or 0.25) + 0.5))
 end
 
 -- a title and the lines for a 缘缘庄 on this tile (existing, or being placed), or nil
-local function YuanyuanDetails(plot, player, city, existing, data)
+local function YuanyuanDetails(plot, existing, data)
     if not YYZ then return nil end
     local okAppeal, appeal = pcall(function() return plot:GetAppeal() end)
     if not okAppeal or type(appeal) ~= "number" then return nil end
@@ -390,15 +340,13 @@ local function YuanyuanDetails(plot, player, city, existing, data)
             if part[1] == "APPEAL" or part[2] ~= 0 then table.insert(lines,Locale.Lookup("LOC_HSA_HOUSE_FROM_" .. part[1],part[2])) end
         end
     end
-    local strategic = CityStrategicTypes(city, player) or 0
     local baseYield = YuanyuanBaseYield(base)
     for _, entry in ipairs(YIELDS) do
         local id = entry[1]
         local native = existing and data and data.DistrictYields and data.DistrictYields[id]
         local amount = native or ((id == "YIELD_FOOD" or id == "YIELD_GOLD") and baseYield or 0)
         if id == "YIELD_PRODUCTION" then
-            -- A built district's native production already includes strategic resources.
-            amount = amount + baseYield + (native and 0 or strategic)
+            amount = amount + baseYield
         end
         local tileYield = existing and data and data.Yields and data.Yields[id] or 0
         AppendAmount(lines, entry[2], amount + tileYield, "LOC_" .. id .. "_NAME")
@@ -406,7 +354,7 @@ local function YuanyuanDetails(plot, player, city, existing, data)
     AppendAmount(lines, "[ICON_Tourism]", baseYield, "LOC_HSA_STAT_TOURISM")
     AppendAmount(lines, "[ICON_Amenities]", 1, "LOC_HSA_STAT_AMENITIES")
     local title = existing and "LOC_HSA_YYZ_SITE_TITLE" or "LOC_HSA_YYZ_PREVIEW_TITLE"
-    return Locale.Lookup(title, Locale.Lookup(YYZ.Name)), lines, total, base, strategic
+    return Locale.Lookup(title, Locale.Lookup(YYZ.Name)), lines, total, base
 end
 
 -- the district being placed, or nil
@@ -441,12 +389,12 @@ local function PlotSupplement(plot, player, data)
     local district = plot:GetDistrictType() or -1
     local placing = PlacementDistrict()
     if placing and YYZ and placing.Index == YYZ.Index and owner == player and district < 0 then
-        title, lines = YuanyuanDetails(plot, player, UI.GetHeadSelectedCity(), false)
+        title, lines = YuanyuanDetails(plot, false)
     elseif YYZ and district == YYZ.Index and owner ~= nil and owner >= 0 then
         local city = PlotCity(plot)
         local ok, built = pcall(function() return city:GetDistricts():IsComplete(district, plot:GetIndex()) end)
         if data and data.DistrictPillaged then return nil end
-        title, lines = YuanyuanDetails(plot, owner, city, (data and data.DistrictComplete) or (ok and built) or false, data)
+        title, lines = YuanyuanDetails(plot, (data and data.DistrictComplete) or (ok and built) or false, data)
     end
     if placing and owner == player and IsSi(player) and district < 0 and WonderAt(plot) == nil
         and placing ~= YYZ and placing.DistrictType ~= "DISTRICT_CITY_CENTER" and placing.DistrictType ~= "DISTRICT_WONDER" then

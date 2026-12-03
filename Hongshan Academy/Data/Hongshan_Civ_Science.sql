@@ -1,18 +1,20 @@
--- 壤流不息: base Science plus 2 percentage points per eligible completed building.
--- 宫殿（BUILDING_PALACE，造价 0）不计入，Cost > 0 就是排除它。
+-- 壤流不息: base city Science and Production, plus civic buildings.
 INSERT INTO Modifiers (ModifierId, ModifierType)
-VALUES ('HSA_CIV_SCIENCE', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER');
+VALUES ('HSA_CIV_SCIENCE', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER'),
+       ('HSA_CIV_PRODUCTION', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER');
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
-VALUES ('HSA_CIV_SCIENCE', 'YieldType', 'YIELD_SCIENCE'), ('HSA_CIV_SCIENCE', 'Amount', 10);
+VALUES ('HSA_CIV_SCIENCE', 'YieldType', 'YIELD_SCIENCE'), ('HSA_CIV_SCIENCE', 'Amount', 10),
+       ('HSA_CIV_PRODUCTION', 'YieldType', 'YIELD_PRODUCTION'), ('HSA_CIV_PRODUCTION', 'Amount', 5);
 INSERT INTO TraitModifiers (TraitType, ModifierId)
-VALUES ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_SCIENCE');
+VALUES ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_SCIENCE'),
+       ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_PRODUCTION');
 
 CREATE TEMP TABLE HSA_CivicScienceBuildings AS
 SELECT BuildingType FROM Buildings
 WHERE (PrereqDistrict IN ('DISTRICT_CITY_CENTER', 'DISTRICT_GOVERNMENT')
        OR PrereqDistrict IN (SELECT CivUniqueDistrictType FROM DistrictReplaces
                             WHERE ReplacesDistrictType = 'DISTRICT_GOVERNMENT'))
-  AND BuildingType NOT IN ('BUILDING_WALLS','BUILDING_CASTLE','BUILDING_STAR_FORT','BUILDING_TSIKHE')
+  AND BuildingType NOT IN ('BUILDING_PALACE','BUILDING_WALLS','BUILDING_CASTLE','BUILDING_STAR_FORT','BUILDING_TSIKHE')
   AND COALESCE(OuterDefenseHitPoints, 0) = 0
   AND COALESCE(InternalOnly, 0) = 0 AND Cost > 0
   AND COALESCE(IsWonder, 0) = 0;

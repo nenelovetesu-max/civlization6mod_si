@@ -1,14 +1,12 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.6.29
 -- 墨魉 promotion tree (PROMOTION_CLASS_HSA_MOLIANG).
---   left : 自在 (+7 strength) -> 涤尘 (+1 move, adjacent friendly units +1 strength)
---          -> 逍遥 (+1 move, it can move after attacking, +1 charge)
---   right: 研墨 (wonder speed-up + 1 charge, Pyramids bonus) -> 起笔 (+1 move, +2 strength)
---          -> 写意 (key BAIMIAO: +1 charge, a new 墨魉 appears in the capital, +1 sight and
+--   left : 自在 (+5 strength, +1 charge) -> 涤尘 (+1 move, +1 charge, adjacent friendly combat units +2 strength, stacks)
+--          -> 逍遥 (+2 move, +1 range, move after attacking, +1 charge)
+--   right: 研墨 (+3 charges, Pyramids +2) -> 起笔 (+1 move, +2 strength, +3 charges)
+--          -> 写意 (key BAIMIAO: +3 charges, a new 墨魉 appears in the capital, +1 sight and
 --             sees through woods and rainforest: the Spyglass / Sentry effects, copied)
---   final: 点睛 (needs 逍遥 or 写意): +1 move, +1 range, +1 build charge on promotion,
---          attacks cost 1 movement even in enemy ZOC; moving still follows normal ZOC rules,
---          while movement is left it can attack again (up to 2 extra attacks, moved here
---          from 逍遥 in v0.6.29), +3 strength and +2 charges per era (including the Ancient and current eras)
+--   final: 点睛 (needs 逍遥 or 写意): attacks unaffected by ZOC (cost 1 movement), +2 attacks per turn,
+--          +2 strength and +2 charges per era (including the Ancient and current eras), and hidden respawn on combat death
 -- (Ignoring terrain is the unit's own ability now, Hongshan_Unit.sql.)
 -- Build charges, the 点睛 era bonuses and 写意's new 墨魉 are done by
 -- Scripts/Hongshan_Gameplay.lua (it checks which promotions a unit has).
@@ -191,9 +189,9 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_PROMO_DICHEN_MOVE', 'Amount', 1),
 	('HSA_PROMO_QIBI_MOVE', 'Amount', 1),
 	('HSA_PROMO_DIANJING_MOVE', 'Amount', 1),
-	('HSA_PROMO_XIAOYAO_MOVE', 'Amount', 1),
+	('HSA_PROMO_XIAOYAO_MOVE', 'Amount', 2),
 	('HSA_PROMO_DICHEN_AURA', 'ModifierId', 'HSA_DUST_STRENGTH'),
-	('HSA_DUST_STRENGTH', 'Amount', 1);
+	('HSA_DUST_STRENGTH', 'Amount', 2);
 INSERT INTO ModifierStrings (ModifierId, Context, Text) VALUES
 	('HSA_PROMO_ZIZAI_CS', 'Preview', 'LOC_HSA_PROMO_ZIZAI_PREVIEW'),
 	('HSA_PROMO_DICHEN_AURA', 'Preview', 'LOC_HSA_PROMO_DICHEN_AURA_PREVIEW'),
@@ -205,13 +203,12 @@ INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_DICHEN', 'HSA_PROMO_DICHEN_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DICHEN');
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_QIBI', 'HSA_PROMO_QIBI_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI');
-INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
-	SELECT 'PROMOTION_HSA_DIANJING', 'HSA_PROMO_DIANJING_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING');
-
--- 逍遥: +1 movement, and (below) it can move after attacking. Its extra attacks moved to
--- 点睛 in v0.6.29; its charge comes from the Lua script.
+-- 逍遥: +2 movement, +1 range, and move after attacking; its charge comes from the Lua script.
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_XIAOYAO', 'HSA_PROMO_XIAOYAO_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
+INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
+	SELECT 'PROMOTION_HSA_XIAOYAO', ModifierId FROM Modifiers WHERE ModifierId = 'COSSACK_MOVE_AND_ATTACK'
+	AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
 
 -- Extra attacks use the engine's movement and attack counter.
 INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
@@ -219,7 +216,7 @@ INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
 INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',2);
 INSERT INTO UnitPromotionModifiers VALUES ('PROMOTION_HSA_DIANJING','HSA_DIANJING_EXTRA_ATTACKS');
 
--- 点睛: +1 range (for the ranged attack). Our own type, with the effect of the base
+-- 逍遥: +1 range (for the ranged attack). Our own type, with the effect of the base
 -- "adjust attack range" modifier (the Siege promotion Forward Observers uses it).
 INSERT INTO Types (Type, Kind) VALUES
 	('MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE', 'KIND_MODIFIER');
@@ -228,11 +225,11 @@ INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType)
 		(SELECT EffectType FROM DynamicModifiers WHERE ModifierType = 'MODIFIER_UNIT_ADJUST_ATTACK_RANGE'),
 		'EFFECT_ADJUST_UNIT_ATTACK_RANGE');
 INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
-	('HSA_PROMO_DIANJING_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
+	('HSA_PROMO_XIAOYAO_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-	('HSA_PROMO_DIANJING_RANGE', 'Amount', 1);
+	('HSA_PROMO_XIAOYAO_RANGE', 'Amount', 1);
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
-	SELECT 'PROMOTION_HSA_DIANJING', 'HSA_PROMO_DIANJING_RANGE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING');
+	SELECT 'PROMOTION_HSA_XIAOYAO', 'HSA_PROMO_XIAOYAO_RANGE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
 
 -- 写意 (BAIMIAO) sees through woods and rainforest: the Recon promotion Sentry's effects, copied
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)

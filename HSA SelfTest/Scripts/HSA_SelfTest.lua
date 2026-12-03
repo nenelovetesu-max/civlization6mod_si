@@ -1,11 +1,11 @@
--- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-6
+-- 宏山科学院 自检 · 游戏端脚本（仅测试用）  selftest-7
 -- 输出以 "HSATEST: " 开头写入 Lua.log。
 -- 与界面端 UI/HSAT_UI.lua 的交接：界面端用 EXECUTE_SCRIPT 发请求（OnStart = HSAT_*，带 Seq），
 -- 本脚本处理后把结果写在首都市中心地块的属性上（下称「看板」）：先写 HSAT_RESULT，再写 HSAT_ACK = Seq。
 -- 每组检查单独捕获错误（出错记 FAIL）；不满足前提的用例记 SKIP 并写明原因，不会空过。
 -- 回合检查在原 mod 完成本回合处理之后进行；原 mod 没处理时只记时序失败，不拿旧状态做精确断言。
 
-local VERSION = "selftest-6"
+local VERSION = "selftest-7"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -205,27 +205,6 @@ local function DistrictsOf(city)
 	end
 	return list, "逐格"
 end
-local IMPROVES = {}
-pcall(function()
-	for r in GameInfo.Improvement_ValidResources() do
-		local i, res = idx("Improvements", r.ImprovementType), idx("Resources", r.ResourceType)
-		if i and res then IMPROVES[i] = IMPROVES[i] or {}; IMPROVES[i][res] = true end
-	end
-end)
-local RES_CLASS, RES_HASH = {}, {}
-for r in GameInfo.Resources() do RES_CLASS[r.Index] = r.ResourceClassType; RES_HASH[r.Index] = r.Hash end
--- 与原 mod 相同的「已开采资源」口径：可见、已改良且未被掠夺、改良设施能开采它
-local function Extracted(player, p)
-	local r, i = p:GetResourceType(), p:GetImprovementType()
-	if r == nil or r < 0 or i == nil or i < 0 or S(function() return p:IsImprovementPillaged() end, false) == true then return nil end
-	local res = player:GetResources()
-	if res and res.IsResourceExtractableAt then
-		local ok, v = pcall(function() return res:IsResourceExtractableAt(p) end)
-		if ok then return v and r or nil end
-	end
-	if res and res.IsResourceVisible and RES_HASH[r] and not S(function() return res:IsResourceVisible(RES_HASH[r]) end, false) then return nil end
-	if IMPROVES[i] and IMPROVES[i][r] then return r end
-end
 -- 缘缘庄的魅力基础住房（读数据库，与原 mod 同口径）
 local YYZ_BASE_HOUSING, YYZ_BANDS = 0, {}
 pcall(function()
@@ -312,10 +291,12 @@ local function DBChecks()
 	end
 	check("写意 复制了哨兵的看穿树林/雨林效果", promoMods["PROMOTION_SENTRY"] ~= nil and #sentryMissing == 0, "缺 " .. table.concat(sentryMissing, ","))
 	for _, t in ipairs({ { "PROMOTION_HSA_DICHEN", "HSA_PROMO_DICHEN_MOVE" }, { "PROMOTION_HSA_QIBI", "HSA_PROMO_QIBI_MOVE" },
-			{ "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_MOVE" }, { "PROMOTION_HSA_DIANJING", "HSA_PROMO_DIANJING_MOVE" },
-			{ "PROMOTION_HSA_DIANJING", "HSA_DIANJING_EXTRA_ATTACKS" }, { "PROMOTION_HSA_DIANJING", "HSA_PROMO_DIANJING_RANGE" } }) do
+			{ "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_MOVE" }, { "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_RANGE" },
+			{ "PROMOTION_HSA_DIANJING", "HSA_DIANJING_EXTRA_ATTACKS" } }) do
 		check("晋升挂载 " .. t[1] .. " -> " .. t[2], (promoMods[t[1]] or {})[t[2]] == true)
 	end
+	check("点睛不再挂载移动力+1或射程+1", not (promoMods["PROMOTION_HSA_DIANJING"] or {})["HSA_PROMO_DIANJING_MOVE"]
+		and not (promoMods["PROMOTION_HSA_DIANJING"] or {})["HSA_PROMO_DIANJING_RANGE"])
 
 	local abMods = {}
 	for r in GameInfo.UnitAbilityModifiers() do
@@ -331,28 +312,39 @@ local function DBChecks()
 	check("起笔 +2 挂在能力 ABILITY_HSA_QIBI", (abMods["ABILITY_HSA_QIBI"] or {})["HSA_PROMO_QIBI_CS"] == true and tostring(ArgValue("HSA_PROMO_QIBI_CS", "Amount")) == "2",
 		ArgValue("HSA_PROMO_QIBI_CS", "Amount"))
 	if GameInfo.Modifiers["COSSACK_MOVE_AND_ATTACK"] then
-		check("墨魉自带「攻击后可移动」", (abMods["ABILITY_HONGSHAN_MOLIANG_TERRAIN"] or {})["COSSACK_MOVE_AND_ATTACK"] == true)
+		check("逍遥挂载「攻击后可移动」且墨魉不再自带", (promoMods["PROMOTION_HSA_XIAOYAO"] or {})["COSSACK_MOVE_AND_ATTACK"] == true
+			and not (abMods["ABILITY_HONGSHAN_MOLIANG_TERRAIN"] or {})["COSSACK_MOVE_AND_ATTACK"])
 	else
-		skip("墨魉自带「攻击后可移动」", "数据库里没有 COSSACK_MOVE_AND_ATTACK")
+		skip("逍遥挂载「攻击后可移动」", "数据库里没有 COSSACK_MOVE_AND_ATTACK")
 	end
 	local eraBad = {}
 	for k = 1, 9 do
-		if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_ERA_" .. k] == nil or tostring(ArgValue("HSA_MOLIANG_ERA_CS_" .. k, "Amount")) ~= tostring(3 * k) then
+		if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_ERA_" .. k] == nil or tostring(ArgValue("HSA_MOLIANG_ERA_CS_" .. k, "Amount")) ~= tostring(2 * k) then
 			eraBad[#eraBad + 1] = k
 		end
 	end
-	check("点睛 时代战斗力 1..9 = +3k", #eraBad == 0, "有误: " .. table.concat(eraBad, ","))
+	check("点睛 时代战斗力 1..9 = +2k", #eraBad == 0, "有误: " .. table.concat(eraBad, ","))
+	local growthBad = {}
+	for k = 1, 8 do
+		local ab = GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_GROWTH_" .. k]
+		if ab == nil or ab.Name ~= nil or ab.Description ~= nil or tostring(ArgValue("HSA_MOLIANG_GROWTH_CS_" .. k, "Amount")) ~= tostring(2 * k) then
+			growthBad[#growthBad + 1] = k
+		end
+	end
+	check("墨魉隐藏固有时代成长 1..8 = +2k", #growthBad == 0, "有误: " .. table.concat(growthBad, ","))
 	local dustBad = {}
 	for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do
-		if GameInfo.UnitAbilities["ABILITY_HSA_DUST_" .. n] == nil or tostring(ArgValue("HSA_DUST_CS_" .. n, "Amount")) ~= tostring(n) then dustBad[#dustBad + 1] = n end
+		if GameInfo.UnitAbilities["ABILITY_HSA_DUST_" .. n] == nil or tostring(ArgValue("HSA_DUST_CS_" .. n, "Amount")) ~= tostring(2 * n) then dustBad[#dustBad + 1] = n end
 	end
-	check("涤尘光环计数能力 1..128", #dustBad == 0, "有误: " .. table.concat(dustBad, ","))
-	check("点睛 额外攻击2次、射程+1", tostring(ArgValue("HSA_DIANJING_EXTRA_ATTACKS", "Amount")) == "2" and tostring(ArgValue("HSA_PROMO_DIANJING_RANGE", "Amount")) == "1")
+	check("涤尘光环计数能力 1..128 (每源+2力)", #dustBad == 0, "有误: " .. table.concat(dustBad, ","))
+	check("逍遥 移动力+2、射程+1；点睛 额外攻击2次", tostring(ArgValue("HSA_PROMO_XIAOYAO_MOVE", "Amount")) == "2"
+		and tostring(ArgValue("HSA_PROMO_XIAOYAO_RANGE", "Amount")) == "1"
+		and tostring(ArgValue("HSA_DIANJING_EXTRA_ATTACKS", "Amount")) == "2")
 
 	-- 缘缘庄
 	local d, nb = GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"], GameInfo.Districts["DISTRICT_NEIGHBORHOOD"]
 	if check("缘缘庄存在", d ~= nil) and nb then
-		check("缘缘庄造价=社区90%（四舍五入）", d.Cost == math.floor(nb.Cost * 0.9 + 0.5), d.Cost .. " / 社区 " .. nb.Cost)
+		check("缘缘庄造价=社区90%", d.Cost == math.floor(nb.Cost * 0.9 + 0.5), d.Cost .. " / 社区 " .. nb.Cost)
 		check("缘缘庄需封建主义市政", d.PrereqCivic == "CIVIC_FEUDALISM" and d.PrereqTech == nil, tostring(d.PrereqCivic) .. "/" .. tostring(d.PrereqTech))
 		local rep = false
 		for r in GameInfo.DistrictReplaces() do if r.CivUniqueDistrictType == "DISTRICT_HONGSHAN_YUANYUAN" and r.ReplacesDistrictType == "DISTRICT_NEIGHBORHOOD" then rep = true end end
@@ -382,11 +374,14 @@ local function DBChecks()
 	local traitOf, mods = {}, {}
 	for r in GameInfo.TraitModifiers() do traitOf[r.ModifierId] = r.TraitType end
 	for r in GameInfo.Modifiers() do mods[r.ModifierId] = r end
-	check("壤流不息 科技+10%", traitOf["HSA_CIV_SCIENCE"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" and tostring(ArgValue("HSA_CIV_SCIENCE", "Amount")) == "10"
+	check("壤流不息 科技+10%", traitOf["HSA_CIV_SCIENCE"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" and Num(ArgValue("HSA_CIV_SCIENCE", "Amount")) == 10
 		and ArgValue("HSA_CIV_SCIENCE", "YieldType") == "YIELD_SCIENCE")
+	check("壤流不息 生产力+5%", traitOf["HSA_CIV_PRODUCTION"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY"
+		and Num(ArgValue("HSA_CIV_PRODUCTION", "Amount")) == 5
+		and ArgValue("HSA_CIV_PRODUCTION", "YieldType") == "YIELD_PRODUCTION")
 	local gov = { DISTRICT_CITY_CENTER = true, DISTRICT_GOVERNMENT = true }
 	for r in GameInfo.DistrictReplaces() do if r.ReplacesDistrictType == "DISTRICT_GOVERNMENT" then gov[r.CivUniqueDistrictType] = true end end
-	local walls = SetOf({ "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT", "BUILDING_TSIKHE" })
+	local walls = SetOf({ "BUILDING_PALACE", "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT", "BUILDING_TSIKHE" })
 	local reqArg = {}
 	for r in GameInfo.RequirementArguments() do if r.Name == "BuildingType" then reqArg[r.RequirementId] = r.Value end end
 	local reqOfSet = {}
@@ -597,10 +592,10 @@ local function CheckCharges(pid, player)
 	local era = EraLevel()
 	local pyr = false
 	if PYRAMIDS then for _, c in player:GetCities():Members() do if S(function() return c:GetBuildings():HasBuilding(PYRAMIDS) end, false) then pyr = true end end end
-	local wa, wb = 1 + 1 + 1 + 1 + 1 + 2 * era, 1 + 3 + 2 + 3 + (pyr and 2 or 0)
-	check("A(自在1 涤尘1 逍遥1 点睛1+2x" .. era .. "时代) 建造次数=" .. wa, Num(A:GetProperty("HSA_CHARGES")) == wa, A:GetProperty("HSA_CHARGES"))
-	check("A 点睛晋升固定发放1次", Num(A:GetProperty("HSA_G_DIANJING")) == 1, A:GetProperty("HSA_G_DIANJING"))
-	check("B(研墨3 起笔2 写意3" .. (pyr and " 金字塔2" or "") .. ") 建造次数=" .. wb, Num(B:GetProperty("HSA_CHARGES")) == wb, B:GetProperty("HSA_CHARGES"))
+	local wa, wb = 1 + 1 + 1 + 1 + 0 + 2 * era, 1 + 3 + 3 + 3 + (pyr and 2 or 0)
+	check("A(自在1 涤尘1 逍遥1 点睛0+2x" .. era .. "时代) 建造次数=" .. wa, Num(A:GetProperty("HSA_CHARGES")) == wa, A:GetProperty("HSA_CHARGES"))
+	check("A 点睛晋升不固定发放次数", Num(A:GetProperty("HSA_G_DIANJING")) == 0, A:GetProperty("HSA_G_DIANJING"))
+	check("B(研墨3 起笔3 写意3" .. (pyr and " 金字塔2" or "") .. ") 建造次数=" .. wb, Num(B:GetProperty("HSA_CHARGES")) == wb, B:GetProperty("HSA_CHARGES"))
 	check("A 自在能力生效", AbilityCount(A, "ABILITY_HSA_ZIZAI") == 1)
 	check("B 未获得自在能力", AbilityCount(B, "ABILITY_HSA_ZIZAI") == 0)
 	check("B 起笔能力生效", AbilityCount(B, "ABILITY_HSA_QIBI") == 1)
@@ -608,6 +603,15 @@ local function CheckCharges(pid, player)
 	local eraOn = {}
 	for k = 1, 9 do if AbilityCount(A, "ABILITY_HONGSHAN_MOLIANG_ERA_" .. k) > 0 then eraOn[#eraOn + 1] = k end end
 	check("A 点睛时代能力只开第 " .. lvl .. " 档", #eraOn == 1 and eraOn[1] == lvl, table.concat(eraOn, ","))
+	local growthLvl = math.min(math.max(0, era - 1), 8)
+	local gA, gB = {}, {}
+	for k = 1, 8 do
+		if AbilityCount(A, "ABILITY_HONGSHAN_MOLIANG_GROWTH_" .. k) > 0 then gA[#gA + 1] = k end
+		if AbilityCount(B, "ABILITY_HONGSHAN_MOLIANG_GROWTH_" .. k) > 0 then gB[#gB + 1] = k end
+	end
+	local wantGrowth = growthLvl == 0 and "" or tostring(growthLvl)
+	check("A/B 隐藏固有时代成长只开第 " .. growthLvl .. " 档", table.concat(gA, ",") == wantGrowth and table.concat(gB, ",") == wantGrowth,
+		"A=" .. table.concat(gA, ",") .. " B=" .. table.concat(gB, ","))
 	local sources = 0
 	for _, u in ipairs(Moliangs(player)) do
 		if u:GetID() ~= B:GetID() and HasPromo(u, "DICHEN") and Dist(u:GetX(), u:GetY(), B:GetX(), B:GetY()) == 1 then sources = sources + 1 end
@@ -617,8 +621,8 @@ local function CheckCharges(pid, player)
 	else
 		local bitsOn = 0
 		for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do if AbilityCount(B, "ABILITY_HSA_DUST_" .. n) > 0 then bitsOn = bitsOn + n end end
-		check("涤尘光环: B 相邻 " .. sources .. " 个来源，获得 +" .. sources, Num(B:GetProperty("HSA_DUST_COUNT")) == sources and bitsOn == sources,
-			"计数属性 " .. tostring(B:GetProperty("HSA_DUST_COUNT")) .. " 能力合计 " .. bitsOn)
+		check("涤尘光环: B 相邻 " .. sources .. " 个来源，获得 +" .. (2 * sources), Num(B:GetProperty("HSA_DUST_COUNT")) == sources and bitsOn == sources,
+			"计数属性 " .. tostring(B:GetProperty("HSA_DUST_COUNT")) .. " 能力合计 " .. (2 * bitsOn))
 	end
 	local base = {}
 	for id in tostring(GetBoard(player, "HSAT_FREE_BASE") or ""):gmatch("%d+") do base[tonumber(id)] = true end
@@ -678,12 +682,6 @@ local function CheckManor(pid, player, setupTurn, turn)
 					adj = adj + h
 					if not IsDistrictPillaged(d) then
 						baseYield = baseYield + ManorBaseYield(AppealHousing(S(function() return p:GetAppeal() end, 0)))
-						local strategic, seen = 0, {}
-						for _, q in ipairs(CityPlots(city)) do
-							local r = Extracted(player, q)
-							if r and RES_CLASS[r] == "RESOURCECLASS_STRATEGIC" and not seen[r] then seen[r] = true; strategic = strategic + 1 end
-						end
-						check("缘缘庄@" .. p:GetX() .. "," .. p:GetY() .. " 区域生产力 >= 开采的战略资源种类 " .. strategic, Bits(p, "HSA_DT_PROD", 5) >= strategic, Bits(p, "HSA_DT_PROD", 5))
 					end
 				end
 			end
@@ -696,26 +694,7 @@ local function CheckManor(pid, player, setupTurn, turn)
 			else
 				check(CityName(city) .. " 缘缘庄相邻住房 = 山+河+2x自然奇观+2x已完工奇观 = " .. adj, house == adj, house)
 			end
-			local isCap = S(function() return city:IsCapital() end, false) == true
-			local feud = S(function() return player:GetCulture():HasCivic(FEUDALISM) end, false) == true
-			local res, lux, seen = 0, 0, {}
-			for _, q in ipairs(CityPlots(city)) do
-				local r = Extracted(player, q)
-				if r and not seen[r] then seen[r] = true; res = res + 1; if RES_CLASS[r] == "RESOURCECLASS_LUXURY" then lux = lux + 1 end end
-			end
-			local wantGrow = feud and math.min(31, res * (isCap and 2 or 1)) or 0
-			check(CityName(city) .. " 人口增长位 = 资源种类 " .. res .. (isCap and " x2(首都)" or ""), Bits(cp, "HSA_GROW", 5) == wantGrow, Bits(cp, "HSA_GROW", 5))
-			local urb = S(function() return player:GetCulture():HasCivic(URBANIZATION) end, false) == true
-			if urb and lux > 0 then
-				local each = 0.1 * city:GetPopulation() * lux * (isCap and 2 or 1)
-				for _, y in ipairs(YIELDS) do
-					if y.key == "GOLD" or y.key == "SCIENCE" or y.key == "CULTURE" or y.key == "FAITH" then
-						check(CityName(city) .. " 城市化奢侈品加成 " .. y.key .. " >= " .. math.floor(each + 0.5), Bits(cp, y.prefix, 20) >= math.floor(each + 0.5), Bits(cp, y.prefix, 20))
-					end
-				end
-			else
-				skip(CityName(city) .. " 城市化奢侈品加成", urb and "本城没有已开采的奢侈品" or "未解锁城市化")
-			end
+			check(CityName(city) .. " 缘缘庄资源人口增长已关闭", Bits(cp, "HSA_GROW", 5) == 0)
 		end
 		cp:SetProperty("HSAT_MANOR_BASE_YIELD", baseYield)
 		if #list == 0 and how == "逐格" then warn(CityName(city) .. " 区域枚举", "三种方式都没读到区域（城市可能确实没有区域）") end
@@ -737,11 +716,12 @@ local function CheckCityBits(pid, player)
 		if type(sci) ~= "number" then
 			skip(CityName(city) .. " 壤流不息", "读不到城市科技值")
 		else
-			local food, prod = Bits(cp, "HSA_Y_FOOD", 20), Bits(cp, "HSA_Y_PROD", 20)
+			local food, prod, gold = Bits(cp, "HSA_Y_FOOD", 20), Bits(cp, "HSA_Y_PROD", 20), Bits(cp, "HSA_Y_GOLD", 20)
 			local manor = Num(cp:GetProperty("HSAT_MANOR_BASE_YIELD"))
 			local wantF, wantP = math.floor(sci * 0.1 + 0.5), math.floor(sci * 0.1 + manor + 0.5)
 			-- 原 mod 先读科技再写位值，位值本身会改变科技值，所以允许取整差 1，但期望 >=1 时不许为 0
 			check(CityName(city) .. " 壤流不息: 脚本粮食 ≈ 科技10%（下界 " .. math.max(0, wantF - 1) .. "）", food >= wantF - 1 and (wantF < 1 or food >= 1), string.format("粮 %d，科技 %.1f", food, sci))
+			check(CityName(city) .. " 壤流不息: 脚本金币 ≥ 科技10%", gold >= wantF, string.format("金 %d，科技 %.1f", gold, sci))
 			check(CityName(city) .. " 壤流不息+缘缘庄: 脚本生产力 ≈ 科技10% + 缘缘庄基础产出（下界 " .. math.max(0, wantP - 1) .. "）", prod >= wantP - 1 and (wantP < 1 or prod >= 1), string.format("产 %d，缘缘庄 %d", prod, manor))
 		end
 	end
@@ -908,7 +888,8 @@ local function KillTagged(player)
 		end
 	end
 	for _, u in ipairs(Moliangs(player)) do
-		if u:GetProperty("HSAT_ROLE") == "C" then toKill[#toKill + 1] = u end
+		local role = u:GetProperty("HSAT_ROLE")
+		if role == "C" or role == "D" or role == "C_RESPAWN" then toKill[#toKill + 1] = u end
 	end
 	for _, u in ipairs(toKill) do pcall(function() UnitManager.Kill(u, false) end) end
 end
@@ -1087,6 +1068,154 @@ Handler("HSAT_SetMoves", function(pid, player, p)
 	local u = FindUnit(pid, p.UnitID)
 	if not u then error("单位不存在") end
 	if Num(p.Moves) == 0 then UnitManager.FinishMoves(u) else UnitManager.RestoreMovement(u) end
+end)
+
+-- 点睛阵亡原地重生（2026-12-02 改为跨两回合）：同回合 InitUnit 刷出、SetPromotion 晋升点睛、直接塞进
+-- 靶子控制区的墨魉，两局里近战请求都没打起来（上一局的 C、这一局的 D），而第 1 回合建好的 A 在本回合
+-- 挪位、再在它旁边刷靶子后近战正常。所以第 N 回合只在首都附近刷 DJ 并晋升点睛；第 N+1 回合按 A 的
+-- 顺序：先把 DJ 挪到空地，再在相邻格刷强敌，由界面端发起近战送死。
+local DJ_ENEMY_TYPES = { "UNIT_MECHANIZED_INFANTRY", "UNIT_INFANTRY" }   -- 战斗力 95 / 75：满血墨魉一击必死
+local function LandSpot(p)   -- 能站陆地单位：非水、非山、非自然奇观、无区域与奇观、不是不可通行地貌
+	return p ~= nil and not p:IsWater() and not p:IsMountain() and not p:IsNaturalWonder()
+		and S(function() return p:GetDistrictType() end, 0) < 0 and S(function() return p:GetWonderType() end, -1) < 0
+		and not S(function() return p:IsImpassable() end, false)
+end
+local function OnlyUnit(p, except)   -- p 上没有单位，或者只有 except
+	for _, u in ipairs(UnitsOn(p)) do
+		if not (except and u:GetOwner() == except:GetOwner() and u:GetID() == except:GetID()) then return false end
+	end
+	return true
+end
+-- p 能当送死场地时返回给强敌的相邻空地（平地无地貌优先）：2 格内除 except 外没有任何单位
+local function DJEnemyPlot(p, except)
+	if not LandSpot(p) then return nil end
+	for dx = -2, 2 do
+		for dy = -2, 2 do
+			local q = Map.GetPlot(p:GetX() + dx, p:GetY() + dy)
+			if q and Dist(p:GetX(), p:GetY(), q:GetX(), q:GetY()) <= 2 and not OnlyUnit(q, except) then return nil end
+		end
+	end
+	local fallback
+	for dir = 0, 5 do
+		local q = Map.GetAdjacentPlot(p:GetX(), p:GetY(), dir)
+		if q and LandSpot(q) and #UnitsOn(q) == 0 then
+			if IsOpen(q) then return q end
+			fallback = fallback or q
+		end
+	end
+	return fallback
+end
+-- 送死场地：DJ 现在的格子合适就不挪，否则取首都 3–6 格内最近的一处
+local function FindDJArena(player, unit)
+	if unit then
+		local here = Map.GetPlot(unit:GetX(), unit:GetY())
+		local q = DJEnemyPlot(here, unit)
+		if q then return here, q end
+	end
+	local cap = Capital(player)
+	if not cap then return nil end
+	local cx, cy = cap:GetX(), cap:GetY()
+	local best, bestQ, bestR
+	for dx = -6, 6 do
+		for dy = -6, 6 do
+			local p = Map.GetPlot(cx + dx, cy + dy)
+			local r = p and Dist(cx, cy, p:GetX(), p:GetY())
+			if r and r >= 3 and r <= 6 and (bestR == nil or r < bestR) then
+				local q = DJEnemyPlot(p, unit)
+				if q then best, bestQ, bestR = p, q, r end
+			end
+		end
+	end
+	return best, bestQ
+end
+local function KillDJ(player)
+	for _, u in ipairs(Moliangs(player)) do
+		if u:GetProperty("HSAT_ROLE") == "DJ" then pcall(function() UnitManager.Kill(u, false) end) end
+	end
+end
+
+Handler("HSAT_DJPrep", function(pid, player, p)
+	SetBoard(player, "HSAT_DJ", -1)
+	local enemy = EnemyPlayer()
+	SetBoard(player, "HSAT_ENEMY", enemy or -1)
+	if not enemy then log("WARN 点睛阵亡: 没有蛮族或自由城邦玩家，无法测试"); return end
+	KillDJ(player)
+	local site = FindDJArena(player, nil)
+	if not site then error("首都 3–6 格内找不到 2 格内没有单位、旁边还有空地的地方") end
+	local u = PlaceAt(pid, "UNIT_HONGSHAN_MOLIANG", site)
+	if not u then error("InitUnit 创建点睛墨魉失败") end
+	if u:GetX() ~= site:GetX() or u:GetY() ~= site:GetY() then
+		pcall(function() UnitManager.Kill(u, false) end)
+		error("点睛墨魉落到了 " .. u:GetX() .. "," .. u:GetY() .. "，不是 " .. site:GetX() .. "," .. site:GetY())
+	end
+	u:SetProperty("HSAT_ROLE", "DJ")
+	local _, fail = Promote(u, { "DIANJING" })
+	if #fail > 0 then
+		pcall(function() UnitManager.Kill(u, false) end)
+		error("晋升点睛失败: " .. table.concat(fail, ","))
+	end
+	pcall(function() UnitManager.FinishMoves(u) end)   -- 本回合不动它，也不用玩家给它下命令
+	SetBoard(player, "HSAT_DJ", u:GetID())
+	SetBoard(player, "HSAT_DJ_TURN", Game.GetCurrentGameTurn())
+	log(string.format("INFO 点睛阵亡：第 %d 回合在 %d,%d 刷出点睛墨魉 %d，下回合送死", Game.GetCurrentGameTurn(), u:GetX(), u:GetY(), u:GetID()))
+end)
+
+Handler("HSAT_DJArena", function(pid, player, p)
+	for _, k in ipairs({ "HSAT_DJ_E", "HSAT_DJ_X", "HSAT_DJ_Y" }) do SetBoard(player, k, -1) end
+	local u = FindUnit(pid, p.UnitID)
+	if not u then error("点睛墨魉 " .. tostring(p.UnitID) .. " 不在了") end
+	local enemy = EnemyPlayer()
+	SetBoard(player, "HSAT_ENEMY", enemy or -1)
+	if not enemy then log("WARN 点睛阵亡: 没有蛮族或自由城邦玩家，无法测试"); return end
+	local site, q = FindDJArena(player, u)
+	if not site then error("首都 3–6 格内找不到 2 格内没有其他单位、旁边还有空地的地方") end
+	if u:GetX() ~= site:GetX() or u:GetY() ~= site:GetY() then
+		pcall(function() UnitManager.PlaceUnit(u, site:GetX(), site:GetY()) end)
+		if u:GetX() ~= site:GetX() or u:GetY() ~= site:GetY() then
+			error("PlaceUnit 没把点睛墨魉挪到 " .. site:GetX() .. "," .. site:GetY())
+		end
+	end
+	-- 与刷靶子时对 A、B 的处理相同
+	pcall(function() u:SetDamage(0) end)
+	pcall(function() UnitManager.RestoreMovement(u) end)
+	pcall(function() UnitManager.RestoreUnitAttacks(u) end)
+	local unitType
+	for _, t in ipairs(DJ_ENEMY_TYPES) do if GameInfo.Units[t] then unitType = t; break end end
+	if not unitType then
+		unitType = GameInfo.Units["UNIT_PIKEMAN"] and "UNIT_PIKEMAN" or "UNIT_SPEARMAN"
+		pcall(function() u:SetDamage(90) end)   -- 只有长枪兵时压到 10 血，保证一击必死
+	end
+	local e = PlaceAt(enemy, unitType, q)
+	if not e then error("刷强敌 " .. unitType .. " 失败") end
+	e:SetProperty("HSAT_TARGET", 1)
+	if e:GetX() ~= q:GetX() or e:GetY() ~= q:GetY() then
+		pcall(function() UnitManager.Kill(e, false) end)
+		error("强敌落到了 " .. e:GetX() .. "," .. e:GetY() .. "，不是 " .. q:GetX() .. "," .. q:GetY())
+	end
+	SetBoard(player, "HSAT_DJ_E", e:GetID())
+	SetBoard(player, "HSAT_DJ_X", site:GetX())
+	SetBoard(player, "HSAT_DJ_Y", site:GetY())
+	local known = {}
+	for _, m in ipairs(Moliangs(player)) do known[#known + 1] = m:GetID() end
+	SetBoard(player, "HSAT_KNOWN_ML", table.concat(known, ","))
+	local cap = Capital(player)
+	local cost = cap and S(function() return cap:GetBuildQueue():GetUnitCost(UNIT_ML) end) or nil
+	SetBoard(player, "HSAT_RESPAWN_COST0", cost or -1)
+	log(string.format("INFO 点睛阵亡场地：墨魉 %d @%d,%d（第 %s 回合刷出），强敌 %s %d @%d,%d", u:GetID(), site:GetX(), site:GetY(),
+		tostring(GetBoard(player, "HSAT_DJ_TURN")), unitType, e:GetID(), q:GetX(), q:GetY()))
+end)
+
+Handler("HSAT_DJCleanup", function(pid, player, p)
+	KillTagged(player)   -- 强敌（HSAT_TARGET）与已标记的重生墨魉（C_RESPAWN）
+	if Num(p.Done) == 1 then
+		KillDJ(player)
+		SetBoard(player, "HSAT_DJ_DONE", Game.GetCurrentGameTurn())
+	end
+end)
+
+Handler("HSAT_TagRespawn", function(pid, player, p)
+	local u = FindUnit(pid, p.UnitID)
+	if u then u:SetProperty("HSAT_ROLE", "C_RESPAWN") end
 end)
 
 Handler("HSAT_ClearTile", function(pid, player, p) MoveAway(pid, p.X, p.Y) end)

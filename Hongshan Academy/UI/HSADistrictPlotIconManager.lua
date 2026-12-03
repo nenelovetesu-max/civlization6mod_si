@@ -12,7 +12,7 @@ function GetAdjacentYieldBonusString(district, city, plot)
         return icons, details, requirements
     end
 
-    local _, lines, housing = HSAWonderYields.YuanyuanDetails(plot, city:GetOwner(), city, false)
+    local _, lines, housing = HSAWonderYields.YuanyuanDetails(plot, false)
     if housing == nil then return icons, details, requirements end
     return "[ICON_Housing]+" .. housing, table.concat(lines,"[NEWLINE]"), requirements
 end

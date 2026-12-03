@@ -406,6 +406,7 @@
 			<File>UI/Hongshan_MoliangPanel.xml</File>
 			<File>UI/Hongshan_MoliangPanel.lua</File>
 			<File>UI/Hongshan_UnitPanel.lua</File>
+			<File>UI/HSASelectedUnit.lua</File>
 		</ImportFiles>
 		<ReplaceUIScript id="HSA_LeaderScene" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000000</LoadOrder><LuaContext>LeaderScene</LuaContext><LuaReplace>UI/HSALeaderScene.lua</LuaReplace></Properties>
@@ -441,6 +442,13 @@
 				<LoadOrder>2000000000</LoadOrder>
 				<LuaContext>UnitPanel</LuaContext>
 				<LuaReplace>UI/Hongshan_UnitPanel.lua</LuaReplace>
+			</Properties>
+		</ReplaceUIScript>
+		<ReplaceUIScript id="HSA_SelectedUnit" criteria="HSA_GatheringStorm">
+			<Properties>
+				<LoadOrder>2000000000</LoadOrder>
+				<LuaContext>SelectedUnit</LuaContext>
+				<LuaReplace>UI/HSASelectedUnit.lua</LuaReplace>
 			</Properties>
 		</ReplaceUIScript>
 		<AddUserInterfaces id="HSA_UI" criteria="HSA_GatheringStorm">
@@ -529,6 +537,7 @@
 		<File>Data/Hongshan_Late_Compatibility.sql</File>
 		<File>Icons/Hongshan_SignoffIcon.sql</File>
 		<File>UI/Hongshan_UnitPanel.lua</File>
+		<File>UI/HSASelectedUnit.lua</File>
 		<File>Textures/HSA_Civ_128.dds</File>
 		<File>Textures/HSA_Civ_200.dds</File>
 		<File>Textures/HSA_Civ_22.dds</File>
