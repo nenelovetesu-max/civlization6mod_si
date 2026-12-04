@@ -1,8 +1,10 @@
 -- 山河为墨：可继承地块加成里，奇观（以及万神殿等）给地块的加成只有界面端读得到。
 -- 游戏核心的 Plot:GetYield 只返回地形 / 地貌 / 资源的基础值（2026-12-03 实测：
--- 沼泽格界面 3 粮 2 锤 2 科，游戏端只读到 3 粮）。所以游戏端每回合（以及世界奇观
--- 完工时）通过 LuaEvents.HSA_RequestPlotYields 请求，这里把本地玩家所有空地格的
--- 六种产出回传，游戏端写进 HSA_PY_<yield>，记空地快照时取较大值。
+-- 沼泽格界面 3 粮 2 锤 2 科，游戏端只读到 3 粮）。所以本地玩家每回合开始、以及
+-- 自己的世界奇观完工后，这里把本地玩家所有空地格的六种产出回传（EXECUTE_SCRIPT →
+-- GameEvents.HSA_PlotYields），游戏端写进 HSA_PY_<yield>，记空地快照时取较大值。
+-- 游戏端发来的 LuaEvents.HSA_RequestPlotYields 也接，但 LuaEvents 能否从游戏端传到
+-- 界面端没有实测过，不能只靠它。
 -- 顺序必须与 Scripts/Hongshan_Gameplay.lua 的 YIELD_LIST 一致。
 local YIELDS = {}
 for _, name in ipairs({ "YIELD_FOOD", "YIELD_PRODUCTION", "YIELD_GOLD", "YIELD_SCIENCE", "YIELD_CULTURE", "YIELD_FAITH" }) do
@@ -83,14 +85,28 @@ if Events ~= nil and Events.PlayerTurnActivated ~= nil then
 elseif GameEvents ~= nil and GameEvents.PlayerTurnStarted ~= nil then
     GameEvents.PlayerTurnStarted.Add(TurnBegin)
 end
-if GameEvents ~= nil and GameEvents.BuildingConstructed ~= nil then
-    GameEvents.BuildingConstructed.Add(function(pid, cityID, buildingID)
-        if pid ~= Game.GetLocalPlayer() then return end
-        local row = GameInfo.Buildings[buildingID]
-        if row ~= nil and (row.IsWonder == true or row.IsWonder == 1) then SendPlotYields(true) end
+-- 界面端拿不到 GameEvents（基础游戏 DLC/Expansion2/UI/Loaders/TutorialLoader_Expansion2.lua：
+-- "GameEvents is no longer accessible via UI threads"），所以听界面事件 Events.WonderCompleted
+-- （参数同基础游戏 WonderBuiltPopup.lua）。奇观加成要等这一批事件回放完才反映到界面端的
+-- 地块产出，所以先记下，到 GameCoreEventPlaybackComplete 再回传。
+local wonderPending = false
+if Events ~= nil and Events.WonderCompleted ~= nil then
+    Events.WonderCompleted.Add(function(x, y, buildingIndex, playerIndex, cityId, percent)
+        if playerIndex ~= Game.GetLocalPlayer() then return end
+        if type(percent) == "number" and percent < 100 then return end
+        wonderPending = true
+    end)
+end
+if Events ~= nil and Events.GameCoreEventPlaybackComplete ~= nil then
+    Events.GameCoreEventPlaybackComplete.Add(function()
+        if not wonderPending then return end
+        wonderPending = false
+        SendPlotYields(true)
     end)
 end
 -- 游戏端也会主动请求（Scripts/Hongshan_Gameplay.lua 的 RequestPlotYields）
 if LuaEvents ~= nil and LuaEvents.HSA_RequestPlotYields ~= nil then
     LuaEvents.HSA_RequestPlotYields.Add(function() SendPlotYields(true) end)
 end
+-- 载入标记：Lua.log 里有这一行，说明这个界面 Context 加载了（之后每次回传另打 "N plot(s)" 行）
+print("HSAYieldRelay: loaded relay-2 (WonderCompleted)")
