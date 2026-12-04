@@ -26,7 +26,7 @@
 		<Replace Tag="LOC_PROMOTION_HSA_XIAOYAO_NAME" Language="zh_Hans_CN"><Text>逍遥</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION" Language="zh_Hans_CN"><Text>+2 [ICON_Movement] 移动力，+1 [ICON_Range] 射程，攻击后可移动。获得1次 [ICON_Charges] 建造次数。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_HSA_DIANJING_NAME" Language="zh_Hans_CN"><Text>点睛</Text></Replace>
-		<Replace Tag="LOC_PROMOTION_HSA_DIANJING_DESCRIPTION" Language="zh_Hans_CN"><Text>攻击不受控制区影响且可额外攻击2次。每经过一个时代，+2 [ICON_Strength] 战斗力、+2 [ICON_Charges] 建造次数。死亡后原地生成1个墨魉。</Text></Replace>
+		<Replace Tag="LOC_PROMOTION_HSA_DIANJING_DESCRIPTION" Language="zh_Hans_CN"><Text>攻击无视控制区，每回合多攻击2次。每时代+2 [ICON_Strength] 战斗力、+2 [ICON_Charges] 建造次数。死亡后原地生成1个墨魉。</Text></Replace>
 		<Replace Tag="LOC_HSA_PROMO_ZIZAI_PREVIEW" Language="zh_Hans_CN"><Text>+5 自在</Text></Replace>
 		<Replace Tag="LOC_HSA_PROMO_DICHEN_AURA_PREVIEW" Language="zh_Hans_CN"><Text>+{1_Amount} 涤尘：相邻的墨魉</Text></Replace>
 		<Replace Tag="LOC_ABILITY_HONGSHAN_MOLIANG_TERRAIN_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
