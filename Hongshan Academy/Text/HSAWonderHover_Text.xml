@@ -21,8 +21,8 @@
         <Replace Tag="LOC_HSA_HOVER_SI" Language="en_US"><Text>{1_Ability}: +{2_Num} to each yield</Text></Replace>
         <Replace Tag="LOC_HSA_HOVER_RETAINED" Language="zh_Hans_CN"><Text>保留地块产出：{1_Icons}</Text></Replace>
         <Replace Tag="LOC_HSA_HOVER_RETAINED" Language="en_US"><Text>Retained tile yields: {1_Icons}</Text></Replace>
-        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="zh_Hans_CN"><Text>此单元格不保留地块产出：未与自然奇观相邻，建造前也没有地形、地貌和资源以外的产出。</Text></Replace>
-        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="en_US"><Text>This tile keeps no tile yields: it is not next to a natural wonder and gave nothing beyond its terrain, feature and resource.</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="zh_Hans_CN"><Text>此单元格不保留地块产出：不是受奇观增幅的地块，建造前也没有地形、地貌和资源以外的产出。</Text></Replace>
+        <Replace Tag="LOC_HSA_HOVER_NO_RETAINED" Language="en_US"><Text>This tile keeps no tile yields: it is not boosted by a wonder and gave nothing beyond its terrain, feature and resource.</Text></Replace>
         <Replace Tag="LOC_HSA_WONDER_TOTAL" Language="zh_Hans_CN"><Text>{1_Name}：{2_Value}</Text></Replace>
         <Replace Tag="LOC_HSA_WONDER_TOTAL" Language="en_US"><Text>{1_Name}: {2_Value}</Text></Replace>
         <Replace Tag="LOC_HSA_WONDER_POINTS_TOTAL" Language="zh_Hans_CN"><Text>{1_Name}点数：{2_Value}</Text></Replace>
