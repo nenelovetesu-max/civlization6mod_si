@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 无界面：只用来加载同名的 HSAYieldRelay.lua（山河为墨的地块产出回传）。 -->
+<Context Name="HSAYieldRelay">
+    <Container ID="Root" Anchor="L,T" Size="1,1" Hidden="1"/>
+</Context>

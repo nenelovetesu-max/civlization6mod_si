@@ -7,7 +7,7 @@
 -- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
 -- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-9"
+local VERSION = "selftest-10"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -256,7 +256,7 @@ local function DiagPlotYields(pid, player)
 			end
 			if (district ~= nil or districtType >= 0 or kf ~= nil or (snap ~= nil and extra)) and districtType ~= WONDER_DISTRICT then
 				local ok, err = pcall(function() log(string.format(
-					"DIAG t=%d city=%d p=%d@%d,%d D=%s done=%s T=%s F=%s R=%s I=%s snap=%s res0=%s KF=%s KFD=%s KFP=%s KFC=%s S=%s SB=%s PLOT=%s DT=%s DY=%s",
+					"DIAG t=%d city=%d p=%d@%d,%d D=%s done=%s T=%s F=%s R=%s I=%s snap=%s res0=%s KF=%s KFD=%s KFP=%s KFC=%s PY=%s S=%s SB=%s PLOT=%s DT=%s DY=%s",
 					turn, Num(city:GetID()), plot:GetIndex(), plot:GetX(), plot:GetY(),
 					DiagRow("Districts", "DistrictType", districtType),
 					tostring(district ~= nil and IsDistrictComplete(district) or false),
@@ -267,6 +267,7 @@ local function DiagPlotYields(pid, player)
 					tostring(snap), tostring(plot:GetProperty("HSA_S_RESOURCE")),
 					DiagRow("Features", "FeatureType", kf), tostring(plot:GetProperty("HSA_KF_DONE")),
 					tostring(plot:GetProperty("HSA_KF_PLAYER")), tostring(plot:GetProperty("HSA_KF_CITY")),
+					DiagList(function(y) return Num(plot:GetProperty("HSA_PY_" .. y.index)) end),
 					DiagList(function(y) return Num(plot:GetProperty("HSA_S_" .. y.index)) end),
 					DiagList(function(y) return Num(plot:GetProperty("HSA_SB_" .. y.index)) end),
 					DiagList(function(y) return Num(S(function() return plot:GetYield(y.index) end, 0)) end),

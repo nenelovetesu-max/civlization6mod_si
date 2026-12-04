@@ -400,6 +400,8 @@
 			<File>UI/HSALeaderScene.lua</File>
 			<File>UI/HSAWonderHover.lua</File>
 			<File>UI/HSAWonderYields.lua</File>
+			<File>UI/HSAYieldRelay.lua</File>
+			<File>UI/HSAYieldRelay.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
         <File>UI/HSATechTree.lua</File>
         <File>UI/HSACivicsTree.lua</File>
@@ -461,6 +463,10 @@
 		<AddUserInterfaces id="HSA_UI" criteria="HSA_GatheringStorm">
 			<Properties><Context>InGame</Context></Properties>
 			<File>UI/Hongshan_MoliangPanel.xml</File>
+		</AddUserInterfaces>
+		<AddUserInterfaces id="HSA_YieldRelay_UI" criteria="HSA_GatheringStorm">
+			<Properties><Context>InGame</Context></Properties>
+			<File>UI/HSAYieldRelay.xml</File>
 		</AddUserInterfaces>
 		<UpdateAudio id="HSA_Audio" criteria="HSA_GatheringStorm">
 			<File>Platforms/Windows/Audio/HongshanBanks.ini</File>
@@ -639,6 +645,8 @@
 		<File>Data/Hongshan_Unit_WonderRush.sql</File>
 		<File>UI/HSAWonderHover.lua</File>
 		<File>UI/HSAWonderYields.lua</File>
+		<File>UI/HSAYieldRelay.lua</File>
+		<File>UI/HSAYieldRelay.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
         <File>UI/HSATechTree.lua</File>
         <File>UI/HSACivicsTree.lua</File>

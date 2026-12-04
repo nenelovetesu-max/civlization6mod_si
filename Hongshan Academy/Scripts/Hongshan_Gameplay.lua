@@ -468,6 +468,10 @@ local function RecordEmptyTile(p, city, sites)
 		local base = BaseTileYield(p, y[1])
 		local total = base + (nwYields[y[1]] or 0)
 		if not improved then
+			-- 界面端回传的完整产出（HSA_PY_*，见 UI/HSAYieldRelay.lua）：游戏核心的
+			-- Plot:GetYield 只有地形 / 地貌 / 资源基础值，奇观给的加成读不到。
+			local relayed = p:GetProperty("HSA_PY_" .. y[1])
+			if type(relayed) == "number" then total = math.max(total, relayed) end
 			total = math.max(total, SafeCall(function() return p:GetYield(y[1]) end, total))
 		end
 		SetProp(p, "HSA_S_" .. y[1], total)
@@ -560,11 +564,23 @@ local function RaiseSnapshot(p, city)
 	local imp = SafeCall(function() return p:GetImprovementType() end, -1)
 	if imp ~= nil and imp >= 0 then return end
 	for _, y in ipairs(YIELD_LIST) do
-		local now = SafeCall(function() return p:GetYield(y[1]) end, nil)
+		local now = p:GetProperty("HSA_PY_" .. y[1])
+		if type(now) ~= "number" then now = SafeCall(function() return p:GetYield(y[1]) end, nil) end
 		if now ~= nil and now > (p:GetProperty("HSA_S_" .. y[1]) or 0) then
 			SetProp(p, "HSA_S_" .. y[1], now)
 		end
 	end
+end
+
+-- 请界面端回传本地玩家各地块的完整产出（奇观加成只有界面端读得到）。
+-- 界面端处理后会调 GameEvents.HSA_PlotYields，见下面的挂载。
+local function RequestPlotYields(playerID)
+	-- 界面端只服务本地玩家；AI 的回合不发请求
+	local localPlayer = SafeCall(function() return Game.GetLocalPlayer() end, playerID)
+	if playerID ~= nil and localPlayer ~= playerID then return end
+	if type(LuaEvents) ~= "table" then return end
+	local fire = LuaEvents.HSA_RequestPlotYields
+	if fire ~= nil then pcall(fire) end
 end
 
 local function BuildingFireworks(pCity)
@@ -2293,6 +2309,9 @@ local function OnTurnStart(playerID)
 	ok, err = pcall(AISignoffIdle, playerID, pPlayer)
 	if not ok then Log("AI Sign Off (idle) failed: " .. tostring(err)) end
 	RefreshPlayer(playerID, pPlayer)
+	-- 上一回合由界面端回传的完整产出已写进 HSA_PY_*；再请界面端刷新一次，
+	-- 收到回传后会自动再记一遍空地快照（见 HSA_PlotYields）。
+	RequestPlotYields(playerID)
 end
 
 local function OnPlayerTurnActivated(playerID, isFirstTime)
@@ -2477,6 +2496,28 @@ AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildin
 		UpdateDistrictTiles(city)
 		UpdateCityYields(player, city)
 	end
+	-- 奇观给地块的加成只有界面端读得到：请界面端回传，稍后再刷一遍快照
+	RequestPlotYields(playerID)
+end)
+-- 界面端回传的完整地块产出（UI/HSAYieldRelay.lua）。
+AddHandler(GameEvents, "HSA_PlotYields", function(playerID, params)
+	if type(params) ~= "table" or not IsHongshan(playerID) then return end
+	local data = params.Data
+	if type(data) ~= "string" then return end
+	for part in string.gmatch(data, "[^;]+") do
+		local index, values = part:match("^(%d+):(.*)$")
+		local plot = index and Map.GetPlotByIndex(tonumber(index))
+		if plot ~= nil then
+			local n = 1
+			for v in string.gmatch(values, "[^,]+") do
+				local entry = YIELD_LIST[n]
+				if entry ~= nil then SetProp(plot, "HSA_PY_" .. entry[1], tonumber(v) or 0) end
+				n = n + 1
+			end
+		end
+	end
+	local pPlayer = Players[playerID]
+	if pPlayer ~= nil then RefreshPlayer(playerID, pPlayer) end
 end)
 AddHandler(Events, "DistrictAddedToMap", function(playerID, districtID, cityID, x, y, districtType)
 	if not HasSiAbility(playerID) or districtType == CITY_CENTER or districtType == WONDER_DIST then return end
@@ -2752,7 +2793,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix40 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix41 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2760,4 +2801,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix40" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix41" end
