@@ -7,7 +7,7 @@
 -- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
 -- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-11"
+local VERSION = "selftest-12"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -207,81 +207,6 @@ local function DistrictsOf(city)
 	end
 	return list, "逐格"
 end
--- 诊断（临时，2026-12-03）：区域 / 受保护地块的收益细节。查完就删。
--- 每行：D=区域类型 done=是否完工 T/F/R/I=地形/地貌/资源/改良
--- S/SB=空地快照（全部/基础） res0=快照时的资源 snap=快照标记 KF*=保留地貌记录
--- PLOT=plot:GetYield  DT=写在区域格上的继承位 DY=district:GetYield（游戏实际生效值）
--- 属性不存在时 GetProperty 什么都不返回（连 nil 都没有），直接给 tostring 会报
--- 「value expected」；外面多套一层括号就固定成一个值。
-local DIAG_Y = {}
-for _, y in ipairs({ { "FOOD", "HSA_DT_FOOD" }, { "PRODUCTION", "HSA_DT_PROD" }, { "GOLD", "HSA_DT_GOLD" },
-		{ "SCIENCE", "HSA_DT_SCI" }, { "CULTURE", "HSA_DT_CULT" }, { "FAITH", "HSA_DT_FAITH" } }) do
-	local i = idx("Yields", "YIELD_" .. y[1])
-	if i then DIAG_Y[#DIAG_Y + 1] = { index = i, dt = y[2] } end
-end
-local function DiagRow(tbl, field, i)
-	if type(i) ~= "number" or i < 0 then return "-" end
-	local ok, row = pcall(function() return GameInfo[tbl][i] end)
-	if ok and row and row[field] ~= nil then return tostring(row[field]) end
-	return tostring(i)
-end
-local function DiagList(get)
-	local t = {}
-	for _, y in ipairs(DIAG_Y) do t[#t + 1] = get(y) end
-	return table.concat(t, ",")
-end
-local function DiagPlotYields(pid, player)
-	local turn = S(function() return Game.GetCurrentGameTurn() end, 0)
-	log("DIAG begin t=" .. turn .. " pid=" .. tostring(pid))
-	for _, city in player:GetCities():Members() do
-		local byPlot, seen = {}, {}
-		for _, d in ipairs(DistrictsOf(city)) do
-			local p = S(function() return Map.GetPlot(d:GetX(), d:GetY()) end)
-			if p then byPlot[p:GetIndex()] = d end
-		end
-		local plots = CityPlots(city)
-		for _, p in ipairs(plots) do seen[p:GetIndex()] = true end
-		for index, d in pairs(byPlot) do
-			if not seen[index] then
-				local p = S(function() return Map.GetPlot(d:GetX(), d:GetY()) end)
-				if p then plots[#plots + 1] = p end
-			end
-		end
-		for _, plot in ipairs(plots) do
-			local district = byPlot[plot:GetIndex()]
-			local kf = plot:GetProperty("HSA_KF_FEATURE")
-			local snap = plot:GetProperty("HSA_SNAP")
-			local districtType = S(function() return plot:GetDistrictType() end, -1)
-			local extra = false
-			for _, y in ipairs(DIAG_Y) do
-				if Num(plot:GetProperty("HSA_S_" .. y.index)) > Num(plot:GetProperty("HSA_SB_" .. y.index)) then extra = true end
-			end
-			if (district ~= nil or districtType >= 0 or kf ~= nil or (snap ~= nil and extra)) and districtType ~= WONDER_DISTRICT then
-				local ok, err = pcall(function() log(string.format(
-					"DIAG t=%d city=%d p=%d@%d,%d D=%s done=%s T=%s F=%s R=%s I=%s snap=%s res0=%s KF=%s KFD=%s KFP=%s KFC=%s PY=%s S=%s SB=%s PLOT=%s DT=%s DY=%s",
-					turn, Num(city:GetID()), plot:GetIndex(), plot:GetX(), plot:GetY(),
-					DiagRow("Districts", "DistrictType", districtType),
-					tostring(district ~= nil and IsDistrictComplete(district) or false),
-					DiagRow("Terrains", "TerrainType", S(function() return plot:GetTerrainType() end, -1)),
-					DiagRow("Features", "FeatureType", S(function() return plot:GetFeatureType() end, -1)),
-					DiagRow("Resources", "ResourceType", S(function() return plot:GetResourceType() end, -1)),
-					DiagRow("Improvements", "ImprovementType", S(function() return plot:GetImprovementType() end, -1)),
-					tostring(snap), tostring((plot:GetProperty("HSA_S_RESOURCE"))),
-					DiagRow("Features", "FeatureType", kf), tostring((plot:GetProperty("HSA_KF_DONE"))),
-					tostring((plot:GetProperty("HSA_KF_PLAYER"))), tostring((plot:GetProperty("HSA_KF_CITY"))),
-					DiagList(function(y) return Num(plot:GetProperty("HSA_PY_" .. y.index)) end),
-					DiagList(function(y) return Num(plot:GetProperty("HSA_S_" .. y.index)) end),
-					DiagList(function(y) return Num(plot:GetProperty("HSA_SB_" .. y.index)) end),
-					DiagList(function(y) return Num(S(function() return plot:GetYield(y.index) end, 0)) end),
-					DiagList(function(y) return Bits(plot, y.dt, 5) end),
-					DiagList(function(y) return district and Num(S(function() return district:GetYield(y.index) end, 0)) or 0 end)))
-				end)
-				if not ok then log("DIAG plot error p=" .. tostring(plot:GetIndex()) .. " " .. tostring(err)) end
-			end
-		end
-	end
-end
-
 -- 缘缘庄的魅力基础住房（读数据库，与原 mod 同口径）
 local YYZ_BASE_HOUSING, YYZ_BANDS = 0, {}
 pcall(function()
@@ -927,8 +852,6 @@ local function TurnChecks(pid, processed)
 	RunGroup("奇观尤里卡鼓舞", CheckBoosts, pid, player)
 	RunGroup("金字塔次数", CheckPyramids, pid, player)
 	RunGroup("造价记账", Bookkeeping, pid, player)
-	local diagOk, diagErr = pcall(DiagPlotYields, pid, player)
-	if not diagOk then log("DIAG ERROR " .. tostring(diagErr)) end
 	Status("回合 " .. turn)
 end
 local function TryRun(pid, force)
