@@ -7,7 +7,7 @@
 -- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
 -- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-10"
+local VERSION = "selftest-11"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -211,6 +211,8 @@ end
 -- 每行：D=区域类型 done=是否完工 T/F/R/I=地形/地貌/资源/改良
 -- S/SB=空地快照（全部/基础） res0=快照时的资源 snap=快照标记 KF*=保留地貌记录
 -- PLOT=plot:GetYield  DT=写在区域格上的继承位 DY=district:GetYield（游戏实际生效值）
+-- 属性不存在时 GetProperty 什么都不返回（连 nil 都没有），直接给 tostring 会报
+-- 「value expected」；外面多套一层括号就固定成一个值。
 local DIAG_Y = {}
 for _, y in ipairs({ { "FOOD", "HSA_DT_FOOD" }, { "PRODUCTION", "HSA_DT_PROD" }, { "GOLD", "HSA_DT_GOLD" },
 		{ "SCIENCE", "HSA_DT_SCI" }, { "CULTURE", "HSA_DT_CULT" }, { "FAITH", "HSA_DT_FAITH" } }) do
@@ -264,9 +266,9 @@ local function DiagPlotYields(pid, player)
 					DiagRow("Features", "FeatureType", S(function() return plot:GetFeatureType() end, -1)),
 					DiagRow("Resources", "ResourceType", S(function() return plot:GetResourceType() end, -1)),
 					DiagRow("Improvements", "ImprovementType", S(function() return plot:GetImprovementType() end, -1)),
-					tostring(snap), tostring(plot:GetProperty("HSA_S_RESOURCE")),
-					DiagRow("Features", "FeatureType", kf), tostring(plot:GetProperty("HSA_KF_DONE")),
-					tostring(plot:GetProperty("HSA_KF_PLAYER")), tostring(plot:GetProperty("HSA_KF_CITY")),
+					tostring(snap), tostring((plot:GetProperty("HSA_S_RESOURCE"))),
+					DiagRow("Features", "FeatureType", kf), tostring((plot:GetProperty("HSA_KF_DONE"))),
+					tostring((plot:GetProperty("HSA_KF_PLAYER"))), tostring((plot:GetProperty("HSA_KF_CITY"))),
 					DiagList(function(y) return Num(plot:GetProperty("HSA_PY_" .. y.index)) end),
 					DiagList(function(y) return Num(plot:GetProperty("HSA_S_" .. y.index)) end),
 					DiagList(function(y) return Num(plot:GetProperty("HSA_SB_" .. y.index)) end),
