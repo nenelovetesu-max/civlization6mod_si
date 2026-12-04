@@ -14,3 +14,8 @@ INSERT OR IGNORE INTO CivilopediaPageLayoutChapters (PageLayoutId, ChapterId, So
 	('Unit', 'HSA_DETAILS', 5),
 	('District', 'HSA_DETAILS', 5),
 	('Project', 'HSA_DETAILS', 5);
+
+-- Civilopedia leader page quote (2026-12-03). Like the game's own leader quotes, the text has no
+-- quotation marks. LeaderQuotes is in the gameplay database, which is the only one this file loads into.
+INSERT INTO LeaderQuotes (LeaderType, Quote) VALUES
+	('LEADER_HONGSHAN_SI', 'LOC_PEDIA_LEADERS_PAGE_LEADER_HONGSHAN_SI_QUOTE');

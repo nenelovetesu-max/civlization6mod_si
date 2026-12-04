@@ -257,6 +257,10 @@
 			<Properties><LoadOrder>2000000037</LoadOrder></Properties>
 			<File>Data/Hongshan_District_AppealYields.sql</File>
 		</UpdateDatabase>
+		<UpdateDatabase id="HSA_LeaderKeepFeatures" criteria="HSA_GatheringStorm">
+			<Properties><LoadOrder>2000000038</LoadOrder></Properties>
+			<File>Data/Hongshan_Leader_KeepFeatures.sql</File>
+		</UpdateDatabase>
 		<UpdateDatabase id="HSA_DistrictHousing" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>243</LoadOrder></Properties>
 			<File>Data/Hongshan_District_Housing.sql</File>
@@ -527,6 +531,7 @@
 		<File>Data/Hongshan_Leader_NWDistrictTiles.sql</File>
 		<File>Data/Hongshan_Leader_NWAppeal.sql</File>
 		<File>Data/Hongshan_District_AppealYields.sql</File>
+		<File>Data/Hongshan_Leader_KeepFeatures.sql</File>
 		<File>Data/Hongshan_District_Housing.sql</File>
 		<File>Data/Hongshan_Project_Rewards.sql</File>
 		<File>Data/Hongshan_District_Growth.sql</File>
