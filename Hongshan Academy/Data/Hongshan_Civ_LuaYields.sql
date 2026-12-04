@@ -6,8 +6,8 @@
 --   山河为墨  world wonders next to a natural wonder, or on a tile that had extra yields:
 --             what the tile gave when it was empty (districts get theirs as district
 --             yields, Hongshan_Leader_NWDistrictTiles.sql); 落款 rewards
---   缘缘庄    after Urbanization: +0.1 of every yield per citizen per improved luxury
---             type (x2 in the capital); half its housing as production once it has a building
+--   缘缘庄    +0.1 of each yield per citizen per distinct developed luxury in a city with
+--             a completed, unpillaged Manor; production based on base appeal housing
 --   烟火生缘  while it runs: food = 40% of the city's production
 -- (the Ethiopia-style "X% of one yield as another" effect only exists for faith,
 --  so the conversion from science is done this way)

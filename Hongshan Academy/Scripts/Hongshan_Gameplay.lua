@@ -615,11 +615,13 @@ local function YuanyuanAdjacentHousing(plot)
 	return housing
 end
 
+-- City luxury income activates with the first operational Manor and is shared by the city.
 local function YuanyuanProduction(city)
-	local production = 0
-	if DISTRICT_YYZ == nil then return production end
+	local production, hasManor = 0, false
+	if DISTRICT_YYZ == nil then return production, hasManor end
 	for _, district in ipairs(DistrictsOf(city)) do
 		if district:GetType() == DISTRICT_YYZ and IsDistrictComplete(district) and not IsDistrictPillaged(district) then
+			hasManor = true
 			local plot = Map.GetPlot(district:GetX(), district:GetY())
 			if plot then
 				local appeal = SafeCall(function() return plot:GetAppeal() end, 0)
@@ -628,7 +630,37 @@ local function YuanyuanProduction(city)
 			end
 		end
 	end
-	return production
+	return production, hasManor
+end
+
+local function CityDevelopedLuxuries(player, city, plots)
+	local resources = SafeCall(function() return player:GetResources() end)
+	local seen, count = {}, 0
+	for _, plot in ipairs(plots) do
+		local index = plot:GetResourceType()
+		local row = index and index >= 0 and GameInfo.Resources[index]
+		if row and row.ResourceClassType == "RESOURCECLASS_LUXURY" and not seen[index]
+			and plot:GetOwner() == city:GetOwner()
+			and plot:GetImprovementType() >= 0 and not plot:IsImprovementPillaged() then
+			local extracted = SafeCall(function() return resources:IsResourceExtractableAt(plot) end)
+			if extracted == nil then
+				local improvement = GameInfo.Improvements[plot:GetImprovementType()]
+				if improvement and SafeCall(function() return resources:IsResourceVisible(row.Hash) end, true) then
+					for valid in GameInfo.Improvement_ValidResources() do
+						if valid.ImprovementType == improvement.ImprovementType and valid.ResourceType == row.ResourceType then
+							extracted = true
+							break
+						end
+					end
+				end
+			end
+			if extracted == true or extracted == 1 then
+				seen[index] = true
+				count = count + 1
+			end
+		end
+	end
+	return count
 end
 
 local function UpdateCityYields(pPlayer, pCity)
@@ -653,7 +685,8 @@ local function UpdateCityYields(pPlayer, pCity)
 	end
 
 	local sites = CityWonderSites(pCity)
-	for _, p in ipairs(OwnedPlots(pCity)) do
+	local owned = OwnedPlots(pCity)
+	for _, p in ipairs(owned) do
 		local w = WonderOnPlot(p, pCity, sites)
 		-- finished: the tile says so or the city has the wonder (the tile flag alone is not reliable)
 		local completedWonder = IsCompletedWonder(p, w, pCity)
@@ -702,13 +735,17 @@ local function UpdateCityYields(pPlayer, pCity)
 		AddTo(extra, YIELD_FOOD, prod * PROJECT_FOOD_PCT / 100)
 	end
 
-	-- Each completed Manor contributes an integer every turn.
-	if YIELD_PROD ~= nil then AddTo(extra, YIELD_PROD, YuanyuanProduction(pCity)) end
+	local manorProduction, hasManor = YuanyuanProduction(pCity)
+	if YIELD_PROD ~= nil then AddTo(extra, YIELD_PROD, manorProduction) end
+	-- One tenth of each yield per citizen and developed luxury type, paid over ten turns.
+	local manorTenths = hasManor and pCity:GetPopulation() * CityDevelopedLuxuries(pPlayer, pCity, owned) or 0
 	local turn = Game.GetCurrentGameTurn()
 	local phase4 = turn % 4
+	local phase10 = turn % 10
+	local manorPayout = math.floor(manorTenths * (phase10 + 1) / 10) - math.floor(manorTenths * phase10 / 10)
 	for _, y in ipairs(YIELD_LIST) do
 		local payout = math.floor(((quarters[y[1]] or 0) + phase4) / 4)
-		payout = payout + math.floor(((tenths[y[1]] or 0) + turn % 10) / 10)
+		payout = payout + math.floor(((tenths[y[1]] or 0) + turn % 10) / 10) + manorPayout
 		SetBits(plot, y[2], math.floor(extra[y[1]] + 0.5) + payout, Y_BITS)
 	end
 	-- Sign Off grants no Great Person points: clear the bits older saves carry
@@ -1177,6 +1214,9 @@ end
 -- 写意 also makes a new 墨魉 in the capital
 local function SyncMoliang(pUnit)
 	if IsGoneUnit(pUnit) then return end
+	if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_EXPERIENCE"] then
+		SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_EXPERIENCE", true)
+	end
 	local pPlayer = Players[pUnit:GetOwner()]
 	local cache = moliangCache[pUnit:GetOwner()]
 	if cache == nil or cache[pUnit:GetID()] == nil then CacheMoliang(pUnit) end
@@ -2794,7 +2834,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix42 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix43 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2802,4 +2842,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix42" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix43" end
