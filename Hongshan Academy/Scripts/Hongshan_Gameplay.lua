@@ -551,6 +551,22 @@ local function HadExtraYields(p)
 	return false
 end
 
+-- 施工开始/奇观完工后，地块上的奇观加成可能才生效（例如和奇观同回合放下区域）。
+-- 把快照抬到当前地块产出，只升不降；只在还没有完工的区域格上用，那里继承位仍是 0，
+-- 不会把区域自己的产出算回来。有改良设施时跳过：它的产出不该被继承。
+local function RaiseSnapshot(p, city)
+	if p == nil or p:GetProperty("HSA_SNAP") ~= 1 then return end
+	if p:GetProperty("HSA_KF_FEATURE") == nil and not HSAWonderYields.KeepsWonderFeature(p, city) then return end
+	local imp = SafeCall(function() return p:GetImprovementType() end, -1)
+	if imp ~= nil and imp >= 0 then return end
+	for _, y in ipairs(YIELD_LIST) do
+		local now = SafeCall(function() return p:GetYield(y[1]) end, nil)
+		if now ~= nil and now > (p:GetProperty("HSA_S_" .. y[1]) or 0) then
+			SetProp(p, "HSA_S_" .. y[1], now)
+		end
+	end
+end
+
 local function BuildingFireworks(pCity)
 	if PROJECT_FW == nil then return false end
 	local pQueue = pCity:GetBuildQueue()
@@ -2450,6 +2466,13 @@ AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildin
 	if player == nil then return end
 	for _, city in player:GetCities():Members() do
 		RecordEmptyTiles(city)
+		-- 在建区域格也要抬快照：奇观刚完工时，这些格子上的加成可能才生效
+		for _, district in ipairs(DistrictsOf(city)) do
+			local d = district:GetType()
+			if d ~= CITY_CENTER and d ~= WONDER_DIST and not IsDistrictComplete(district) then
+				RaiseSnapshot(Map.GetPlot(district:GetX(), district:GetY()), city)
+			end
+		end
 		UpdateHousing(city)
 		UpdateDistrictTiles(city)
 		UpdateCityYields(player, city)
@@ -2458,7 +2481,11 @@ end)
 AddHandler(Events, "DistrictAddedToMap", function(playerID, districtID, cityID, x, y, districtType)
 	if not HasSiAbility(playerID) or districtType == CITY_CENTER or districtType == WONDER_DIST then return end
 	local city = Players[playerID]:GetCities():FindID(cityID)
-	if city then ConstructionFeature(Map.GetPlot(x, y), city, "district:" .. districtID, false, true) end
+	if city then
+		local plot = Map.GetPlot(x, y)
+		ConstructionFeature(plot, city, "district:" .. districtID, false, true)
+		RaiseSnapshot(plot, city)
+	end
 end)
 AddHandler(Events, "DistrictBuildProgressChanged", function(playerID, _, cityID, _, _, districtType, _, _, progress)
 	if progress ~= 100 or districtType == CITY_CENTER or districtType == WONDER_DIST then return end
