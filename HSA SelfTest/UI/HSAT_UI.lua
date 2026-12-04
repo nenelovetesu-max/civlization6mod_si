@@ -77,7 +77,7 @@ local function ModParameter(name, default)
 	if v == nil then pcall(function() v = tonumber(GlobalParameters[name]) end) end
 	return v or default
 end
-local RUSH_PCT = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
+local RUSH_PCT = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
 
 local function LocalPlayer() local pid = Game.GetLocalPlayer(); return pid, (pid ~= nil and pid >= 0) and Players[pid] or nil end
 local function IsHSLocal()
@@ -1148,7 +1148,7 @@ local function E12Steps()
 		mark()
 		local cost = q():GetBuildingCost(row.Index)
 		ctx.net = NetCost(cost, city, row)
-		ctx.want = math.min(math.floor(ctx.net * RUSH_PCT / 100 + 0.5), cost - ctx.p0)
+		ctx.want = math.min(math.floor(cost * RUSH_PCT / 100 + 0.5), cost - ctx.p0)
 		if ctx.want <= 0 then skip("正常加速", "按公式本次加速量为 0"); ctx.skipRush = true; return end
 		SendMod("HSA_MoliangRush", RushParams(MyUnit(ctx.uid), city, row, site))
 		WaitFor(function() return (city:GetProperty("HSA_RUSH_REVISION") or 0) ~= ctx.r0 end, 300, "加速生效（修订号变化）")
@@ -1161,7 +1161,7 @@ local function E12Steps()
 				skip("加速量", "加速让奇观当场建成，按完工状态核对，不比较已出队建筑的进度")
 			else
 				local d = q():GetBuildingProgress(row.Index) - ctx.p0
-				check("加速 = 折后造价 " .. RUSH_PCT .. "% = " .. ctx.want, d == ctx.want, "实际 +" .. d .. "（折后造价 " .. ctx.net .. "）")
+				check("加速 = 原始造价 " .. RUSH_PCT .. "% = " .. ctx.want, d == ctx.want, "实际 +" .. d .. "（折后造价 " .. ctx.net .. "）")
 			end
 			local u = MyUnit(ctx.uid)
 			check("加速消耗 1 次", u ~= nil and Num(u:GetProperty("HSA_CHARGES")) == ctx.ch - 1, u and u:GetProperty("HSA_CHARGES"))
@@ -1175,7 +1175,7 @@ local function E12Steps()
 		local prog = q():GetBuildingProgress(row.Index)
 		ctx.cost = Num(ctx.costG)
 		ctx.remaining = ctx.cost - prog
-		ctx.per = NetCost(ctx.cost, city, row) * 7.5 / 100
+		ctx.per = ctx.cost * 15 / 100
 		if ctx.remaining > 0 then
 			ctx.needed = math.max(1, math.ceil((ctx.remaining - 0.5) / ctx.per - 1e-9))
 			ctx.K = ctx.needed + 3

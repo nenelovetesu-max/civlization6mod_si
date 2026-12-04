@@ -26,8 +26,8 @@
 --                写意 3, 自在 / 涤尘 / 逍遥 1 each, 点睛 2 per era (unit property
 --                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; hidden inherent
 --                era growth (+2 per era after Ancient), 点睛 era strength and death respawn
---                (abilities); Qin-style wonder speed-up (5% per charge) and 落款
---                (7.5% per charge, independent overflow rewards): the
+--                (abilities); Qin-style wonder speed-up (10% per charge) and 落款
+--                (15% per charge, independent overflow rewards): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
 --                start (AIRush) but keep 4 per unit for 落款. A corps / army keeps the
@@ -70,7 +70,7 @@ local NWAPP_BITS         = 2    -- Hongshan_Leader_NWAppeal.sql
 local MAX_ERA_LEVEL      = 9    -- ABILITY_HONGSHAN_MOLIANG_ERA_1..9
 local MAX_GROWTH_LEVEL   = 8    -- ABILITY_HONGSHAN_MOLIANG_GROWTH_1..8
 local CONVERSION_PCT     = 10   -- food, gold and production = 10% of science
--- one charge = 5% of the wonder's cost. A mod's own GlobalParameters row is read
+-- one charge = 10% of the wonder's original cost (before our discount). A mod's own GlobalParameters row is read
 -- from GameInfo: the GlobalParameters.NAME shortcut only holds the base game's values.
 local function ModParameter(name, default)
 	local value
@@ -83,7 +83,7 @@ local function ModParameter(name, default)
 	end
 	return value or default
 end
-local RUSH_PCT           = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
+local RUSH_PCT           = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
 local HOUSE_PER_RIVER    = 1    -- one bonus when the district touches any river
 local HOUSE_PER_MOUNTAIN = 1
 local HOUSE_PER_WONDER   = 2    -- per adjacent natural wonder tile or finished world wonder
@@ -96,12 +96,12 @@ local PROMO_CHARGES      = { YANMO = 3, QIBI = 3, BAIMIAO = 3, ZIZAI = 1, DICHEN
 local CHARGES_PER_ERA    = 2
 local AI_CHARGES_PER_TURN = 4   -- AI: charges each 墨魉 may spend at the start of its turn
 local AI_IDLE_SIGNOFF_TURNS = 3 -- AI: turn starts in a row with no world wonder under construction (at peace) before idle 墨魉 sign off
-local AI_SIGNOFF_RESERVE = 4    -- AI: charges each 墨魉 keeps back from 加速 for 落款 (4 x 7.5% = 30% of a wonder; 2026-12-03)
+local AI_SIGNOFF_RESERVE = 4    -- AI: charges each 墨魉 keeps back from 加速 for 落款 (4 x 15% = 60% of a wonder; 2026-12-03)
 -- 落款: progress per charge and refund per overflow charge (both % of the wonder's cost).
 -- Each overflow charge adds a random standard yield: +0.5 a turn on a wonder still being
 -- built, a fixed +0.2 (two tenths, FINISHED_TENTHS) on a wonder that already stands.
 -- v0.6.32-fix16: Sign Off no longer grants Great Person points.
-local SIGNOFF_PCT        = 7.5
+local SIGNOFF_PCT        = 15
 local SIGNOFF_REFUND_PCT = 1
 local SIGNOFF_GP_BITS    = 24   -- twentieth-point bits in Hongshan_Leader_WonderTwice_GreatPeople.sql
 local FINISHED_TENTHS    = 2
@@ -1533,12 +1533,6 @@ local function WonderDiscountKey(row)
     return "HSA_WONDER_DISCOUNT_" .. row.BuildingType
 end
 
-local function NetWonderCost(base, city, row)
-    if not HasSiAbility(city:GetOwner()) then return base end
-    local discount = city:GetProperty(WonderDiscountKey(row))
-    return math.max(1, base - (discount or math.floor(base * 0.20 + 0.5)))
-end
-
 function ApplyWonderDiscount(city)
     local owner = city:GetOwner()
     if not HasSiAbility(owner) then return end
@@ -1634,7 +1628,7 @@ function OnRushRequest(playerID, params)
     if revision ~= params.Revision then return end
     local cost, progress = params.Cost, params.Progress
     if type(cost) ~= "number" or type(progress) ~= "number" or progress < 0 or progress >= cost then return end
-    local amount = math.min(math.floor(NetWonderCost(cost, city, row) * RUSH_PCT / 100 + 0.5), cost - progress)
+    local amount = math.min(math.floor(cost * RUSH_PCT / 100 + 0.5), cost - progress)
     if amount <= 0 then return end
 
     local ok, err = pcall(function() queue:AddProgress(amount) end)
@@ -1711,7 +1705,7 @@ function AIRush(playerID, pPlayer)
 			local spent = 0
 			while spent < AI_CHARGES_PER_TURN and #targets > 0 and (unit:GetProperty("HSA_CHARGES") or 0) > AI_SIGNOFF_RESERVE do
 				local t = targets[1]
-				local amount = math.floor(NetWonderCost(WonderBaseCost(t.queue, t.row), t.city, t.row) * RUSH_PCT / 100 + 0.5)
+				local amount = math.floor(WonderBaseCost(t.queue, t.row) * RUSH_PCT / 100 + 0.5)
 				local ok, err = false, "no cost"
 				if amount > 0 then ok, err = pcall(function() t.queue:AddProgress(amount) end) end
 				if ok then
@@ -1848,8 +1842,7 @@ function OnSignoffRequest(playerID, params)
     local queue = city:GetBuildQueue()
     local cost = WonderBaseCost(queue, row)
     if not cost or cost <= 0 then return Reject("no cost") end
-    local netCost = NetWonderCost(cost, city, row)
-    local per = netCost * SIGNOFF_PCT / 100
+    local per = cost * SIGNOFF_PCT / 100
     local credit, completedNow, overflow = 0, false, 0
     if finished then
         overflow = charges
@@ -2019,7 +2012,7 @@ function AISignoffToFinish(playerID, pPlayer)
 			local remaining, exact, how = nil, false, nil
 			if cost > 0 then remaining, exact, how = AIWonderRemaining(city, queue, row, cost) end
 			if remaining ~= nil and remaining > 0 then
-				local per = NetWonderCost(cost, city, row) * SIGNOFF_PCT / 100
+				local per = cost * SIGNOFF_PCT / 100
 				table.insert(targets, { city = city, queue = queue, row = row, cost = cost, per = per,
 					remaining = remaining, exact = exact, how = how, spare = exact and 0 or 1,
 					needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9)) })
@@ -2834,7 +2827,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix43 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix44 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2842,4 +2835,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix43" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix44" end

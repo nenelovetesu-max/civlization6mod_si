@@ -35,9 +35,9 @@ local function ModParameter(name, default)
     end
     return value or default
 end
-local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
+local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
 -- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
-local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 7.5, 1
+local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 15, 1
 
 local function NetWonderCost(base, city, row)
     local cfg = PlayerConfigurations[city:GetOwner()]
@@ -88,7 +88,7 @@ local function RushState(unit, charges)
                         WonderID = row.Index, Cost = cost, Progress = progress,
                         Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
                     }
-                    local amount = math.min(math.floor(NetWonderCost(cost, city, row) * percent / 100 + 0.5), cost - progress)
+                    local amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress)
                     local breakdown = HSAWonderYields.Details(plot, false, row.Index)
                     return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount)
                         .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_EFFECTIVE_WONDER_COST", NetWonderCost(cost, city, row))
@@ -160,7 +160,7 @@ local function SignoffState(unit)
     local cost = WonderCost(queue, row)
     if not cost then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
     local netCost = NetWonderCost(cost, city, row)
-    local per = netCost * SIGNOFF_PCT / 100
+    local per = cost * SIGNOFF_PCT / 100
     local progress = finished and 0 or queue:GetBuildingProgress(row.Index)
     local tip = {}
     local spent, overflow, excess = 0, charges, 0
@@ -170,7 +170,7 @@ local function SignoffState(unit)
             -- paid in full, the game finishes it when the turn ends: every charge overflows
             table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PAID"))
         else
-            -- 7.5% of the cost per charge, as many charges as the wonder still needs
+            -- 15% of the original cost per charge, as many charges as the wonder still needs
             local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
             spent = math.min(charges, needed)
             local amount = math.floor(per * spent + 0.5)
