@@ -388,8 +388,8 @@ local function DBChecks()
 	for r in GameInfo.Modifiers() do mods[r.ModifierId] = r end
 	check("壤流不息 科技+10%", traitOf["HSA_CIV_SCIENCE"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" and Num(ArgValue("HSA_CIV_SCIENCE", "Amount")) == 10
 		and ArgValue("HSA_CIV_SCIENCE", "YieldType") == "YIELD_SCIENCE")
-	check("壤流不息 生产力+5%", traitOf["HSA_CIV_PRODUCTION"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY"
-		and Num(ArgValue("HSA_CIV_PRODUCTION", "Amount")) == 5
+	check("壤流不息 生产力+10%", traitOf["HSA_CIV_PRODUCTION"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY"
+		and Num(ArgValue("HSA_CIV_PRODUCTION", "Amount")) == 10
 		and ArgValue("HSA_CIV_PRODUCTION", "YieldType") == "YIELD_PRODUCTION")
 	local gov = { DISTRICT_CITY_CENTER = true, DISTRICT_GOVERNMENT = true }
 	for r in GameInfo.DistrictReplaces() do if r.ReplacesDistrictType == "DISTRICT_GOVERNMENT" then gov[r.CivUniqueDistrictType] = true end end
@@ -418,12 +418,22 @@ local function DBChecks()
 			if not expect[b] then bad[#bad + 1] = b .. "(不应计入)" end
 		end
 	end
+	for m, t in pairs(traitOf) do
+		local b = m:match("^HSA_PRD_MOD_(.+)$")
+		if b then
+			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "1" or ArgValue(m, "YieldType") ~= "YIELD_PRODUCTION" then bad[#bad + 1] = b .. "(生产力数值/挂载)" end
+			if not actual[b] then bad[#bad + 1] = b .. "(生产力无对应科技条目)" end
+		end
+	end
+	for b in pairs(expect) do
+		if not traitOf["HSA_PRD_MOD_" .. b] then bad[#bad + 1] = b .. "(缺生产力+1%)" end
+	end
 	local missing2, coreMissing = {}, {}
 	local CORE = SetOf({ "BUILDING_MONUMENT", "BUILDING_GRANARY", "BUILDING_WATER_MILL", "BUILDING_SEWER" })
 	for b in pairs(expect) do
 		if not actual[b] then missing2[#missing2 + 1] = b; if CORE[b] then coreMissing[#coreMissing + 1] = b end end
 	end
-	check("壤流不息 每座建筑+1%：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
+	check("壤流不息 每座建筑+1%（科技与生产力）：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
 		"问题: " .. table.concat(bad, ",") .. " 缺本体建筑: " .. table.concat(coreMissing, ","))
 	if #missing2 > #coreMissing then warn("壤流不息 有符合条件但未计入的建筑（多为后加载的 mod 新增）", table.concat(missing2, ",")) end
 
