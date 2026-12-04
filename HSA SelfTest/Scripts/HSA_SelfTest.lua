@@ -7,7 +7,7 @@
 -- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
 -- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-8"
+local VERSION = "selftest-9"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -230,6 +230,7 @@ local function DiagList(get)
 end
 local function DiagPlotYields(pid, player)
 	local turn = S(function() return Game.GetCurrentGameTurn() end, 0)
+	log("DIAG begin t=" .. turn .. " pid=" .. tostring(pid))
 	for _, city in player:GetCities():Members() do
 		local byPlot, seen = {}, {}
 		for _, d in ipairs(DistrictsOf(city)) do
@@ -254,7 +255,7 @@ local function DiagPlotYields(pid, player)
 				if Num(plot:GetProperty("HSA_S_" .. y.index)) > Num(plot:GetProperty("HSA_SB_" .. y.index)) then extra = true end
 			end
 			if (district ~= nil or districtType >= 0 or kf ~= nil or (snap ~= nil and extra)) and districtType ~= WONDER_DISTRICT then
-				log(string.format(
+				local ok, err = pcall(function() log(string.format(
 					"DIAG t=%d city=%d p=%d@%d,%d D=%s done=%s T=%s F=%s R=%s I=%s snap=%s res0=%s KF=%s KFD=%s KFP=%s KFC=%s S=%s SB=%s PLOT=%s DT=%s DY=%s",
 					turn, Num(city:GetID()), plot:GetIndex(), plot:GetX(), plot:GetY(),
 					DiagRow("Districts", "DistrictType", districtType),
@@ -271,6 +272,8 @@ local function DiagPlotYields(pid, player)
 					DiagList(function(y) return Num(S(function() return plot:GetYield(y.index) end, 0)) end),
 					DiagList(function(y) return Bits(plot, y.dt, 5) end),
 					DiagList(function(y) return district and Num(S(function() return district:GetYield(y.index) end, 0)) or 0 end)))
+				end)
+				if not ok then log("DIAG plot error p=" .. tostring(plot:GetIndex()) .. " " .. tostring(err)) end
 			end
 		end
 	end
@@ -921,7 +924,8 @@ local function TurnChecks(pid, processed)
 	RunGroup("奇观尤里卡鼓舞", CheckBoosts, pid, player)
 	RunGroup("金字塔次数", CheckPyramids, pid, player)
 	RunGroup("造价记账", Bookkeeping, pid, player)
-	pcall(DiagPlotYields, pid, player)
+	local diagOk, diagErr = pcall(DiagPlotYields, pid, player)
+	if not diagOk then log("DIAG ERROR " .. tostring(diagErr)) end
 	Status("回合 " .. turn)
 end
 local function TryRun(pid, force)
