@@ -134,6 +134,44 @@ pcall(function() for row in GameInfo.Resource_YieldChanges() do
 pcall(function() for row in GameInfo.Feature_AdjacentYields() do
     AddYieldRow(NW_ADJ_YIELD, "Features", row.FeatureType, row.YieldType, row.YieldChange) end end)
 
+local function KeepsWonderFeature(plot, city, featureIndex)
+    local feature = GameInfo.Features[featureIndex or plot:GetFeatureType()]
+    local rule = feature and GameInfo.GlobalParameters["HSA_KF_SOURCE_" .. feature.FeatureType]
+    if rule == nil or type(rule.Value) ~= "string" then return false end
+    city = city or PlotCity(plot)
+    if city == nil then return false end
+    local owner = city:GetOwner()
+    if not IsSi(owner) then return false end
+
+    local function HasWonder(candidate, index)
+        local buildings = candidate:GetBuildings()
+        return buildings ~= nil and buildings:HasBuilding(index) == true
+    end
+
+    for building, empire in string.gmatch(rule.Value, "([^,:]+):([01])") do
+        local wonder = GameInfo.Buildings[building]
+        if wonder then
+            if HasWonder(city, wonder.Index) then return true end
+            local player = empire == "1" and Players[owner] or nil
+            if player then
+                for _, other in player:GetCities():Members() do
+                    if HasWonder(other, wonder.Index) then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Construction may clear a bonus resource on a protected feature. Exclude its yield
+-- from the preconstruction snapshot if the resource has since been cleared.
+local function RemovedResourceYield(plot, yieldIndex)
+    local saved = plot:GetProperty("HSA_S_RESOURCE")
+    local current = plot:GetResourceType()
+    local yields = saved ~= current and RESOURCE_YIELD[saved] or nil
+    return yields and (yields[yieldIndex] or 0) or 0
+end
+
 local function BaseTileYield(plot, y)
     local v = 0
     local t = TERRAIN_YIELD[plot:GetTerrainType()]
@@ -175,15 +213,19 @@ local function TileRetained(plot)
                 end
             end
         end
-        if tiles == 0 and not extra then return nil end
+        local featureKept = KeepsWonderFeature(plot)
+        if tiles == 0 and not extra and not featureKept then return nil end
         local result = {}
         for _, entry in ipairs(YIELDS) do
             local row = GameInfo.Yields[entry[1]]
             if row and row.Index ~= nil then
                 local y = row.Index
                 if snap then
-                    local base = plot:GetProperty("HSA_SB_" .. y) or BaseTileYield(plot, y)
-                    result[y] = math.max(plot:GetProperty("HSA_S_" .. y) or 0, base + (nw[y] or 0))
+                    local removed = featureKept and RemovedResourceYield(plot, y) or 0
+                    local recordedBase = plot:GetProperty("HSA_SB_" .. y)
+                    local base = recordedBase and (recordedBase - removed) or BaseTileYield(plot, y)
+                    local saved = (plot:GetProperty("HSA_S_" .. y) or 0) - removed
+                    result[y] = math.max(saved, base + (nw[y] or 0))
                 else
                     result[y] = BaseTileYield(plot, y) + (nw[y] or 0)
                 end
@@ -397,7 +439,7 @@ local function PlotSupplement(plot, player, data)
         title, lines = YuanyuanDetails(plot, (data and data.DistrictComplete) or (ok and built) or false, data)
     end
     if placing and owner == player and IsSi(player) and district < 0 and WonderAt(plot) == nil
-        and placing ~= YYZ and placing.DistrictType ~= "DISTRICT_CITY_CENTER" and placing.DistrictType ~= "DISTRICT_WONDER" then
+        and placing.DistrictType ~= "DISTRICT_CITY_CENTER" and placing.DistrictType ~= "DISTRICT_WONDER" then
         local retained = RetainedLine(TileRetained(plot), true)
         if retained then
             title = title or Locale.Lookup(placing.Name)
@@ -424,6 +466,8 @@ HSAWonderYields = {
     IsWorldWonder = IsWorldWonder,
     IsCompletedWonder = IsCompletedWonder,
     IsSi = IsSi,
+    KeepsWonderFeature = KeepsWonderFeature,
+    RemovedResourceYield = RemovedResourceYield,
     TileRetained = TileRetained,
     RetainedLine = RetainedLine,
     WonderAt = WonderAt,

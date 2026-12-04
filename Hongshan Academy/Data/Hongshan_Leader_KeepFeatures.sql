@@ -13,8 +13,7 @@
 -- cities; otherwise only in the wonder's city. Features that cannot be removed (floodplains,
 -- volcanic soil, reefs ...) are left out: making them valid would let districts be built on
 -- tiles that normally refuse them.
--- Runs after Hongshan_Leader_WonderReqs.sql (HSA_RS_CITY_HAS_<wonder>) and
--- Hongshan_Leader_WonderTwice_Effects.sql (MODIFIER_HSA_PLAYER_CITIES_ATTACH_MODIFIER).
+-- Runs after Hongshan_Leader_WonderReqs.sql (HSA_RS_CITY_HAS_<wonder>).
 
 CREATE TEMPORARY TABLE HSA_KFMods (BuildingType TEXT, ModifierId TEXT, PRIMARY KEY (BuildingType, ModifierId));
 INSERT OR IGNORE INTO HSA_KFMods
@@ -76,45 +75,40 @@ CREATE TEMPORARY TABLE HSA_KFDistricts AS
 	  AND COALESCE(InternalOnly, 0) IN (0, '0', 'false')
 	  AND (TraitType IS NULL OR DistrictType = 'DISTRICT_HONGSHAN_YUANYUAN');
 
--- Empire-wide: the effect (one per feature and district type, and one per feature for
--- wonders) is attached to the city that has the wonder; from there it reaches all our cities.
-INSERT INTO Modifiers (ModifierId, ModifierType)
-	SELECT 'HSA_KF_' || p.FeatureType || '_' || d.DistrictType, 'MODIFIER_PLAYER_CITIES_ADJUST_VALID_FEATURES_DISTRICTS'
-	FROM (SELECT DISTINCT FeatureType FROM HSA_KFPairs WHERE PlayerWide = 1) p, HSA_KFDistricts d;
-INSERT INTO ModifierArguments (ModifierId, Name, Value)
-	SELECT 'HSA_KF_' || p.FeatureType || '_' || d.DistrictType, 'DistrictType', d.DistrictType
-	FROM (SELECT DISTINCT FeatureType FROM HSA_KFPairs WHERE PlayerWide = 1) p, HSA_KFDistricts d;
-INSERT INTO ModifierArguments (ModifierId, Name, Value)
-	SELECT 'HSA_KF_' || p.FeatureType || '_' || d.DistrictType, 'FeatureType', p.FeatureType
-	FROM (SELECT DISTINCT FeatureType FROM HSA_KFPairs WHERE PlayerWide = 1) p, HSA_KFDistricts d;
-INSERT INTO Modifiers (ModifierId, ModifierType)
-	SELECT 'HSA_KFW_' || FeatureType, 'MODIFIER_PLAYER_CITIES_ADJUST_VALID_FEATURES_WONDERS'
-	FROM (SELECT DISTINCT FeatureType FROM HSA_KFPairs WHERE PlayerWide = 1);
-INSERT INTO ModifierArguments (ModifierId, Name, Value)
-	SELECT 'HSA_KFW_' || FeatureType, 'FeatureType', FeatureType
-	FROM (SELECT DISTINCT FeatureType FROM HSA_KFPairs WHERE PlayerWide = 1);
+-- A player-wide effect must belong to Si's player. Its owner requirement checks for
+-- the wonder before the effect targets that player's cities.
+INSERT INTO RequirementSets (RequirementSetId, RequirementSetType)
+	SELECT DISTINCT 'HSA_KF_RS_PLAYER_' || BuildingType, 'REQUIREMENTSET_TEST_ALL'
+	FROM HSA_KFPairs WHERE PlayerWide = 1;
+INSERT INTO Requirements (RequirementId, RequirementType)
+	SELECT DISTINCT 'HSA_KF_REQ_PLAYER_' || BuildingType, 'REQUIREMENT_PLAYER_HAS_BUILDING'
+	FROM HSA_KFPairs WHERE PlayerWide = 1;
+INSERT INTO RequirementArguments (RequirementId, Name, Value)
+	SELECT DISTINCT 'HSA_KF_REQ_PLAYER_' || BuildingType, 'BuildingType', BuildingType
+	FROM HSA_KFPairs WHERE PlayerWide = 1;
+INSERT INTO RequirementSetRequirements (RequirementSetId, RequirementId)
+	SELECT DISTINCT 'HSA_KF_RS_PLAYER_' || BuildingType, 'HSA_KF_REQ_PLAYER_' || BuildingType
+	FROM HSA_KFPairs WHERE PlayerWide = 1;
 
-INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+INSERT INTO Modifiers (ModifierId, ModifierType, OwnerRequirementSetId)
 	SELECT 'HSA_KFA_' || p.BuildingType || '_' || p.FeatureType || '_' || d.DistrictType,
-		COALESCE((SELECT Type FROM Types WHERE Type = 'MODIFIER_PLAYER_CITIES_ATTACH_MODIFIER'),
-		         'MODIFIER_HSA_PLAYER_CITIES_ATTACH_MODIFIER'),
-		'HSA_RS_CITY_HAS_' || p.BuildingType
+		'MODIFIER_PLAYER_CITIES_ADJUST_VALID_FEATURES_DISTRICTS', 'HSA_KF_RS_PLAYER_' || p.BuildingType
 	FROM HSA_KFPairs p, HSA_KFDistricts d WHERE p.PlayerWide = 1;
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
-	SELECT 'HSA_KFA_' || p.BuildingType || '_' || p.FeatureType || '_' || d.DistrictType,
-		'ModifierId', 'HSA_KF_' || p.FeatureType || '_' || d.DistrictType
+	SELECT 'HSA_KFA_' || p.BuildingType || '_' || p.FeatureType || '_' || d.DistrictType, 'DistrictType', d.DistrictType
+	FROM HSA_KFPairs p, HSA_KFDistricts d WHERE p.PlayerWide = 1;
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+	SELECT 'HSA_KFA_' || p.BuildingType || '_' || p.FeatureType || '_' || d.DistrictType, 'FeatureType', p.FeatureType
 	FROM HSA_KFPairs p, HSA_KFDistricts d WHERE p.PlayerWide = 1;
 INSERT INTO TraitModifiers (TraitType, ModifierId)
 	SELECT 'TRAIT_LEADER_HONGSHAN_SI', 'HSA_KFA_' || p.BuildingType || '_' || p.FeatureType || '_' || d.DistrictType
 	FROM HSA_KFPairs p, HSA_KFDistricts d WHERE p.PlayerWide = 1;
-INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+INSERT INTO Modifiers (ModifierId, ModifierType, OwnerRequirementSetId)
 	SELECT 'HSA_KFWA_' || BuildingType || '_' || FeatureType,
-		COALESCE((SELECT Type FROM Types WHERE Type = 'MODIFIER_PLAYER_CITIES_ATTACH_MODIFIER'),
-		         'MODIFIER_HSA_PLAYER_CITIES_ATTACH_MODIFIER'),
-		'HSA_RS_CITY_HAS_' || BuildingType
+		'MODIFIER_PLAYER_CITIES_ADJUST_VALID_FEATURES_WONDERS', 'HSA_KF_RS_PLAYER_' || BuildingType
 	FROM HSA_KFPairs WHERE PlayerWide = 1;
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
-	SELECT 'HSA_KFWA_' || BuildingType || '_' || FeatureType, 'ModifierId', 'HSA_KFW_' || FeatureType
+	SELECT 'HSA_KFWA_' || BuildingType || '_' || FeatureType, 'FeatureType', FeatureType
 	FROM HSA_KFPairs WHERE PlayerWide = 1;
 INSERT INTO TraitModifiers (TraitType, ModifierId)
 	SELECT 'TRAIT_LEADER_HONGSHAN_SI', 'HSA_KFWA_' || BuildingType || '_' || FeatureType
@@ -144,6 +138,11 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value)
 INSERT INTO TraitModifiers (TraitType, ModifierId)
 	SELECT 'TRAIT_LEADER_HONGSHAN_SI', 'HSA_KFWC_' || BuildingType || '_' || FeatureType
 	FROM HSA_KFPairs WHERE PlayerWide = 0;
+
+-- Share the exact discovery and scope rules with the tile-yield code.
+INSERT INTO GlobalParameters (Name, Value)
+	SELECT 'HSA_KF_SOURCE_' || FeatureType, group_concat(BuildingType || ':' || PlayerWide)
+	FROM HSA_KFPairs GROUP BY FeatureType;
 
 DROP TABLE HSA_KFDistricts;
 DROP TABLE HSA_KFPairs;

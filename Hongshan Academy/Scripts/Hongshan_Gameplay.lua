@@ -473,6 +473,14 @@ local function RecordEmptyTile(p, city, sites)
 		SetProp(p, "HSA_S_" .. y[1], total)
 		SetProp(p, "HSA_SB_" .. y[1], base)
 	end
+	SetProp(p, "HSA_S_RESOURCE", p:GetResourceType() or -1)
+	local feature = p:GetFeatureType()
+	local protect = feature ~= nil and feature >= 0 and HSAWonderYields.KeepsWonderFeature(p, city, feature)
+	SetProp(p, "HSA_KF_FEATURE", protect and feature or nil)
+	SetProp(p, "HSA_KF_PLAYER", protect and city:GetOwner() or nil)
+	SetProp(p, "HSA_KF_CITY", protect and city:GetID() or nil)
+	SetProp(p, "HSA_KF_BUILD", nil)
+	SetProp(p, "HSA_KF_DONE", nil)
 	SetProp(p, "HSA_SNAP", 1)
 end
 
@@ -489,12 +497,46 @@ local function RecordEmptyTiles(pCity)
 	end
 end
 
+-- Some placements still clear valid features. Recover only a feature recorded on this
+-- city's empty plot and associated with the district or wonder being constructed.
+local function ConstructionFeature(plot, city, construction, complete, firstEvent)
+	if plot == nil or plot:GetOwner() ~= city:GetOwner() then return false end
+	local feature = plot:GetProperty("HSA_KF_FEATURE")
+	if feature == nil or plot:GetProperty("HSA_KF_PLAYER") ~= city:GetOwner()
+		or plot:GetProperty("HSA_KF_CITY") ~= city:GetID() then return false end
+	local recordedConstruction = plot:GetProperty("HSA_KF_BUILD")
+	if recordedConstruction ~= construction then
+		if not firstEvent or recordedConstruction ~= nil then return false end
+		SetProp(plot, "HSA_KF_BUILD", construction)
+	end
+	if not HSAWonderYields.KeepsWonderFeature(plot, city, feature) then return false end
+
+	local current = plot:GetFeatureType()
+	if current == nil or current < 0 then
+		local ok = pcall(function() TerrainBuilder.SetFeatureType(plot, feature) end)
+		if not ok or plot:GetFeatureType() ~= feature then
+			pcall(function() WorldBuilder.MapManager():SetFeatureType(plot, feature) end)
+		end
+		if plot:GetFeatureType() ~= feature then
+			Log("could not restore construction feature on plot " .. plot:GetIndex())
+		end
+	end
+	local protected = current == feature or current == nil or current < 0
+	if complete then
+		SetProp(plot, "HSA_KF_BUILD", nil)
+		SetProp(plot, "HSA_KF_DONE", protected and construction or nil)
+	end
+	return protected
+end
+
 -- one yield of the tile as it was when empty (the record, or terrain / feature / resource
 -- plus the doubled natural-wonder bonus when there is none)
-local function EmptyTileYield(p, y, nwYields)
+local function EmptyTileYield(p, y, nwYields, featureKept)
 	if p:GetProperty("HSA_SNAP") == 1 then
-		local saved = p:GetProperty("HSA_S_" .. y) or 0
-		local base = p:GetProperty("HSA_SB_" .. y) or BaseTileYield(p, y)
+		local removed = featureKept and HSAWonderYields.RemovedResourceYield(p, y) or 0
+		local saved = (p:GetProperty("HSA_S_" .. y) or 0) - removed
+		local recordedBase = p:GetProperty("HSA_SB_" .. y)
+		local base = recordedBase and (recordedBase - removed) or BaseTileYield(p, y)
 		return math.max(saved, base + (nwYields[y] or 0))
 	end
 	return BaseTileYield(p, y) + (nwYields[y] or 0)
@@ -507,11 +549,6 @@ local function HadExtraYields(p)
 		if (p:GetProperty("HSA_S_" .. y[1]) or 0) > (p:GetProperty("HSA_SB_" .. y[1]) or 0) then return true end
 	end
 	return false
-end
-
--- 可继承地块加成 applies: next to a natural wonder, or on a tile with extra yields
-local function InheritsTile(p, nwTiles)
-	return nwTiles > 0 or HadExtraYields(p)
 end
 
 local function BuildingFireworks(pCity)
@@ -593,9 +630,13 @@ local function UpdateCityYields(pPlayer, pCity)
 		-- receives them once the wonder is finished.
 		if w ~= nil then
 			local nwYields, nwTiles = NaturalWonderNeighbours(p)
-			local inherits = InheritsTile(p, nwTiles)
+			local construction = "wonder:" .. w
+			local featureKept = ConstructionFeature(p, pCity, construction, false, not completedWonder)
+				or HSAWonderYields.KeepsWonderFeature(p, pCity)
+				or p:GetProperty("HSA_KF_DONE") == construction
+			local inherits = featureKept or nwTiles > 0 or HadExtraYields(p)
 			for _, y in ipairs(YIELD_LIST) do
-				local kept = inherits and EmptyTileYield(p, y[1], nwYields) or 0
+				local kept = inherits and EmptyTileYield(p, y[1], nwYields, featureKept) or 0
 				SetProp(p, "HSA_WRET_" .. y[1], kept)
 				if completedWonder then AddTo(extra, y[1], kept) end
 			end
@@ -779,6 +820,7 @@ local function OnWorldWonderConstructed(playerID, cityID, buildingID, plotID, or
 	if city == nil or city:GetOwner() ~= playerID then return end
 	local tile = type(plotID) == "number" and Map.GetPlotByIndex(plotID) or nil
 	if tile and tile:GetOwner() == playerID then
+		ConstructionFeature(tile, city, "wonder:" .. row.Index, true, true)
 		tile:SetProperty("HSA_FINISHED_WONDER", row.Index)
 	end
 	OnWonderBuilt(player, row.Index)
@@ -1472,7 +1514,17 @@ end
 function OnWonderOrderChanged(playerID, cityID)
     if not HasSiAbility(playerID) then return end
     local city = Players[playerID]:GetCities():FindID(cityID)
-    if city then ApplyWonderDiscount(city) end
+    if city then
+        for _, plot in ipairs(OwnedPlots(city)) do
+            if plot:GetProperty("HSA_KF_FEATURE") ~= nil then
+                local wonder = WonderOnPlot(plot, city, {})
+                if wonder and not IsCompletedWonder(plot, wonder, city) then
+                    ConstructionFeature(plot, city, "wonder:" .. wonder, false, true)
+                end
+            end
+        end
+        ApplyWonderDiscount(city)
+    end
 end
 
 -- The UI has the construction plot, effective cost and current progress. Match
@@ -2024,9 +2076,13 @@ local function UpdateDistrictTiles(pCity)
 				local vals = {}
 				if IsDistrictComplete(pDistrict) then
 					local nwYields, nwTiles = NaturalWonderNeighbours(dp)
-					if InheritsTile(dp, nwTiles) then
+					local construction = "district:" .. pDistrict:GetID()
+					local featureKept = ConstructionFeature(dp, pCity, construction, true, false)
+						or HSAWonderYields.KeepsWonderFeature(dp, pCity)
+						or dp:GetProperty("HSA_KF_DONE") == construction
+					if featureKept or nwTiles > 0 or HadExtraYields(dp) then
 						for _, y in ipairs(DT_LIST) do
-							vals[y[1]] = EmptyTileYield(dp, y[1], nwYields)
+							vals[y[1]] = EmptyTileYield(dp, y[1], nwYields, featureKept)
 						end
 					end
 				end
@@ -2333,6 +2389,33 @@ for _, name in ipairs({ "UnitRemovedFromMap", "UnitFormCorps", "UnitFormArmy", "
 	AddHandler(Events, name, OnMoliangFormationEvent)
 	if name ~= "UnitOperationSegmentComplete" then AddHandler(GameEvents, name, OnMoliangFormationEvent) end
 end
+do
+local changedFeaturePlots = {}
+AddHandler(Events, "FeatureRemovedFromMap", function(x, y)
+	local plot = Map.GetPlot(x, y)
+	if plot and plot:GetProperty("HSA_KF_FEATURE") ~= nil then
+		changedFeaturePlots[plot:GetIndex()] = plot
+	end
+end)
+AddHandler(Events, "GameCoreEventPlaybackComplete", function()
+	local changed = changedFeaturePlots
+	changedFeaturePlots = {}
+	for _, plot in pairs(changed) do
+		local city = Cities.GetPlotPurchaseCity(plot)
+		if city then
+			local district = plot:GetDistrictType()
+			if district == nil or district < 0 then
+				RecordEmptyTile(plot, city)
+			elseif district ~= CITY_CENTER and district ~= WONDER_DIST then
+				local site = CityManager.GetDistrictAt(plot)
+				if site and not IsDistrictComplete(site) then
+					ConstructionFeature(plot, city, "district:" .. site:GetID(), false, false)
+				end
+			end
+		end
+	end
+end)
+end
 AddHandler(Events, "GameCoreEventPlaybackComplete", function()
 	FlushAllDianjingRespawns()
 	for playerID in pairs(moliangCache) do ReconcileFormations(playerID) end
@@ -2360,16 +2443,22 @@ AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildin
 		if IsMoliang(unit) then SyncMoliang(unit) end
 	end
 end)
--- A finished wonder changes the housing and housing-derived yields of nearby 缘缘庄.
+-- Refresh eligible empty tiles for construction placed on the same turn as the wonder finishes.
 AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildingID)
 	if not IsHongshan(playerID) or not IsWorldWonder(GameInfo.Buildings[buildingID]) then return end
 	local player = Players[playerID]
 	if player == nil then return end
 	for _, city in player:GetCities():Members() do
+		RecordEmptyTiles(city)
 		UpdateHousing(city)
 		UpdateDistrictTiles(city)
 		UpdateCityYields(player, city)
 	end
+end)
+AddHandler(Events, "DistrictAddedToMap", function(playerID, districtID, cityID, x, y, districtType)
+	if not HasSiAbility(playerID) or districtType == CITY_CENTER or districtType == WONDER_DIST then return end
+	local city = Players[playerID]:GetCities():FindID(cityID)
+	if city then ConstructionFeature(Map.GetPlot(x, y), city, "district:" .. districtID, false, true) end
 end)
 AddHandler(Events, "DistrictBuildProgressChanged", function(playerID, _, cityID, _, _, districtType, _, _, progress)
 	if progress ~= 100 or districtType == CITY_CENTER or districtType == WONDER_DIST then return end
