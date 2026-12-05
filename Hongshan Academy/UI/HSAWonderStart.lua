@@ -24,12 +24,24 @@ local function SafeSite(plot, distance, starts)
     return true
 end
 
+-- TerrainBuilder updates the gameplay feature data but does not always rebuild
+-- the plot art at runtime. Re-apply the feature through the map manager so the
+-- wonder model appears without requiring a save/reload.
+local function RefreshWonderArt(plot, featureIndex)
+    if not plot or not WorldBuilder or not WorldBuilder.MapManager then return end
+    pcall(function()
+        WorldBuilder.MapManager():SetFeatureType(plot:GetIndex(), featureIndex)
+    end)
+end
+
 local function SetWonder(plot, featureIndex)
     local ok = pcall(TerrainBuilder.SetFeatureType, plot, featureIndex)
     if not ok or plot:GetFeatureType() ~= featureIndex then
-        pcall(function() WorldBuilder.MapManager():SetFeatureType(plot, featureIndex) end)
+        pcall(function() WorldBuilder.MapManager():SetFeatureType(plot:GetIndex(), featureIndex) end)
     end
-    return plot:GetFeatureType() == featureIndex and plot:IsNaturalWonder()
+    local placed = plot:GetFeatureType() == featureIndex and plot:IsNaturalWonder()
+    if placed then RefreshWonderArt(plot, featureIndex) end
+    return placed
 end
 
 local function FindSites(origin)
@@ -106,7 +118,12 @@ local function TryFootprint(sites, feature)
         local plot = site.plot
         if plot:GetFeatureType() == feature.Index and plot:IsNaturalWonder() then placed = placed + 1 end
     end
-    if placed == #sites then return nearest end
+    if placed == #sites then
+        for _, site in ipairs(sites) do
+            RefreshWonderArt(site.plot, feature.Index)
+        end
+        return nearest
+    end
 
     -- The engine can accept only part of a footprint. Undo it before trying the next one.
     for _, site in ipairs(sites) do
