@@ -3,7 +3,7 @@
 -- nothing) made from the Warrior's row, unlocked by Masonry:
 --   melee strength 25, and like the Persian Immortal also a ranged attack: ranged strength 15,
 --   range 1 (点睛 adds +1 range, Hongshan_Unit_Promotions.sql);
---   cost 200, +60 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
+--   cost 160, +60 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
 --   Builder's); gold (and, where the game allows it, faith) prices follow the production
 --   cost the same way as for every other unit;
 --   maintenance 5. Free 墨魉 (the starting one, natural wonder discoveries, 写意) are made
@@ -47,7 +47,7 @@ UPDATE HSA_TmpUnits SET
 	Name        = 'LOC_UNIT_HONGSHAN_MOLIANG_NAME',
 	Description = 'LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION',
 	TraitType   = 'TRAIT_LEADER_UNIT_HONGSHAN_MOLIANG',
-	Cost        = 200,
+	Cost        = 160,
 	CostProgressionModel  = 'COST_PROGRESSION_PREVIOUS_COPIES',
 	CostProgressionParam1 = 60,
 	PrereqTech  = 'TECH_MASONRY',
@@ -199,6 +199,6 @@ INSERT INTO UnitAbilities (UnitAbilityType, Name, Description, Inactive) VALUES
 INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
     ('HSA_MOLIANG_EXPERIENCE', 'MODIFIER_PLAYER_UNIT_ADJUST_UNIT_EXPERIENCE_MODIFIER');
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-    ('HSA_MOLIANG_EXPERIENCE', 'Amount', 25);
+    ('HSA_MOLIANG_EXPERIENCE', 'Amount', 100);
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
     ('ABILITY_HONGSHAN_MOLIANG_EXPERIENCE', 'HSA_MOLIANG_EXPERIENCE');

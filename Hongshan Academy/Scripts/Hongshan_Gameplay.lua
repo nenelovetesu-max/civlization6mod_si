@@ -30,7 +30,7 @@
 --                (15% per charge, independent overflow rewards): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
---                start (AIRush) but keep 4 per unit for 落款. A corps / army keeps the
+--                start (AIRush) but keep 2 per unit for 落款. A corps / army keeps the
 --                charges of both units (the units are cached, see ReconcileFormations).
 --                墨魉 the player did not train (the starting one, the natural wonder
 --                gift, 写意) carry HSA_FREE and get their gold maintenance back every turn.
@@ -40,7 +40,7 @@
 --                the district itself (HSA_DT_* bits on the district's plot); the
 --                +1 per wonder tile is native adjacency (SQL).
 --   5. 烟火生缘  +1 population on completion (Great Person points come from
---                Project_GreatPersonPoints, gold from Project_YieldConversions).
+--                the shared great person pool, gold from Project_YieldConversions).
 --
 -- Everything is idempotent (guarded by player / plot / unit properties),
 -- so events that fire twice or on load do no harm.
@@ -58,6 +58,9 @@ local function Log(msg)
 end
 
 include("HSAWonderYields")
+include("HSAFireworksPoints")
+include("HSAMoliangMaintenance")
+include("HSAWonderStart")
 
 local CIV_TYPE = "CIVILIZATION_HONGSHAN_ACADEMY"
 
@@ -96,7 +99,7 @@ local PROMO_CHARGES      = { YANMO = 3, QIBI = 3, BAIMIAO = 3, ZIZAI = 1, DICHEN
 local CHARGES_PER_ERA    = 2
 local AI_CHARGES_PER_TURN = 4   -- AI: charges each 墨魉 may spend at the start of its turn
 local AI_IDLE_SIGNOFF_TURNS = 3 -- AI: turn starts in a row with no world wonder under construction (at peace) before idle 墨魉 sign off
-local AI_SIGNOFF_RESERVE = 4    -- AI: charges each 墨魉 keeps back from 加速 for 落款 (4 x 15% = 60% of a wonder; 2026-12-03)
+local AI_SIGNOFF_RESERVE = 2    -- AI: charges each 墨魉 keeps for 落款
 -- 落款: progress per charge and refund per overflow charge (both % of the wonder's cost).
 -- Each overflow charge adds a random standard yield: +0.5 a turn on a wonder still being
 -- built, a fixed +0.2 (two tenths, FINISHED_TENTHS) on a wonder that already stands.
@@ -190,19 +193,6 @@ for row in GameInfo.Boosts() do
 		if c ~= nil then CIVIC_HAS_BOOST[c.Index] = true end
 	end
 end
-
--- 山河为墨: the yields natural wonders give to the tiles next to them
-local NW_ADJ_YIELD = {}          -- feature index -> { yield index -> amount }
-pcall(function()
-	for row in GameInfo.Feature_AdjacentYields() do
-		local f = RowIndex("Features", row.FeatureType)
-		local y = GameInfo.Yields[row.YieldType]
-		if f ~= nil and y ~= nil and (row.YieldChange or 0) ~= 0 then
-			if NW_ADJ_YIELD[f] == nil then NW_ADJ_YIELD[f] = {} end
-			NW_ADJ_YIELD[f][y.Index] = (NW_ADJ_YIELD[f][y.Index] or 0) + row.YieldChange
-		end
-	end
-end)
 
 -- base tile yields (terrain + feature + resource), to tell what an improvement adds
 local TERRAIN_YIELD, FEATURE_YIELD, RESOURCE_YIELD = {}, {}, {}
@@ -364,26 +354,7 @@ local function AddTo(extra, y, v)
 	if y ~= nil and extra[y] ~= nil and v ~= nil then extra[y] = extra[y] + v end
 end
 
--- the yields a tile gets from neighbouring natural wonders, doubled by 山河为墨
--- (each wonder once, however many of its tiles touch this one), and how many
--- natural-wonder tiles touch it
-local function NaturalWonderNeighbours(plot)
-	local yields, seen, tiles = {}, {}, 0
-	for dir = 0, 5 do
-		local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
-		if adj ~= nil and adj:IsNaturalWonder() then
-			tiles = tiles + 1
-			local f = adj:GetFeatureType()
-			if f ~= nil and f >= 0 and not seen[f] then
-				seen[f] = true
-				for y, v in pairs(NW_ADJ_YIELD[f] or {}) do
-					yields[y] = (yields[y] or 0) + 2 * v
-				end
-			end
-		end
-	end
-	return yields, tiles
-end
+local NaturalWonderNeighbours = HSAWonderYields.NaturalWonderNeighbours
 
 -- The plot a placed building was given, as a plot index, or nil when unknown.
 -- GetBuildingLocation hands back x and y; a single plot index is accepted too.
@@ -535,9 +506,9 @@ end
 
 -- one yield of the tile as it was when empty (the record, or terrain / feature / resource
 -- plus the doubled natural-wonder bonus when there is none)
-local function EmptyTileYield(p, y, nwYields, featureKept)
+local function EmptyTileYield(p, y, nwYields, subtractRemovedResource)
 	if p:GetProperty("HSA_SNAP") == 1 then
-		local removed = featureKept and HSAWonderYields.RemovedResourceYield(p, y) or 0
+		local removed = subtractRemovedResource and HSAWonderYields.RemovedResourceYield(p, y) or 0
 		local saved = (p:GetProperty("HSA_S_" .. y) or 0) - removed
 		local recordedBase = p:GetProperty("HSA_SB_" .. y)
 		local base = recordedBase and (recordedBase - removed) or BaseTileYield(p, y)
@@ -694,14 +665,14 @@ local function UpdateCityYields(pPlayer, pCity)
 		-- amounts are kept on the tile (HSA_WRET_<yield>) for the wonder tooltip; the city
 		-- receives them once the wonder is finished.
 		if w ~= nil then
-			local nwYields, nwTiles = NaturalWonderNeighbours(p)
+			local nwYields, nwTiles, paine = NaturalWonderNeighbours(p)
 			local construction = "wonder:" .. w
 			local featureKept = ConstructionFeature(p, pCity, construction, false, not completedWonder)
 				or HSAWonderYields.KeepsWonderFeature(p, pCity)
 				or p:GetProperty("HSA_KF_DONE") == construction
 			local inherits = featureKept or nwTiles > 0 or HadExtraYields(p)
 			for _, y in ipairs(YIELD_LIST) do
-				local kept = inherits and EmptyTileYield(p, y[1], nwYields, featureKept) or 0
+				local kept = inherits and EmptyTileYield(p, y[1], nwYields, featureKept or paine) or 0
 				SetProp(p, "HSA_WRET_" .. y[1], kept)
 				if completedWonder then AddTo(extra, y[1], kept) end
 			end
@@ -1026,14 +997,7 @@ local reconciling = {}
 local goneSeq = 0
 local ReconcileFormations         -- defined after SyncMoliang
 
-local function MilitaryFormation(unit)
-	local f = SafeCall(function() return unit:GetMilitaryFormation() end, nil)
-	if MilitaryFormationTypes then
-		if f ~= nil and (f == MilitaryFormationTypes.ARMY_FORMATION or f == MilitaryFormationTypes.ARMY_MILITARY_FORMATION) then return 2 end
-		if f ~= nil and (f == MilitaryFormationTypes.CORPS_FORMATION or f == MilitaryFormationTypes.CORPS_MILITARY_FORMATION) then return 1 end
-	end
-	return f == 2 and 2 or (f == 1 and 1 or 0)
-end
+local MilitaryFormation = HSAMoliangMaintenance.MilitaryFormation
 
 local function IsGoneUnit(unit)
 	return unit == nil or not IsMoliang(unit) or SafeCall(function() return unit:IsDelayedDeath() end, false) == true
@@ -1168,33 +1132,49 @@ local function SpawnInCapital(pPlayer)
 end
 
 local discoveryTiles
-local function HasRevealedNaturalWonder(playerID)
+local checkingDiscovery = {}
+local function CheckDiscoveryGift(playerID)
+    if not HasSiAbility(playerID) or checkingDiscovery[playerID] then return end
+    local player = Players[playerID]
     local visibility = PlayersVisibility and PlayersVisibility[playerID]
-    if not visibility then return false end
+    if not player or not visibility then return end
+    local capital = SafeCall(function() return player:GetCities():GetCapitalCity() end)
+    if not capital then return end
+
     if not discoveryTiles then
         discoveryTiles = {}
         for index = 0, Map.GetPlotCount() - 1 do
             local plot = Map.GetPlotByIndex(index)
-            if plot and plot:IsNaturalWonder() then table.insert(discoveryTiles, plot) end
+            if plot and plot:IsNaturalWonder() then discoveryTiles[#discoveryTiles + 1] = plot end
         end
     end
+    local total = player:GetProperty("HSA_DISCOVERY_MOLIANG") or 0
+    local legacyGift = total == 1 and player:GetProperty("HSA_DISCOVERY_PER_WONDER") ~= 1
+    checkingDiscovery[playerID] = true
     for _, plot in ipairs(discoveryTiles) do
-        if visibility:IsRevealed(plot:GetX(), plot:GetY()) then return true end
+        local feature = GameInfo.Features[plot:GetFeatureType()]
+        if feature and visibility:IsRevealed(plot:GetX(), plot:GetY()) then
+            -- Every tile belonging to a multi-tile wonder shares its feature type.
+            local key = "HSA_DISCOVERY_GIFT_" .. feature.FeatureType
+            if player:GetProperty(key) ~= 1 then
+                if legacyGift then
+                    -- Old saves record a single gift but do not identify its wonder.
+                    legacyGift = false
+                    player:SetProperty(key, 1)
+                    player:SetProperty("HSA_DISCOVERY_PER_WONDER", 1)
+                else
+                    local unit = CreateMoliang(player, capital:GetX(), capital:GetY(), "natural wonder discovered " .. feature.FeatureType)
+                    if unit then
+                        total = total + 1
+                        player:SetProperty(key, 1)
+                        player:SetProperty("HSA_DISCOVERY_MOLIANG", total)
+                        player:SetProperty("HSA_DISCOVERY_PER_WONDER", 1)
+                    end
+                end
+            end
+        end
     end
-    return false
-end
-
-local function CheckDiscoveryGift(playerID)
-    if not HasSiAbility(playerID) then return end
-    local player = Players[playerID]
-    if not player or player:GetProperty("HSA_DISCOVERY_MOLIANG") == 1 then return end
-    local capital = SafeCall(function() return player:GetCities():GetCapitalCity() end, nil)
-    if not capital or not HasRevealedNaturalWonder(playerID) then return end
-    -- Unit creation can fire events synchronously. Retry a blocked spawn later.
-    player:SetProperty("HSA_DISCOVERY_MOLIANG", 1)
-    if CreateMoliang(player, capital:GetX(), capital:GetY(), "natural wonder discovered") == nil then
-        player:SetProperty("HSA_DISCOVERY_MOLIANG", 0)
-    end
+    checkingDiscovery[playerID] = nil
 end
 
 -- the Pyramids' extra Builder charges, for every 墨魉 (0 without the Pyramids in our territory)
@@ -1214,6 +1194,12 @@ end
 -- 写意 also makes a new 墨魉 in the capital
 local function SyncMoliang(pUnit)
 	if IsGoneUnit(pUnit) then return end
+	if GameInfo.UnitAbilities["ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC"]
+		and pUnit:GetProperty("HSA_DIANJING_ATTACK_TURN") ~= nil then
+		local thisTurn = pUnit:GetProperty("HSA_DIANJING_ATTACK_TURN") == Game.GetCurrentGameTurn()
+		SetAbility(pUnit, "ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC", thisTurn)
+		if not thisTurn then pUnit:SetProperty("HSA_DIANJING_ATTACK_TURN", nil) end
+	end
 	if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_EXPERIENCE"] then
 		SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_EXPERIENCE", true)
 	end
@@ -1446,35 +1432,12 @@ ReconcileFormations = function(playerID, settleAll)
 	end
 end
 
--- 墨魉 the player did not train (HSA_FREE) cost no maintenance: their gold maintenance is paid
--- back once a turn, from the turn after they appeared (v0.6.29).
-local maintenanceSource
-local function UnitMaintenance(unit)
-	local v = SafeCall(function() return UnitManager.GetUnitMaintenance(unit) end, nil)
-	if type(v) == "number" then maintenanceSource = maintenanceSource or "UnitManager.GetUnitMaintenance"; return v end
-	v = SafeCall(function() return unit:GetMaintenance() end, nil)
-	if type(v) == "number" then maintenanceSource = maintenanceSource or "Unit:GetMaintenance"; return v end
-	maintenanceSource = maintenanceSource or "Units.Maintenance"
-	local row = GameInfo.Units[unit:GetType()]
-	local base = row ~= nil and (tonumber(row.Maintenance) or 0) or 0
-	local formation = MilitaryFormation(unit)
-	if formation == 2 then return base * 2 end
-	if formation == 1 then return math.ceil(base * 1.5) end
-	return base
-end
-
-function RefundFreeMaintenance(playerID, pPlayer)
-	local turn = Game.GetCurrentGameTurn()
-	local total, n = 0, 0
-	for _, unit in pPlayer:GetUnits():Members() do
-		if IsMoliang(unit) and unit:GetProperty("HSA_FREE") == 1 and (unit:GetProperty("HSA_FREE_TURN") or 0) < turn then
-			local m = UnitMaintenance(unit)
-			if m > 0 then total = total + m; n = n + 1 end
-		end
-	end
+-- Refund the engine's charge for free Moliang starting on the turn after they appear.
+function RefundFreeMaintenance(pPlayer)
+	local total, count = HSAMoliangMaintenance.GetRefund(pPlayer, Game.GetCurrentGameTurn())
 	if total <= 0 then return end
 	local ok, err = pcall(function() pPlayer:GetTreasury():ChangeGoldBalance(total) end)
-	Log("free Moliang maintenance paid back: +" .. total .. " gold for " .. n .. " unit(s) (" .. tostring(maintenanceSource) .. ")"
+	Log("free Moliang maintenance paid back: +" .. total .. " gold for " .. count .. " unit(s) (Units.Maintenance)"
 		.. (ok and "" or (" (failed: " .. tostring(err) .. ")")))
 end
 
@@ -2140,14 +2103,14 @@ local function UpdateDistrictTiles(pCity)
 			if dp ~= nil then
 				local vals = {}
 				if IsDistrictComplete(pDistrict) then
-					local nwYields, nwTiles = NaturalWonderNeighbours(dp)
+					local nwYields, nwTiles, paine = NaturalWonderNeighbours(dp)
 					local construction = "district:" .. pDistrict:GetID()
 					local featureKept = ConstructionFeature(dp, pCity, construction, true, false)
 						or HSAWonderYields.KeepsWonderFeature(dp, pCity)
 						or dp:GetProperty("HSA_KF_DONE") == construction
 					if featureKept or nwTiles > 0 or HadExtraYields(dp) then
 						for _, y in ipairs(DT_LIST) do
-							vals[y[1]] = EmptyTileYield(dp, y[1], nwYields, featureKept)
+							vals[y[1]] = EmptyTileYield(dp, y[1], nwYields, featureKept or paine)
 						end
 					end
 				end
@@ -2177,6 +2140,35 @@ local function UpdateHousing(pCity)
 end
 
 -- 5. 烟火生缘 ------------------------------------------------------------
+local function OnSpendFireworksPoints(playerID, params)
+	local player = Players[playerID]
+	if not player or not IsHongshan(playerID) or not player:IsTurnActive() or type(params) ~= "table"
+		or params.Turn ~= Game.GetCurrentGameTurn() or params.Balance ~= HSAFireworksPoints.Balance(player) then return end
+	for _, offer in ipairs(HSAFireworksPoints.Offers(player)) do
+		if offer.individual == params.Individual and offer.amount == params.Amount then
+			HSAFireworksPoints.Spend(player, offer)
+			return
+		end
+	end
+end
+
+local function OnCreditFireworksPoints(playerID, params)
+	local sender = Players[playerID]
+	if not sender or not sender:IsHuman() or type(params) ~= "table"
+		or type(params.Owner) ~= "number" or type(params.CityID) ~= "number"
+		or type(params.Cost) ~= "number" or params.Cost ~= math.floor(params.Cost)
+		or params.Cost < 1 or params.Cost > 1000000 then return end
+	local owner = Players[params.Owner]
+	if not owner or not IsHongshan(params.Owner) or (params.Owner ~= playerID and owner:IsHuman()) then return end
+	local city = owner:GetCities():FindID(params.CityID)
+	if not city then return end
+	local credited = city:GetProperty("HSA_FW_CREDITED") or 0
+	if params.Completion ~= credited + 1 or params.Completion > (city:GetProperty("HSA_FW_COMPLETED") or 0) then return end
+	city:SetProperty("HSA_FW_CREDITED", params.Completion)
+	local reward = HSAFireworksPoints.Deposit(owner, params.Cost)
+	Log("fireworks shared points +" .. reward .. " (project cost " .. params.Cost .. ", city " .. params.CityID .. ")")
+end
+
 local function OnProjectCompleted(playerID, cityID, projectID, buildingIndex, x, y, cancelled)
 	if cancelled == true or cancelled == 1 then return end
 	local projectRow = GameInfo.Projects[projectID]          -- index or hash
@@ -2192,6 +2184,8 @@ local function OnProjectCompleted(playerID, cityID, projectID, buildingIndex, x,
 		if plot:GetProperty("HSA_FW_TURN") == turn then return end   -- same event twice
 		plot:SetProperty("HSA_FW_TURN", turn)
 	end
+	-- The UI has the engine's current project cost; the gameplay queue does not.
+	pCity:SetProperty("HSA_FW_COMPLETED", (pCity:GetProperty("HSA_FW_COMPLETED") or 0) + 1)
 	local ok, err = pcall(function() pCity:ChangePopulation(1) end)
 	Log("fireworks finished in city " .. tostring(cityID) .. ": +1 population"
 		.. (ok and "" or (" (failed: " .. tostring(err) .. ")")))
@@ -2268,21 +2262,38 @@ local function QueueDianjingRespawn(playerID, unitID, unit)
 	-- Wait for removal or playback so the original unit no longer occupies the tile.
 end
 
-local function OnCombatDianjingDeath(result)
+local function OnMoliangCombat(result)
 	if not result or not CombatResultParameters then return end
-	for _, paramKey in ipairs({ CombatResultParameters.ATTACKER, CombatResultParameters.DEFENDER }) do
+	local keys = CombatResultParameters
+	for _, paramKey in ipairs({ keys.ATTACKER, keys.DEFENDER }) do
 		local side = result[paramKey]
-		local info = side and side[CombatResultParameters.ID]
+		local info = side and side[keys.ID]
 		if info and (not ComponentType or not info.type or info.type == ComponentType.UNIT)
 			and type(info.player) == "number" and type(info.id) == "number" then
 			local _, unit = FindUnit(info.player, info.id)
-			if IsMoliang(unit) and HasPromo(unit, "DIANJING") then
-				local finalDmg = side[CombatResultParameters.FINAL_DAMAGE_TO]
-				local maxDmg = SafeCall(function() return unit:GetMaxDamage() end, nil)
+			if IsMoliang(unit) then
+				local finalDmg = side[keys.FINAL_DAMAGE_TO]
+				local maxDmg = SafeCall(function() return unit:GetMaxDamage() end)
 				local dead = (type(finalDmg) == "number" and type(maxDmg) == "number" and finalDmg >= maxDmg)
 					or SafeCall(function() return unit:IsDead() end, false) == true
 					or SafeCall(function() return unit:IsDelayedDeath() end, false) == true
-				if dead then QueueDianjingRespawn(info.player, info.id, unit) end
+				if dead then
+					if HasPromo(unit, "DIANJING") then QueueDianjingRespawn(info.player, info.id, unit) end
+				elseif keys.EXPERIENCE_CHANGE then
+					local earned = side[keys.EXPERIENCE_CHANGE]
+					local cap = ModParameter("EXPERIENCE_BARB_SOFT_CAP", 1)
+					if type(earned) == "number" and earned > 0 and earned == cap then
+						local otherSide = result[paramKey == keys.ATTACKER and keys.DEFENDER or keys.ATTACKER]
+						local otherInfo = otherSide and otherSide[keys.ID]
+						local otherPlayer = otherInfo and Players[otherInfo.player]
+						local experience = unit:GetExperience()
+						if otherPlayer and otherPlayer:IsBarbarian() and experience
+							and experience:GetLevel() >= ModParameter("EXPERIENCE_MAX_BARB_LEVEL", 2) then
+							experience:ChangeExperience(earned)
+							Log("Moliang " .. info.id .. " capped barbarian XP: " .. earned .. " + " .. earned)
+						end
+					end
+				end
 			end
 		end
 	end
@@ -2315,6 +2326,13 @@ local function OnTurnStart(playerID)
 	local turn = Game.GetCurrentGameTurn()
 	if pPlayer:GetProperty("HSA_LAST_TURN") == turn then return end
 	pPlayer:SetProperty("HSA_LAST_TURN", turn)
+	if not pPlayer:IsHuman() and HSAFireworksPoints.Balance(pPlayer) > 0 then
+		local best
+		for _, offer in ipairs(HSAFireworksPoints.Offers(pPlayer)) do
+			if offer.amount == offer.missing and (not best or offer.amount < best.amount) then best = offer end
+		end
+		if best then HSAFireworksPoints.Spend(pPlayer, best) end
+	end
 
 	FlushAllDianjingRespawns()
 	-- corps / armies still unmatched are settled, then every 墨魉 is cached as it is now
@@ -2322,7 +2340,7 @@ local function OnTurnStart(playerID)
 	for _, pUnit in units:Members() do
 		if IsMoliang(pUnit) then CacheMoliang(pUnit, true) end
 	end
-	RefundFreeMaintenance(playerID, pPlayer)
+	RefundFreeMaintenance(pPlayer)
 
 	for _, city in pPlayer:GetCities():Members() do
         ApplyWonderDiscount(city)
@@ -2382,7 +2400,40 @@ local function OnCityAddedToMap(playerID, cityID, x, y)
 	UpdateCityYields(pPlayer, pCity)
 end
 
+local function CheckNewGameWonderStart(excluded, selected, requireFresh)
+    for playerID = 0, 63 do
+        local player = Players[playerID]
+        if player and IsHongshan(playerID) and player:IsAlive() and player:GetCities():GetCount() == 0
+            and not player:GetProperty("HSA_NW_START_CHECKED")
+            and (not requireFresh or not player:GetProperty("HSA_START_SWAP")) then
+            local origin = HSAWonderStart.Origin(player)
+            if origin then
+                local ok, distance, feature, method, nearest =
+                    pcall(HSAWonderStart.Ensure, player, excluded, selected, origin)
+                player:SetProperty("HSA_NW_START_CHECKED", 1)
+                local at = "player " .. playerID .. " at " .. origin:GetX() .. "," .. origin:GetY()
+                if ok and distance then
+                    Log("natural wonder within starting radius " .. HSAWonderStart.Radius .. ": " .. at .. ", " .. distance .. " tiles ("
+                        .. method .. ", " .. tostring(feature) .. ")")
+                else
+                    Log("starting radius " .. HSAWonderStart.Radius .. " was not satisfied: " .. at .. ", "
+                        .. (ok and ("no eligible wonder site; previous nearest: " .. tostring(nearest)) or tostring(distance)))
+                end
+            end
+        end
+    end
+end
+
 local function OnLoadScreenClose()
+    local turn = tonumber(SafeCall(function() return GameConfiguration.GetStartTurn() end, 1))
+    local isSave = SafeCall(function() return GameConfiguration.IsSavedGame() end)
+    if turn == Game.GetCurrentGameTurn() and isSave ~= true and isSave ~= 1 then
+        local selected = SafeCall(function() return HSAWonderStart.Selection("START_NATURAL_WONDERS") end)
+        local excluded = SafeCall(function() return HSAWonderStart.Selection("EXCLUDE_NATURAL_WONDERS") end)
+        -- Some gameplay contexts cannot read IsSavedGame. The opening-unit marker
+        -- persists on first-turn saves and is set immediately after this check.
+        if selected ~= nil and excluded ~= nil then CheckNewGameWonderStart(excluded, selected, true) end
+    end
 	for playerID = 0, 63 do
 		local pPlayer = Players[playerID]
 		local units
@@ -2450,7 +2501,7 @@ local function OnMoliangFormationEvent(playerID, unitID)
 	end
 	if type(playerID) == "number" and moliangCache[playerID] ~= nil then ReconcileFormations(playerID) end
 end
-AddHandler(Events, "Combat", OnCombatDianjingDeath)
+AddHandler(Events, "Combat", OnMoliangCombat)
 AddHandler(Events, "UnitKilledInCombat", OnUnitKilledInCombatRespawn)
 AddHandler(Events, "GameEraChanged", SyncAllMoliang)
 for _, name in ipairs({ "UnitRemovedFromMap", "UnitFormCorps", "UnitFormArmy", "UnitFormationChanged", "UnitOperationSegmentComplete" }) do
@@ -2532,7 +2583,17 @@ AddHandler(GameEvents, "BuildingConstructed", function(playerID, cityID, buildin
 	-- 奇观给地块的加成只有界面端读得到：请界面端回传，稍后再刷一遍快照
 	RequestPlotYields(playerID)
 end)
--- 界面端回传的完整地块产出（UI/HSAYieldRelay.lua）。
+AddHandler(GameEvents, "HSA_CheckNewGameWonderStart", function(requester, params)
+    local sender = Players[requester]
+    local turn = Game.GetCurrentGameTurn()
+    local isSave = SafeCall(function() return GameConfiguration.IsSavedGame() end)
+    if not sender or not sender:IsHuman() or type(params) ~= "table"
+        or tonumber(params.StartTurn) ~= turn
+        or turn ~= tonumber(SafeCall(function() return GameConfiguration.GetStartTurn() end, turn))
+        or isSave == true or isSave == 1 then return end
+    CheckNewGameWonderStart(params.Excluded, params.Selected)
+end)
+
 AddHandler(GameEvents, "HSA_PlotYields", function(playerID, params)
 	if type(params) ~= "table" or not IsHongshan(playerID) then return end
 	local data = params.Data
@@ -2567,6 +2628,8 @@ AddHandler(Events, "DistrictBuildProgressChanged", function(playerID, _, cityID,
 	OnCityAddedToMap(playerID, cityID)
 end)
 AddHandler(Events, "CityProjectCompleted", OnProjectCompleted)
+AddHandler(GameEvents, "HSA_SpendFireworksPoints", OnSpendFireworksPoints)
+AddHandler(GameEvents, "HSA_CreditFireworksPoints", OnCreditFireworksPoints)
 AddHandler(Events, "UnitAddedToMap", OnUnitAdded)
 AddHandler(Events, "UnitPromoted", OnUnitPromoted)
 AddHandler(Events, "CityAddedToMap", OnCityAddedToMap)
@@ -2750,9 +2813,15 @@ do
         local ok, owner, id, kind = pcall(attackerIDs, result)
         if not ok or type(owner) ~= "number" or type(id) ~= "number" then return end
         local _, unit = FindUnit(owner,id)
-        if not IsMoliang(unit) then return end
+        if not IsMoliang(unit) or IsGoneUnit(unit) then return end
         local k = key(owner,id)
         meleeTarget[k] = nil   -- a new attack ends the watch on the last one
+        local dianjing = HasPromo(unit, "DIANJING")
+        if dianjing and GameInfo.UnitAbilities["ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC"] then
+            -- The native effect clears the movement restriction for subsequent orders.
+            unit:SetProperty("HSA_DIANJING_ATTACK_TURN", Game.GetCurrentGameTurn())
+            SetAbility(unit, "ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC", true)
+        end
         local op = operations[k]
         local before = (op and op.before) or lastMoves[k]
         local ranged = kind == 784649805 or (op and op.ranged) or (kind ~= nil and CombatTypes and
@@ -2761,16 +2830,19 @@ do
         if current == nil then return end
         trace("Combat", owner, id, "kind=" .. tostring(kind) .. " types=" .. type(CombatTypes) .. " baseline=" .. tostring(before) .. " moves=" .. current)
         if ranged then
-            local target = math.max(0, ((op and op.ranged and op.before) or current) - 1)
-            -- Without 点睛 a higher cost the game charged (Zone of Control) stays. With 点睛
-            -- every attack costs exactly 1 Movement, so moves the game took beyond that return.
-            if not HasPromo(unit, "DIANJING") then target = math.min(current, target) end
+            -- Some ranged attacks reach Combat without a UnitOperationStarted event.
+            -- The engine can already have spent all movement, so use the cached pre-attack value.
+            local rangedBefore = (op and op.ranged and op.before) or lastMoves[k]
+            if rangedBefore == nil or rangedBefore <= 0 then rangedBefore = current end
+            local target = math.max(0, rangedBefore - 1)
+            -- Units without 点睛 keep higher movement costs charged by the engine.
+            if not dianjing then target = math.min(current, target) end
             if not changeMoves(unit, target - current) then return end
             local after = movesRemaining(unit)
             lastMoves[k], lastPlot[k] = after, plotIndex(unit)
             trace("Ranged", owner, id, "target=" .. target .. " after=" .. tostring(after))
             if op then op.before = target; op.attackTarget = target end
-        elseif before ~= nil and before > 0 and HasPromo(unit, "DIANJING") then
+        elseif before ~= nil and before > 0 and dianjing then
             local target = math.max(0, before - 1)
             if not changeMoves(unit, target - current) then return end
             local after = movesRemaining(unit)
@@ -2827,7 +2899,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix45 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix64 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2835,4 +2907,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix45" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix64" end

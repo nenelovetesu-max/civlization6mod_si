@@ -7,9 +7,9 @@ if GetUnitActionsTable == nil then include("UnitPanel_Expansion2") end
 
 -- HD_Utils exports this sorter from UnitPanel. The production and tree tooltips
 -- and the Civilopedia all call the shared export, even from other UI contexts.
-if type(GetSortedAdjacencyBonuses) == "function" then
+local utils = ExposedMembers.DLHD and ExposedMembers.DLHD.Utils
+if utils and type(utils.GetSortedAdjacencyBonuses) == "function" then
     include("HSAAdjacency")
-    local utils = ExposedMembers.DLHD.Utils
     local sortAdjacencies = utils.GetSortedAdjacencyBonuses
     function utils.GetSortedAdjacencyBonuses(kind, objectType)
         if kind ~= "DistrictType" then return sortAdjacencies(kind, objectType) end

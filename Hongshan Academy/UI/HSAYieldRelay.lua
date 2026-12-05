@@ -150,3 +150,48 @@ end
 -- 载入标记：Lua.log 里有这一行，说明这个界面 Context 加载了（之后每次回传另打 "N plot(s)" 行，
 -- 奇观完工后的那行带 "(wonder)"，新城 / 新地块 / 产出变化后的那行带 "(change)"）
 print("HSAYieldRelay: loaded relay-3 (WonderCompleted + changes)")
+
+-- Send the opening request after the player can issue operations. A short retry
+-- covers the loading-to-playback transition, and the gameplay handler is one-shot.
+if Events and Events.LoadScreenClose then
+    Events.LoadScreenClose.Add(function()
+        local turn = GameConfiguration.GetStartTurn()
+        if Game.GetCurrentGameTurn() ~= turn then return end
+        local ok, isSave = pcall(function() return GameConfiguration.IsSavedGame() end)
+        if not ok or isSave ~= false then
+            print("HSA Wonder Start: skipped first-turn check (" .. (ok and "loaded save" or "save status unavailable") .. ")")
+            return
+        end
+        local function selection(key)
+            local value = GameConfiguration.GetValue(key)
+            return type(value) == "table" and table.concat(value, ",") or ""
+        end
+        local params = {
+            OnStart = "HSA_CheckNewGameWonderStart",
+            StartTurn = turn,
+            Excluded = selection("EXCLUDE_NATURAL_WONDERS"),
+            Selected = selection("START_NATURAL_WONDERS"),
+        }
+        local elapsed, attempts = 0, 0
+        ContextPtr:SetUpdate(function(dt)
+            if Game.GetCurrentGameTurn() ~= turn then
+                ContextPtr:ClearUpdate()
+                return
+            end
+            elapsed = elapsed + dt
+            local playerID = Game.GetLocalPlayer()
+            local player = Players[playerID]
+            if player == nil or not player:IsTurnActive() or elapsed < 0.4 then return end
+            if player:GetProperty("HSA_NW_START_CHECKED") or attempts >= 5 then
+                ContextPtr:ClearUpdate()
+                return
+            end
+            elapsed, attempts = 0, attempts + 1
+            if attempts == 1 then
+                print("HSA Wonder Start: sending turn " .. turn .. " check, selected=" .. params.Selected
+                    .. ", excluded=" .. params.Excluded)
+            end
+            UI.RequestPlayerOperation(playerID, PlayerOperations.EXECUTE_SCRIPT, params)
+        end)
+    end)
+end

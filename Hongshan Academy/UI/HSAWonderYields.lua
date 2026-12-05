@@ -184,7 +184,7 @@ local function BaseTileYield(plot, y)
 end
 
 local function NaturalWonderNeighbours(plot)
-    local yields, seen, tiles = {}, {}, 0
+    local yields, seen, tiles, paine = {}, {}, 0, false
     for dir = 0, 5 do
         local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
         if adj and adj:IsNaturalWonder() then
@@ -192,17 +192,28 @@ local function NaturalWonderNeighbours(plot)
             local f = adj:GetFeatureType()
             if f and f >= 0 and not seen[f] then
                 seen[f] = true
+                local feature = GameInfo.Features[f]
+                if feature and feature.FeatureType == "FEATURE_TORRES_DEL_PAINE"
+                    and (feature.DoubleAdjacentTerrainYield == true or feature.DoubleAdjacentTerrainYield == 1) then
+                    paine = true
+                end
                 for y, v in pairs(NW_ADJ_YIELD[f] or {}) do yields[y] = (yields[y] or 0) + 2 * v end
             end
         end
     end
-    return yields, tiles
+    if paine then
+        -- BaseTileYield already includes one copy; add the native copy and Si's two copies.
+        for y, value in pairs(TERRAIN_YIELD[plot:GetTerrainType()] or {}) do
+            yields[y] = (yields[y] or 0) + 3 * value
+        end
+    end
+    return yields, tiles, paine
 end
 
 -- yield index -> amount the site keeps, or nil when it keeps nothing
 local function TileRetained(plot)
     local ok, kept = pcall(function()
-        local nw, tiles = NaturalWonderNeighbours(plot)
+        local nw, tiles, paine = NaturalWonderNeighbours(plot)
         local snap = plot:GetProperty("HSA_SNAP") == 1
         local extra = false
         if snap then
@@ -221,7 +232,7 @@ local function TileRetained(plot)
             if row and row.Index ~= nil then
                 local y = row.Index
                 if snap then
-                    local removed = featureKept and RemovedResourceYield(plot, y) or 0
+                    local removed = (featureKept or paine) and RemovedResourceYield(plot, y) or 0
                     local recordedBase = plot:GetProperty("HSA_SB_" .. y)
                     local base = recordedBase and (recordedBase - removed) or BaseTileYield(plot, y)
                     local saved = (plot:GetProperty("HSA_S_" .. y) or 0) - removed
@@ -469,6 +480,7 @@ HSAWonderYields = {
     KeepsWonderFeature = KeepsWonderFeature,
     RemovedResourceYield = RemovedResourceYield,
     TileRetained = TileRetained,
+    NaturalWonderNeighbours = NaturalWonderNeighbours,
     RetainedLine = RetainedLine,
     WonderAt = WonderAt,
     YuanyuanDetails = YuanyuanDetails,

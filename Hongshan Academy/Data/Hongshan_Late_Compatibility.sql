@@ -24,27 +24,13 @@ SET Cost = (SELECT Cost * 2 FROM Template),
     CostProgressionParam1 = (SELECT CostProgressionParam1 FROM Template)
 WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Template);
 
--- Read the same template as Hongshan_Project_Rewards.sql after balance mods have adjusted Great Person points
--- (every class row of 烟火生缘).
-WITH GPPTemplate AS (
-    SELECT Points, PointProgressionModel, PointProgressionParam1
-    FROM Project_GreatPersonPoints
-    WHERE ProjectType IN ('PROJECT_ENHANCE_DISTRICT_THEATER', 'PROJECT_ENHANCE_DISTRICT_CAMPUS',
-                          'PROJECT_ENHANCE_DISTRICT_HOLY_SITE', 'PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB')
-    ORDER BY (ProjectType = 'PROJECT_ENHANCE_DISTRICT_THEATER') DESC, ProjectType
-    LIMIT 1
-)
-UPDATE Project_GreatPersonPoints
-SET Points = (SELECT MAX(1, CAST(ROUND(Points * 2.0 / 3) AS INTEGER)) FROM GPPTemplate),
-    PointProgressionModel = (SELECT PointProgressionModel FROM GPPTemplate),
-    PointProgressionParam1 = (SELECT PointProgressionParam1 FROM GPPTemplate)
-WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS'
-  AND EXISTS (SELECT 1 FROM GPPTemplate);
+-- The gameplay script grants shared points instead of fixed points by class.
+DELETE FROM Project_GreatPersonPoints WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS';
 
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:
--- cost 200, +60 for every 墨魉 trained or bought, maintenance 5, melee 25, ranged 15, range 1.
+-- cost 160, +60 for every 墨魉 trained or bought, maintenance 5, melee 25, ranged 15, range 1.
 UPDATE Units
-SET Cost = 200,
+SET Cost = 160,
     CostProgressionModel = 'COST_PROGRESSION_PREVIOUS_COPIES',
     CostProgressionParam1 = 60,
     Maintenance = 5,

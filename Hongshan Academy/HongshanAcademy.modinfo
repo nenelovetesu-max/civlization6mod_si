@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="75">
+<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="76">
 	<Properties>
 		<Name>宏山科学院 · 祀 (Hongshan Academy - Si)</Name>
 		<Teaser>以祀为领袖，带领宏山科学院探索自然奇观，建造世界奇观。</Teaser>
-		<Description>新增文明宏山科学院及其领袖祀。以「壤流不息」发展城市，利用「山河为墨」从自然奇观和世界奇观中获取额外收益。首次发现自然奇观可在首都获得墨魉。墨魉自带奇观加速与落款能力。包括特色区域缘缘庄、城市项目烟火生缘、长城改良设施及专属音乐。需要《风云变幻》规则集。版本 0.6.32-fix45。[NEWLINE][NEWLINE]Play as Si of the Hongshan Academy of Sciences. Discover a natural wonder to gain a Moliang in the capital. Moliang can hurry wonders or retire to Sign Off. Develop your cities with the Yuanyuan Manor. Includes the Fireworks of Fate project, Great Wall improvement, and custom map and diplomacy music. Requires the Gathering Storm ruleset.</Description>
 		<Authors>Hongshan Academy mod</Authors>
 		<AffectsSavedGames>1</AffectsSavedGames>
 		<CompatibleVersions>1.2,2.0</CompatibleVersions>
@@ -126,7 +125,7 @@
 			<File>Data/Hongshan_CityNames_China.sql</File>
 		</UpdateDatabase>
 		<UpdateDatabase id="HSA_StartBias" criteria="HSA_GatheringStorm">
-			<Properties><LoadOrder>203</LoadOrder></Properties>
+			<Properties><LoadOrder>2000000000</LoadOrder></Properties>
 			<File>Data/Hongshan_StartBias.sql</File>
 		</UpdateDatabase>
 		<UpdateDatabase id="HSA_GreatWall" criteria="HSA_GatheringStorm">
@@ -184,6 +183,10 @@
 		<UpdateDatabase id="HSA_LeaderNWTile" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000010</LoadOrder></Properties>
 			<File>Data/Hongshan_Leader_NWTiles.sql</File>
+		</UpdateDatabase>
+		<UpdateDatabase id="HSA_LeaderNWEffects" criteria="HSA_GatheringStorm">
+			<Properties><LoadOrder>2000000039</LoadOrder></Properties>
+			<File>Data/Hongshan_Leader_NWEffects.sql</File>
 		</UpdateDatabase>
 		<UpdateDatabase id="HSA_LeaderNWCombat" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000034</LoadOrder></Properties>
@@ -395,12 +398,18 @@
 		</ImportFiles>
 		<AddGameplayScripts id="HSA_Gameplay" criteria="HSA_GatheringStorm">
 			<File>Scripts/Hongshan_Gameplay.lua</File>
+			<File>Scripts/Hongshan_NaturalWonderPromotions.lua</File>
 		</AddGameplayScripts>
 		<ImportFiles id="HSA_UI_Files" criteria="HSA_GatheringStorm">
 			<File>UI/HSALeaderScene.lua</File>
 			<File>UI/HSAWonderHover.lua</File>
+			<File>UI/HSAMoliangMaintenance.lua</File>
+			<File>UI/HSAMaintenanceTopPanel.lua</File>
 			<File>UI/HSAWonderYields.lua</File>
+			<File>UI/HSAWonderStart.lua</File>
 			<File>UI/HSAYieldRelay.lua</File>
+			<File>UI/HSAFireworksPoints.lua</File>
+			<File>UI/HSAFireworksPanel.lua</File>
 			<File>UI/HSAYieldRelay.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
         <File>UI/HSATechTree.lua</File>
@@ -417,6 +426,9 @@
 			<File>UI/Hongshan_UnitPanel.lua</File>
 			<File>UI/HSASelectedUnit.lua</File>
 		</ImportFiles>
+		<ReplaceUIScript id="HSA_MaintenanceTopPanel" criteria="HSA_GatheringStorm">
+			<Properties><LoadOrder>2000000000</LoadOrder><LuaContext>TopPanel</LuaContext><LuaReplace>UI/HSAMaintenanceTopPanel.lua</LuaReplace></Properties>
+		</ReplaceUIScript>
 		<ReplaceUIScript id="HSA_LeaderScene" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000000</LoadOrder><LuaContext>LeaderScene</LuaContext><LuaReplace>UI/HSALeaderScene.lua</LuaReplace></Properties>
 		</ReplaceUIScript>
@@ -467,6 +479,10 @@
 		<AddUserInterfaces id="HSA_YieldRelay_UI" criteria="HSA_GatheringStorm">
 			<Properties><Context>InGame</Context></Properties>
 			<File>UI/HSAYieldRelay.xml</File>
+		</AddUserInterfaces>
+		<AddUserInterfaces id="HSA_FireworksPanel" criteria="HSA_GatheringStorm">
+			<Properties><Context>InGame</Context></Properties>
+			<File>UI/HSAFireworksPanel.xml</File>
 		</AddUserInterfaces>
 		<UpdateAudio id="HSA_Audio" criteria="HSA_GatheringStorm">
 			<File>Platforms/Windows/Audio/HongshanBanks.ini</File>
@@ -521,6 +537,7 @@
 		<File>Data/Hongshan_Project_GoldPerTurn.sql</File>
 		<File>Data/Hongshan_Leader_NWTiles.sql</File>
 		<File>Data/Hongshan_Leader_NWCombat.sql</File>
+		<File>Data/Hongshan_Leader_NWEffects.sql</File>
 		<File>Data/Hongshan_Leader_NWAdjacent.sql</File>
 		<File>Data/Hongshan_Leader_WonderProduction.sql</File>
 		<File>Data/Hongshan_Leader_DistrictProduction.sql</File>
@@ -550,7 +567,11 @@
 		<File>Text/Hongshan_Text.xml</File>
 		<File>Icons/Hongshan_Icons.xml</File>
 		<File>Scripts/Hongshan_Gameplay.lua</File>
+		<File>Scripts/Hongshan_NaturalWonderPromotions.lua</File>
 		<File>UI/Hongshan_MoliangPanel.xml</File>
+		<File>UI/HSAWonderStart.lua</File>
+		<File>UI/HSAMoliangMaintenance.lua</File>
+		<File>UI/HSAMaintenanceTopPanel.lua</File>
 		<File>UI/Hongshan_MoliangPanel.lua</File>
 		<File>Data/Hongshan_Late_Compatibility.sql</File>
 		<File>Icons/Hongshan_SignoffIcon.sql</File>
@@ -647,6 +668,9 @@
 		<File>UI/HSAWonderYields.lua</File>
 		<File>UI/HSAYieldRelay.lua</File>
 		<File>UI/HSAYieldRelay.xml</File>
+		<File>UI/HSAFireworksPoints.lua</File>
+		<File>UI/HSAFireworksPanel.lua</File>
+		<File>UI/HSAFireworksPanel.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
         <File>UI/HSATechTree.lua</File>
         <File>UI/HSACivicsTree.lua</File>

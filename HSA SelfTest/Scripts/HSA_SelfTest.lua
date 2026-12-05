@@ -253,7 +253,7 @@ end
 local function DBChecks()
 	local u, w = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"], GameInfo.Units["UNIT_WARRIOR"]
 	if not check("墨魉单位存在", u ~= nil) then return end
-	check("墨魉造价200", u.Cost == 200, u.Cost)
+	check("墨魉造价160", u.Cost == 160, u.Cost)
 	check("墨魉每个+60（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 60,
 		tostring(u.CostProgressionModel) .. "/" .. tostring(u.CostProgressionParam1))
 	check("墨魉近战25", u.Combat == 25, u.Combat)
@@ -363,23 +363,11 @@ local function DBChecks()
 		local conv = {}
 		for r in GameInfo.Project_YieldConversions() do if r.ProjectType == p.ProjectType then conv[#conv + 1] = r.YieldType .. "=" .. r.PercentOfProductionRate end end
 		check("烟火生缘 只把20%生产力转为金币（粮食由脚本给）", table.concat(conv, ",") == "YIELD_GOLD=20", table.concat(conv, ","))
-		local tg = TemplateProject("GP")
-		local want = tg and math.max(1, math.floor(tg.Points * 2 / 3 + 0.5))
-		local gp = {}
-		for r in GameInfo.Project_GreatPersonPoints() do if r.ProjectType == p.ProjectType then gp[r.GreatPersonClassType] = r.Points end end
-		local keys = Keys(gp)
-		-- 通用伟人点数：每类伟人各一份（大哥伦比亚的指挥官随时代获得，不算在内）
-		local wantN, bad = 0, {}
-		for _, c in ipairs({ "GREAT_PERSON_CLASS_ADMIRAL", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_ENGINEER",
-				"GREAT_PERSON_CLASS_GENERAL", "GREAT_PERSON_CLASS_MERCHANT", "GREAT_PERSON_CLASS_MUSICIAN",
-				"GREAT_PERSON_CLASS_PROPHET", "GREAT_PERSON_CLASS_SCIENTIST", "GREAT_PERSON_CLASS_WRITER" }) do
-			if GameInfo.GreatPersonClasses[c] then
-				wantN = wantN + 1
-				if gp[c] ~= want then bad[#bad + 1] = c .. "=" .. tostring(gp[c]) end
-			end
+		local gp = 0
+		for r in GameInfo.Project_GreatPersonPoints() do
+			if r.ProjectType == p.ProjectType then gp = gp + 1 end
 		end
-		check("烟火生缘 每类伟人点数各 " .. tostring(want), #keys == wantN and #bad == 0,
-			table.concat(keys, ",") .. (#bad > 0 and (" 不符 " .. table.concat(bad, ",")) or ""))
+		check("烟火生缘使用共享池，项目无独立类别奖励", gp == 0, gp)
 	end
 
 	-- 壤流不息
@@ -599,7 +587,7 @@ local function CheckStartSwap(pid, player, turn)
 	if turn > start + 1 then skip("开局勇士已换成墨魉", "自检不是在开局（第 " .. start .. "~" .. (start + 1) .. " 回合）开始的"); return end
 	local warriors = 0
 	for _, u in player:GetUnits():Members() do if u:GetType() == UNIT_WARRIOR and Alive(u) then warriors = warriors + 1 end end
-	local disc = Num(player:GetProperty("HSA_DISCOVERY_MOLIANG")) == 1 and 1 or 0
+	local disc = Num(player:GetProperty("HSA_DISCOVERY_MOLIANG"))
 	check("开局勇士已换成免维护墨魉", player:GetProperty("HSA_START_SWAP") == 1 and warriors == 0 and #FreeIDs(player) >= 1 + disc,
 		"HSA_START_SWAP=" .. tostring(player:GetProperty("HSA_START_SWAP")) .. " 勇士=" .. warriors .. " 免费墨魉=" .. #FreeIDs(player) .. "（其中发现自然奇观赠送 " .. disc .. "）")
 end
@@ -651,8 +639,9 @@ local function CheckCharges(pid, player)
 	local new = {}
 	for _, id in ipairs(FreeIDs(player)) do if not base[id] then new[#new + 1] = id end end
 	local discNow = Num(player:GetProperty("HSA_DISCOVERY_MOLIANG"))
-	local want = 1 + ((Num(GetBoard(player, "HSAT_DISC_BASE")) == 0 and discNow == 1) and 1 or 0)
-	check("写意 在首都送1个免维护墨魉" .. (want == 2 and "（期间还发现了自然奇观，共应 2 个）" or ""), #new == want, "新增免费墨魉 " .. #new .. " 个")
+	local discovered = math.max(0, discNow - Num(GetBoard(player, "HSAT_DISC_BASE")))
+	local want = 1 + discovered
+	check("写意 在首都送1个免维护墨魉" .. (discovered > 0 and "（含期间发现自然奇观赠送，共应 " .. want .. " 个）" or ""), #new == want, "新增免费墨魉 " .. #new .. " 个")
 	for _, u in ipairs(Moliangs(player)) do
 		if u:GetProperty("HSA_INIT") ~= 1 then
 			warn("墨魉#" .. u:GetID() .. " 自带地形/奇观加速/落款能力", "尚未完成原 mod 初始化（HSA_INIT ~= 1），跳过以免与刚生成事件竞态")

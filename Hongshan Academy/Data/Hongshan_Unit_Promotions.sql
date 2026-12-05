@@ -210,6 +210,18 @@ INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_XIAOYAO', ModifierId FROM Modifiers WHERE ModifierId = 'COSSACK_MOVE_AND_ATTACK'
 	AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
 
+-- 点睛 is also reachable through 写意, without 逍遥's permission to act after attacking.
+INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
+	SELECT 'PROMOTION_HSA_DIANJING', ModifierId FROM Modifiers WHERE ModifierId = 'COSSACK_MOVE_AND_ATTACK'
+	AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING');
+
+-- After attacking, the gameplay script activates the engine's native Zone of Control exemption.
+INSERT INTO Types (Type, Kind) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
+	SELECT 'ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', ModifierId FROM Modifiers WHERE ModifierId = 'IGNOREZOC_IGNORE_ZOC';
+
 -- Extra attacks use the engine's movement and attack counter.
 INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
  ('HSA_DIANJING_EXTRA_ATTACKS','MODIFIER_UNIT_ADJUST_NUM_ATTACKS');

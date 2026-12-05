@@ -1,4 +1,4 @@
--- Visibility of the wonder adjacency rules in Hongshan_Leader_NWDistrictAdjacency.sql.
+-- Visibility of generic and feature-specific wonder adjacency rules.
 if HSAAdjacency then return end
 HSAAdjacency = {}
 
@@ -14,13 +14,17 @@ end
 
 -- "keep" a row as it is, "hide" it, or "si": a 山河为墨 row, written with its own text
 function HSAAdjacency.Classify(id, si)
-    if type(id) ~= "string" or id:sub(1, 4) ~= "HSA_" then return "keep" end
+    if type(id) ~= "string" then return "keep" end
+    if id:find("^HSA_NW_X2_") then return si and "keep" or "hide" end
+    local adjacencies = GameInfo.Adjacency_YieldChanges
+    if si and adjacencies and adjacencies["HSA_NW_X2_" .. id] then return "hide" end
+    if id:sub(1, 4) ~= "HSA_" then return "keep" end
     if id:find("^HSA_WBASE_") then return si and "hide" or "keep" end
     if id:find("^HSA_WTOTAL_") or id:find("^HSA_NATIVE_[NW]W_") then return si and "si" or "hide" end
     return "keep"
 end
 
--- the line a 山河为墨 row shows, naming the leader ability ("+4 [ICON_Faith] 自然奇观（含山河为墨每格+1）")
+-- Format the combined adjacency from the active database.
 function HSAAdjacency.SiLine(id)
     local bonus = GameInfo.Adjacency_YieldChanges and GameInfo.Adjacency_YieldChanges[id]
     if not bonus or not bonus.Description then return nil end

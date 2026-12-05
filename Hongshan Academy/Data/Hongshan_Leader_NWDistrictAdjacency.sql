@@ -2,10 +2,9 @@
 -- 山河为墨: districts get an extra +1 of their main yield for each adjacent natural wonder
 -- and each adjacent world wonder. Native adjacency rows, so the placement preview and the
 -- finished district follow the same rules, with their own text naming the leader ability.
--- The game's own wonder adjacency (Holy Site next to a natural wonder, Theater Square next
--- to a wonder...) stays as it is and stacks with this one (v0.6.28 and earlier excluded it
--- for Si, which lost the Holy Site's natural wonder bonus). Every other leader has the
--- engine-only trait TRAIT_HSA_EXCLUDE_WONDER_ADJACENCY, which excludes the HSA rows.
+-- Si doubles any existing natural wonder adjacency before adding the extra +1.
+-- World wonder adjacency keeps its existing base, with the same extra +1.
+-- Other leaders have TRAIT_HSA_EXCLUDE_WONDER_ADJACENCY to exclude Si's rows.
 CREATE TEMPORARY TABLE HSA_NWDistricts AS
 SELECT d.DistrictType, COALESCE(r.ReplacesDistrictType, d.DistrictType) AS BaseDistrict,
        CASE COALESCE(r.ReplacesDistrictType, d.DistrictType)
@@ -61,7 +60,7 @@ INSERT INTO Adjacency_YieldChanges
 SELECT BaseID,Description,YieldType,YieldChange,1,Kind='NW',Kind='WW' FROM HSA_WonderOverlap
 UNION ALL
 SELECT TotalID,'LOC_HSA_WONDER_TOTAL_' || Kind || '_' || YieldType,YieldType,
-       1 + CASE WHEN BaseDistrict='DISTRICT_HOLY_SITE' AND Kind='NW' THEN 3
+       1 + CASE WHEN Kind='NW' THEN 2 * YieldChange
                 WHEN BaseDistrict='DISTRICT_THEATER' AND Kind='WW' THEN 2 ELSE YieldChange END,
        1,Kind='NW',Kind='WW' FROM HSA_WonderOverlap;
 INSERT INTO District_Adjacencies (DistrictType,YieldChangeId)
