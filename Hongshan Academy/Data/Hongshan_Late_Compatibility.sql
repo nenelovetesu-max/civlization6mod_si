@@ -1,15 +1,16 @@
 -- Balance mods can overwrite unique Neighborhoods after they are registered.
--- Keep the earlier unlock and set the base cost to 90% of the final Neighborhood's (rounded),
--- while preserving any ruleset changes to district cost progression.
+-- Keep the earlier unlock and set the base cost to the final Neighborhood's (modinfo 82; 90% of it
+-- before), while preserving any ruleset changes to district cost progression.
 UPDATE Districts
 SET PrereqTech = CASE WHEN EXISTS (SELECT 1 FROM Civics WHERE CivicType = 'CIVIC_FEUDALISM')
                       THEN NULL ELSE PrereqTech END,
     PrereqCivic = COALESCE((SELECT CivicType FROM Civics WHERE CivicType = 'CIVIC_FEUDALISM'), PrereqCivic),
-    Cost = (SELECT CAST(ROUND(Cost * 0.9) AS INTEGER) FROM Districts WHERE DistrictType = 'DISTRICT_NEIGHBORHOOD')
+    Cost = (SELECT Cost FROM Districts WHERE DistrictType = 'DISTRICT_NEIGHBORHOOD')
 WHERE DistrictType = 'DISTRICT_HONGSHAN_YUANYUAN'
   AND EXISTS (SELECT 1 FROM Districts WHERE DistrictType = 'DISTRICT_NEIGHBORHOOD');
 
--- Read the same template as Hongshan_Project.sql after balance mods have set its cost.
+-- Read the same template as Hongshan_Project.sql after balance mods have set its cost (x4 since
+-- modinfo 82, x2 before).
 WITH Template AS (
     SELECT Cost, CostProgressionModel, CostProgressionParam1
     FROM Projects
@@ -19,7 +20,7 @@ WITH Template AS (
     LIMIT 1
 )
 UPDATE Projects
-SET Cost = (SELECT Cost * 2 FROM Template),
+SET Cost = (SELECT Cost * 4 FROM Template),
     CostProgressionModel = (SELECT CostProgressionModel FROM Template),
     CostProgressionParam1 = (SELECT CostProgressionParam1 FROM Template)
 WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Template);
@@ -28,14 +29,14 @@ WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Templ
 DELETE FROM Project_GreatPersonPoints WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS';
 
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:
--- cost 160, +60 for every 墨魉 trained or bought, maintenance 5, melee 25, ranged 15, range 2.
+-- cost 80, +80 for every 墨魉 trained or bought, maintenance 5, melee 20, ranged 10, range 2.
 UPDATE Units
-SET Cost = 160,
+SET Cost = 80,
     CostProgressionModel = 'COST_PROGRESSION_PREVIOUS_COPIES',
-    CostProgressionParam1 = 60,
+    CostProgressionParam1 = 80,
     Maintenance = 5,
-    Combat = 25,
-    RangedCombat = 15,
+    Combat = 20,
+    RangedCombat = 10,
     Range = 2
 WHERE UnitType = 'UNIT_HONGSHAN_MOLIANG';
 
@@ -65,3 +66,16 @@ INSERT INTO ModifierArguments(ModifierId,Name,Value) SELECT modifier,'Amount',n*
 INSERT INTO ModifierStrings(ModifierId,Context,Text) SELECT modifier,'Preview','LOC_HSA_PROMO_DICHEN_AURA_PREVIEW' FROM HSA_DustBits;
 INSERT INTO UnitAbilityModifiers(UnitAbilityType,ModifierId) SELECT ability,modifier FROM HSA_DustBits;
 DROP TABLE HSA_DustBits;
+
+-- 涤尘 (modinfo 82): the aura also gives +1 movement per source, encoded with the same bits.
+CREATE TEMP TABLE HSA_DustMoveBits AS
+WITH RECURSIVE Bits(n) AS (VALUES(1) UNION ALL SELECT n*2 FROM Bits WHERE n<128)
+SELECT n, 'ABILITY_HSA_DUST_MOVE_' || n AS ability, 'HSA_DUST_MOVE_' || n AS modifier FROM Bits;
+INSERT INTO Types(Type,Kind) SELECT ability,'KIND_ABILITY' FROM HSA_DustMoveBits;
+INSERT INTO UnitAbilities(UnitAbilityType,Name,Description,Inactive)
+ SELECT ability,'LOC_PROMOTION_HSA_DICHEN_NAME',NULL,1 FROM HSA_DustMoveBits;
+INSERT INTO TypeTags(Type,Tag) SELECT ability,'CLASS_HSA_DUST_RECIPIENT' FROM HSA_DustMoveBits;
+INSERT INTO Modifiers(ModifierId,ModifierType) SELECT modifier,'MODIFIER_HSA_UNIT_ADJUST_MOVEMENT' FROM HSA_DustMoveBits;
+INSERT INTO ModifierArguments(ModifierId,Name,Value) SELECT modifier,'Amount',n FROM HSA_DustMoveBits;
+INSERT INTO UnitAbilityModifiers(UnitAbilityType,ModifierId) SELECT ability,modifier FROM HSA_DustMoveBits;
+DROP TABLE HSA_DustMoveBits;

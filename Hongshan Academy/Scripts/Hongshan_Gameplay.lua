@@ -6,17 +6,18 @@
 --   1. City yields, worked out every turn and written as binary "bit"
 --      properties on the city-centre plot (Hongshan_Civ_LuaYields.sql turns
 --      them into real yields):
---        壤流不息  food / gold / production = 10% of the city's science;
 --        山河为墨  world wonders next to a natural wonder, or on a tile that had
 --                  extra yields, also give what the tile gave when it was empty
 --                  (plot properties HSA_S_* / HSA_SB_*, recorded every turn on our
 --                  empty tiles); 落款 rewards on the wonder tile; the old
 --                  natural-wonder appeal bits (HSA_NWAPPEAL) are kept at zero;
---        缘缘庄    production = 25% of base appeal housing, minimum 1 per completed
---                  缘缘庄;
---        烟火生缘  while it runs: food = 40% of the city's production.
---   2. 山河为墨  first world wonder discount, one Eureka and one Inspiration per
---                finished wonder (the wonder's own era first), +3 era score the first
+--        缘缘庄    production = 25% of the Manor's own housing (appeal + adjacent
+--                  mountains, wonders and river), minimum 1 per completed 缘缘庄 (the
+--                  same amount of food, gold and tourism: HSA_YYZ_Y_* bits on its tile);
+--        烟火生缘  while it runs: food = 50% of the city's production.
+--   2. 山河为墨  first world wonder discount; 壤流不息 (civilization, since modinfo 82): one
+--                Eureka and one Inspiration per finished wonder (the wonder's own era
+--                first), and the HSA_ATT_* modifiers attached once per player; +3 era score the first
 --                time each natural wonder joins our territory. Wonder era score is not
 --                doubled (v0.6.29). (The wonder's own effects are doubled by
 --                Hongshan_Leader_WonderTwice_*.sql; wonders cost 20% less through a
@@ -25,8 +26,8 @@
 --                charges: 1 of its own (+2 while we own the Pyramids), then 研墨 3, 起笔 3,
 --                写意 3, 自在 / 涤尘 / 逍遥 1 each, 点睛 2 per era (unit property
 --                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; hidden inherent
---                era growth (+2 per era after Ancient), 点睛 era strength and death respawn
---                (abilities); Qin-style wonder speed-up (10% per charge) and 落款
+--                era growth (+2 per era after Ancient), 点睛 era strength (+1 per era) and death
+--                respawn, mountains, 写意's view (abilities); Qin-style wonder speed-up (7.5% per charge) and 落款
 --                (15% per charge, independent overflow rewards): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
@@ -72,7 +73,6 @@ local DT_BITS            = 5    -- Hongshan_Leader_NWDistrictTiles.sql
 local NWAPP_BITS         = 2    -- Hongshan_Leader_NWAppeal.sql
 local MAX_ERA_LEVEL      = 9    -- ABILITY_HONGSHAN_MOLIANG_ERA_1..9
 local MAX_GROWTH_LEVEL   = 8    -- ABILITY_HONGSHAN_MOLIANG_GROWTH_1..8
-local CONVERSION_PCT     = 10   -- food, gold and production = 10% of science
 -- one charge = 10% of the wonder's original cost (before our discount). A mod's own GlobalParameters row is read
 -- from GameInfo: the GlobalParameters.NAME shortcut only holds the base game's values.
 local function ModParameter(name, default)
@@ -86,12 +86,12 @@ local function ModParameter(name, default)
 	end
 	return value or default
 end
-local RUSH_PCT           = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
+local RUSH_PCT           = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 7.5)
 local HOUSE_PER_RIVER    = 1    -- one bonus when the district touches any river
 local HOUSE_PER_MOUNTAIN = 1
 local HOUSE_PER_WONDER   = 2    -- per adjacent natural wonder tile or finished world wonder
 local PYRAMID_CHARGES    = 2    -- the Pyramids' +1 Builder charge, doubled by 山河为墨
-local PROJECT_FOOD_PCT   = 40   -- 烟火生缘: food per turn = 40% of the city's production
+local PROJECT_FOOD_PCT   = 50   -- 烟火生缘: food per turn = 50% of the city's production (40% until modinfo 81)
 -- 墨魉 build charges: every unit has BASE_CHARGES; each promotion adds its own amount
 -- once; 点睛 adds CHARGES_PER_ERA per era since the Ancient era (eras already passed too)
 local BASE_CHARGES       = 1
@@ -546,6 +546,14 @@ local function YuanyuanAdjacentHousing(plot)
 	return housing
 end
 
+-- 25% of a Manor's own housing, minimum 1: appeal housing plus the housing from adjacent
+-- mountains, wonders and a river (modinfo 82; appeal housing alone before). Food, gold and
+-- tourism get the same amount through the HSA_YYZ_Y_* bits on the Manor's tile (UpdateHousing).
+local function YuanyuanYield(plot)
+	local appeal = SafeCall(function() return plot:GetAppeal() end, 0)
+	return HSAWonderYields.YuanyuanBaseYield(HSAWonderYields.YuanyuanAppealHousing(appeal) + YuanyuanAdjacentHousing(plot))
+end
+
 -- City luxury income activates with the first operational Manor and is shared by the city.
 local function YuanyuanProduction(city)
 	local production, hasManor = 0, false
@@ -554,11 +562,7 @@ local function YuanyuanProduction(city)
 		if district:GetType() == DISTRICT_YYZ and IsDistrictComplete(district) and not IsDistrictPillaged(district) then
 			hasManor = true
 			local plot = Map.GetPlot(district:GetX(), district:GetY())
-			if plot then
-				local appeal = SafeCall(function() return plot:GetAppeal() end, 0)
-				local housing = HSAWonderYields.YuanyuanAppealHousing(appeal)
-				production = production + HSAWonderYields.YuanyuanBaseYield(housing)
-			end
+			if plot then production = production + YuanyuanYield(plot) end
 		end
 	end
 	return production, hasManor
@@ -603,17 +607,9 @@ local function UpdateCityYields(pPlayer, pCity)
 	local extra, quarters, tenths = {}, {}, {}
 	for _, y in ipairs(YIELD_LIST) do extra[y[1]] = 0 end
 
-	-- 壤流不息: 10% of the city's science as food, gold and production
-	if YIELD_SCIENCE ~= nil then
-		local science = SafeCall(function() return pCity:GetYield(YIELD_SCIENCE) end, 0)
-		local part = science * CONVERSION_PCT / 100
-		AddTo(extra, YIELD_FOOD, part)
-		AddTo(extra, YIELD_GOLD, part)
-		AddTo(extra, YIELD_PROD, part)
-		-- the amount used this time, before rounding: lets the self-test tell a science change
-		-- (a finished wonder adds +2%) from a wrong payout (2026-12-02)
-		SetProp(plot, "HSA_CONV_PART", part)
-	end
+	-- 壤流不息 no longer turns 10% of the city's science into food, gold and production
+	-- (modinfo 82): clear what older saves keep for the self-test
+	if plot:GetProperty("HSA_CONV_PART") ~= nil then plot:SetProperty("HSA_CONV_PART", nil) end
 
 	local sites = CityWonderSites(pCity)
 	local sources = HSAWonderYields.TileWonderSources(pCity)
@@ -666,12 +662,12 @@ local function UpdateCityYields(pPlayer, pCity)
 
 	local manorProduction, hasManor = YuanyuanProduction(pCity)
 	if YIELD_PROD ~= nil then AddTo(extra, YIELD_PROD, manorProduction) end
-	-- One tenth of each yield per citizen and developed luxury type, paid over ten turns.
-	local manorTenths = hasManor and pCity:GetPopulation() * CityDevelopedLuxuries(pPlayer, pCity, owned) or 0
+	-- Every turn, one point of each yield per citizen for having the Manor, plus one more per
+	-- citizen for each developed luxury type (2026-12-09; before that only the luxury part,
+	-- and until earlier that day a tenth of it, paid out over ten turns).
+	local manorPayout = hasManor and pCity:GetPopulation() * (1 + CityDevelopedLuxuries(pPlayer, pCity, owned)) or 0
 	local turn = Game.GetCurrentGameTurn()
 	local phase4 = turn % 4
-	local phase10 = turn % 10
-	local manorPayout = math.floor(manorTenths * (phase10 + 1) / 10) - math.floor(manorTenths * phase10 / 10)
 	for _, y in ipairs(YIELD_LIST) do
 		local payout = math.floor(((quarters[y[1]] or 0) + phase4) / 4)
 		payout = payout + math.floor(((tenths[y[1]] or 0) + turn % 10) / 10) + manorPayout
@@ -1252,6 +1248,9 @@ local function SyncMoliang(pUnit)
 	SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_WONDER", true)
 	SetAbility(pUnit, "ABILITY_HSA_ZIZAI", HasPromo(pUnit,"ZIZAI"))
 	SetAbility(pUnit, "ABILITY_HSA_QIBI", HasPromo(pUnit,"QIBI"))
+	-- modinfo 82: every 墨魉 may enter mountains; 写意 sees through every tile with +2 sight
+	SetAbility(pUnit, "ABILITY_HSA_MOLIANG_MOUNTAIN", true)
+	SetAbility(pUnit, "ABILITY_HSA_BAIMIAO_VIEW", HasPromo(pUnit,"BAIMIAO"))
 	CacheMoliang(pUnit)
 	if spawn and pPlayer ~= nil then SpawnInCapital(pPlayer) end
 end
@@ -2093,10 +2092,16 @@ local function UpdateHousing(pCity)
 	local n, amenities = 0, 0
 	if DISTRICT_YYZ ~= nil then
 		for _, pDistrict in ipairs(DistrictsOf(pCity)) do
-			if pDistrict:GetType() == DISTRICT_YYZ and IsDistrictComplete(pDistrict) then
-				amenities = amenities + 1
+			if pDistrict:GetType() == DISTRICT_YYZ then
 				local site = Map.GetPlot(pDistrict:GetX(), pDistrict:GetY())
-				n = n + YuanyuanAdjacentHousing(site)
+				local manorYield = 0
+				if IsDistrictComplete(pDistrict) then
+					amenities = amenities + 1
+					n = n + YuanyuanAdjacentHousing(site)
+					if site and not IsDistrictPillaged(pDistrict) then manorYield = YuanyuanYield(site) end
+				end
+				-- food, gold and tourism of this Manor (Hongshan_District_AppealYields.sql)
+				if site then SetBits(site, "HSA_YYZ_Y", manorYield, HOUSE_BITS) end
 			end
 		end
 	end
@@ -2157,7 +2162,36 @@ local function OnProjectCompleted(playerID, cityID, projectID, buildingIndex, x,
 end
 
 -- turn / load / event wiring -------------------------------------------
+-- Modifiers named HSA_ATT_* (modinfo 82: the new 壤流不息 and the 缘缘庄 yields) have no
+-- TraitModifiers row. They are attached here, once per player and modifier (player property
+-- HSA_ATTACHED_<id>), so new games and saves from older versions both get exactly one copy.
+do
+	local ids
+	function AttachScriptModifiers(pPlayer)
+		if ids == nil then
+			ids = {}
+			for row in GameInfo.Modifiers() do
+				if string.sub(row.ModifierId, 1, 8) == "HSA_ATT_" then table.insert(ids, row.ModifierId) end
+			end
+		end
+		local added = 0
+		for _, id in ipairs(ids) do
+			local key = "HSA_ATTACHED_" .. id
+			if pPlayer:GetProperty(key) ~= 1 then
+				if pcall(function() pPlayer:AttachModifierByID(id) end) then
+					pPlayer:SetProperty(key, 1)
+					added = added + 1
+				else
+					Log("could not attach " .. id)
+				end
+			end
+		end
+		if added > 0 then Log("attached " .. added .. " of " .. #ids .. " script modifiers") end
+	end
+end
+
 local function RefreshPlayer(playerID, pPlayer)
+	AttachScriptModifiers(pPlayer)
 	for _, pCity in pPlayer:GetCities():Members() do
 		RecordEmptyTiles(pCity)
 
@@ -2608,7 +2642,9 @@ if LuaEvents then
 end
 AddHandler(Events, "LoadScreenClose", OnLoadScreenClose)
 
--- Count sources by tile, then encode the count with distinct combat modifiers.
+-- Count sources by tile, then encode the count with distinct combat modifiers: +2 strength
+-- (ABILITY_HSA_DUST_<bit>) and, since modinfo 82, +1 movement (ABILITY_HSA_DUST_MOVE_<bit>) per
+-- source. A 涤尘 墨魉 counts as a source for itself too (modinfo 82), still without a cap.
 do
     local eligible = {}
     if GameInfo.TypeTags and GameInfo.Units then
@@ -2620,10 +2656,12 @@ do
         end
     end
     local abilities = {}
-    for _, weight in ipairs({1,2,4,8,16,32,64,128}) do
-        local name = "ABILITY_HSA_DUST_" .. weight
-        if GameInfo.UnitAbilities and GameInfo.UnitAbilities[name] then
-            table.insert(abilities, {weight = weight, name = name})
+    for _, prefix in ipairs({"ABILITY_HSA_DUST_", "ABILITY_HSA_DUST_MOVE_"}) do
+        for _, weight in ipairs({1,2,4,8,16,32,64,128}) do
+            local name = prefix .. weight
+            if GameInfo.UnitAbilities and GameInfo.UnitAbilities[name] then
+                table.insert(abilities, {weight = weight, name = name})
+            end
         end
     end
 
@@ -2644,7 +2682,9 @@ do
                     if eligible[kind] then
                         local tile = Map.GetPlot(x, y)
                         local index = tile and tile:GetIndex()
-                        if index ~= nil then table.insert(recipients, {unit = unit, index = index}) end
+                        if index ~= nil then
+                            table.insert(recipients, {unit = unit, index = index, own = source and 1 or 0})
+                        end
                     end
                 end
             end
@@ -2674,7 +2714,7 @@ do
         -- If enumeration fails, never apply a partial source count.
         if not pcall(countSources, units, counts, recipients) then return end
         for _, recipient in ipairs(recipients) do
-            pcall(applyCount, recipient.unit, counts[recipient.index] or 0)
+            pcall(applyCount, recipient.unit, (counts[recipient.index] or 0) + recipient.own)
         end
     end
     AddHandler(Events, "UnitMoveComplete", function(playerID, unitID, x, y) refresh(playerID) end)
@@ -2889,7 +2929,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix65 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix66 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2897,4 +2937,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix65" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix66" end

@@ -2,15 +2,15 @@
 -- City yields worked out by Scripts/Hongshan_Gameplay.lua every turn and written as
 -- 20 bit properties per yield (<prefix>_B0 .. _B19, bits 10-19 at the end of this file) on
 -- the city-centre plot; bit b gives 2^b of that yield. They add up:
---   壤流不息  food and production = 10% of the city's science
 --   山河为墨  world wonders next to a natural wonder, or on a tile that had extra yields:
 --             what the tile gave when it was empty (districts get theirs as district
 --             yields, Hongshan_Leader_NWDistrictTiles.sql); 落款 rewards
---   缘缘庄    +0.1 of each yield per citizen per distinct developed luxury in a city with
---             a completed, unpillaged Manor; production based on base appeal housing
---   烟火生缘  while it runs: food = 40% of the city's production
--- (the Ethiopia-style "X% of one yield as another" effect only exists for faith,
---  so the conversion from science is done this way)
+--   缘缘庄    +1 of each yield per citizen, +1 more per citizen per distinct developed luxury, in a city with
+--             a completed, unpillaged Manor; production = 25% of each Manor's own housing
+--             (appeal + adjacent mountains, wonders and river; modinfo 82)
+--   烟火生缘  while it runs: food = 50% of the city's production (modinfo 82; gold comes from
+--             Project_YieldConversions)
+-- 壤流不息 no longer converts 10% of science into food and production (modinfo 82).
 
 -- YIELD_FOOD
 INSERT INTO RequirementSets (RequirementSetId, RequirementSetType) VALUES

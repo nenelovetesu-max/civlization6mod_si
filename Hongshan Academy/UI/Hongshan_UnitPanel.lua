@@ -35,7 +35,7 @@ local function ModParameter(name, default)
     end
     return value or default
 end
-local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
+local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 7.5)
 -- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
 local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 15, 1
 

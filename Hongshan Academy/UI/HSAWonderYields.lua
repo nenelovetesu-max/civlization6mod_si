@@ -10,7 +10,6 @@ local YIELDS = {
     {"YIELD_GOLD", "[ICON_Gold]"}, {"YIELD_SCIENCE", "[ICON_Science]"},
     {"YIELD_CULTURE", "[ICON_Culture]"}, {"YIELD_FAITH", "[ICON_Faith]"},
 }
-local SI_ALL_YIELDS = 1          -- Data/Hongshan_Leader_WonderYields.sql
 local function IsWorldWonder(row)
     return row ~= nil and (row.IsWonder == true or row.IsWonder == 1)
 end
@@ -527,7 +526,8 @@ local function WonderTotals(plot, wonder, signed, proposed)
             local fromSignoff = signed and SignoffYield(plot, row) or 0
             local fromSite = kept and (kept[row.Index] or 0) or 0
             local label = row.Name or ("LOC_" .. entry[1] .. "_NAME")
-            local total = 2 * amount + SI_ALL_YIELDS + fromSignoff + fromSite
+            -- no +1 of each yield from 山河为墨 any more (modinfo 82, Data/Hongshan_Leader_WonderYields.sql)
+            local total = 2 * amount + fromSignoff + fromSite
             AppendAmount(lines, entry[2], total, label)
         end
     end
@@ -596,7 +596,8 @@ local function YuanyuanAppealHousing(appeal)
     return base
 end
 
--- Keep this in sync with Data/Hongshan_District_AppealYields.sql.
+-- 25% of a Manor's own housing, minimum 1. The gameplay script uses it for the Manor's
+-- Food, Gold, Tourism and Production (HSA_YYZ_Y_* bits, Data/Hongshan_District_AppealYields.sql).
 local function YuanyuanBaseYield(housing, ratio)
     return math.max(1, math.floor(housing * (ratio or 0.25) + 0.5))
 end
@@ -633,7 +634,8 @@ local function YuanyuanDetails(plot, existing, data)
             if part[1] == "APPEAL" or part[2] ~= 0 then table.insert(lines,Locale.Lookup("LOC_HSA_HOUSE_FROM_" .. part[1],part[2])) end
         end
     end
-    local baseYield = YuanyuanBaseYield(base)
+    -- appeal housing plus the adjacency housing (modinfo 82; appeal housing alone before)
+    local baseYield = YuanyuanBaseYield(total)
     for _, entry in ipairs(YIELDS) do
         local id = entry[1]
         local native = existing and data and data.DistrictYields and data.DistrictYields[id]

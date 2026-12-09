@@ -1,12 +1,16 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.6.29
 -- 墨魉 promotion tree (PROMOTION_CLASS_HSA_MOLIANG).
---   left : 自在 (+5 strength, +1 charge) -> 涤尘 (+1 move, +1 charge, adjacent friendly combat units +2 strength, stacks)
---          -> 逍遥 (+2 move, +1 range, move after attacking, +1 charge)
+--   left : 自在 (+5 strength, +1 charge) -> 逍遥 (+2 move, +1 range, move after attacking, +1 charge)
+--          -> 涤尘 (+1 charge; the 墨魉 itself and adjacent friendly combat units +2 strength and
+--             +1 move per 涤尘 source, stacking without a cap; worked out by the Lua script)
 --   right: 研墨 (+3 charges; the Pyramids' +2 is every 墨魉's own since v0.6.32-fix38) -> 起笔 (+1 move, +2 strength, +3 charges)
---          -> 写意 (key BAIMIAO: +3 charges, a new 墨魉 appears in the capital, +1 sight and
---             sees through woods and rainforest: the Spyglass / Sentry effects, copied)
---   final: 点睛 (needs 逍遥 or 写意): attacks unaffected by ZOC (cost 1 movement), +2 attacks per turn,
---          +2 strength and +2 charges per era (including the Ancient and current eras), and hidden respawn on combat death
+--          -> 写意 (key BAIMIAO: +3 charges, a new 墨魉 appears in the capital, +2 sight and sees
+--             through every tile: the Spyglass / Sentry effects, copied, and ABILITY_HSA_BAIMIAO_VIEW)
+--   final: 点睛 (needs 涤尘 or 写意): attacks unaffected by ZOC, any number of attacks while
+--          movement is left (each costs 1 movement), +1 strength and +2 charges per era
+--          (including the Ancient and current eras), and hidden respawn on combat death
+--   modinfo 82: 逍遥 and 涤尘 swapped levels (names and effects together), and each level can be
+--   reached from either side of the level below it.
 -- (Ignoring terrain is the unit's own ability now, Hongshan_Unit.sql.)
 -- Build charges, the 点睛 era bonuses and 写意's new 墨魉 are done by
 -- Scripts/Hongshan_Gameplay.lua (it checks which promotions a unit has).
@@ -59,7 +63,7 @@ UPDATE HSA_TmpPromo SET
 	UnitPromotionType = 'PROMOTION_HSA_DICHEN',
 	Name              = 'LOC_PROMOTION_HSA_DICHEN_NAME',
 	Description       = 'LOC_PROMOTION_HSA_DICHEN_DESCRIPTION',
-	Level             = 2,
+	Level             = 3,
 	"Column"          = 1,
 	PromotionClass    = 'PROMOTION_CLASS_HSA_MOLIANG';
 INSERT INTO UnitPromotions SELECT * FROM HSA_TmpPromo
@@ -73,7 +77,7 @@ UPDATE HSA_TmpPromo SET
 	UnitPromotionType = 'PROMOTION_HSA_XIAOYAO',
 	Name              = 'LOC_PROMOTION_HSA_XIAOYAO_NAME',
 	Description       = 'LOC_PROMOTION_HSA_XIAOYAO_DESCRIPTION',
-	Level             = 3,
+	Level             = 2,
 	"Column"          = 1,
 	PromotionClass    = 'PROMOTION_CLASS_HSA_MOLIANG';
 INSERT INTO UnitPromotions SELECT * FROM HSA_TmpPromo
@@ -137,25 +141,25 @@ INSERT INTO UnitPromotions SELECT * FROM HSA_TmpPromo
 	  AND EXISTS (SELECT 1 FROM UnitPromotionClasses WHERE PromotionClassType = 'PROMOTION_CLASS_HSA_MOLIANG');
 DROP TABLE HSA_TmpPromo;
 
--- prerequisites (two rows for 点睛 = either one is enough)
+-- prerequisites: several rows for one promotion = any one of them is enough. Each level can be
+-- reached from either side of the level below it (modinfo 82), like the base game's melee tree.
+CREATE TEMP TABLE HSA_PromoLinks (Promotion TEXT, Prereq TEXT);
+INSERT INTO HSA_PromoLinks VALUES
+	('PROMOTION_HSA_XIAOYAO', 'PROMOTION_HSA_ZIZAI'),
+	('PROMOTION_HSA_XIAOYAO', 'PROMOTION_HSA_YANMO'),
+	('PROMOTION_HSA_QIBI', 'PROMOTION_HSA_YANMO'),
+	('PROMOTION_HSA_QIBI', 'PROMOTION_HSA_ZIZAI'),
+	('PROMOTION_HSA_DICHEN', 'PROMOTION_HSA_XIAOYAO'),
+	('PROMOTION_HSA_DICHEN', 'PROMOTION_HSA_QIBI'),
+	('PROMOTION_HSA_BAIMIAO', 'PROMOTION_HSA_QIBI'),
+	('PROMOTION_HSA_BAIMIAO', 'PROMOTION_HSA_XIAOYAO'),
+	('PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_DICHEN'),
+	('PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_BAIMIAO');
 INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_DICHEN', 'PROMOTION_HSA_ZIZAI'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DICHEN') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_ZIZAI');
-INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_XIAOYAO', 'PROMOTION_HSA_DICHEN'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DICHEN');
-INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_QIBI', 'PROMOTION_HSA_YANMO'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_YANMO');
-INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_BAIMIAO', 'PROMOTION_HSA_QIBI'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_BAIMIAO') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI');
-INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_XIAOYAO'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
-INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
-	SELECT 'PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_BAIMIAO'
-	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING') AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_BAIMIAO');
+	SELECT Promotion, Prereq FROM HSA_PromoLinks
+	WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = Promotion)
+	  AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = Prereq);
+DROP TABLE HSA_PromoLinks;
 
 INSERT INTO Types (Type, Kind) VALUES
 	('MODIFIER_HSA_UNIT_ADJUST_MOVEMENT', 'KIND_MODIFIER');
@@ -186,7 +190,7 @@ INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
 	('HSA_DUST_STRENGTH', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', NULL);
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_PROMO_ZIZAI_CS', 'Amount', 5),
-	('HSA_PROMO_DICHEN_MOVE', 'Amount', 1),
+	('HSA_PROMO_DICHEN_MOVE', 'Amount', 0),   -- retired (modinfo 82): saved instances resolve to zero
 	('HSA_PROMO_QIBI_MOVE', 'Amount', 1),
 	('HSA_PROMO_DIANJING_MOVE', 'Amount', 1),
 	('HSA_PROMO_XIAOYAO_MOVE', 'Amount', 2),
@@ -199,8 +203,6 @@ INSERT INTO ModifierStrings (ModifierId, Context, Text) VALUES
 
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_ZIZAI', 'HSA_PROMO_ZIZAI_CS' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_ZIZAI');
-INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
-	SELECT 'PROMOTION_HSA_DICHEN', 'HSA_PROMO_DICHEN_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DICHEN');
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_QIBI', 'HSA_PROMO_QIBI_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI');
 -- 逍遥: +2 movement, +1 range, and move after attacking; its charge comes from the Lua script.
@@ -237,10 +239,11 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 	('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 'HSA_MOLIANG_DISABLE_RANGED');
 
--- Extra attacks use the engine's attack counter; the script settles their movement.
+-- Extra attacks use the engine's attack counter; the script settles their movement: each attack
+-- costs 1 movement, so movement is the only limit (modinfo 82; +2 attacks before).
 INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
  ('HSA_DIANJING_EXTRA_ATTACKS','MODIFIER_UNIT_ADJUST_NUM_ATTACKS');
-INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',2);
+INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',99);
 INSERT INTO UnitPromotionModifiers VALUES ('PROMOTION_HSA_DIANJING','HSA_DIANJING_EXTRA_ATTACKS');
 
 -- 逍遥: +1 range (for the ranged attack). Our own type, with the effect of the base
@@ -314,3 +317,25 @@ INSERT INTO TypeTags(Type,Tag) SELECT 'ABILITY_HSA_'||Suffix,'CLASS_HONGSHAN_MOL
 INSERT INTO UnitAbilityModifiers(UnitAbilityType,ModifierId) SELECT 'ABILITY_HSA_'||Suffix,ModID FROM HSA_CombatAbilities;
 DELETE FROM UnitPromotionModifiers WHERE ModifierId IN ('HSA_PROMO_ZIZAI_CS','HSA_PROMO_QIBI_CS');
 DROP TABLE HSA_CombatAbilities;
+
+-- 写意 (modinfo 82): +2 sight in all, and sight passes through every tile (mountains and other
+-- terrain, woods and every other feature), like an aircraft's unobstructed view. The promotion
+-- keeps the Spyglass / Sentry effects above (+1 sight, through woods and rainforest); this ability
+-- adds the second point of sight and the rest. Switched on by SyncMoliang, so units promoted in
+-- older saves get it too.
+INSERT INTO Types (Type, Kind) VALUES ('ABILITY_HSA_BAIMIAO_VIEW', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES ('ABILITY_HSA_BAIMIAO_VIEW', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Name, Description, Inactive) VALUES
+    ('ABILITY_HSA_BAIMIAO_VIEW', NULL, NULL, 1);
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+    ('HSA_BAIMIAO_SIGHT', 'MODIFIER_PLAYER_UNIT_ADJUST_SIGHT'),
+    ('HSA_BAIMIAO_SEE_FEATURES', 'MODIFIER_PLAYER_UNIT_ADJUST_SEE_THROUGH_FEATURES'),
+    ('HSA_BAIMIAO_SEE_TERRAIN', 'MODIFIER_PLAYER_UNIT_ADJUST_SEE_THROUGH_TERRAIN');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+    ('HSA_BAIMIAO_SIGHT', 'Amount', 1),
+    ('HSA_BAIMIAO_SEE_FEATURES', 'CanSee', 1),
+    ('HSA_BAIMIAO_SEE_TERRAIN', 'CanSee', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+    ('ABILITY_HSA_BAIMIAO_VIEW', 'HSA_BAIMIAO_SIGHT'),
+    ('ABILITY_HSA_BAIMIAO_VIEW', 'HSA_BAIMIAO_SEE_FEATURES'),
+    ('ABILITY_HSA_BAIMIAO_VIEW', 'HSA_BAIMIAO_SEE_TERRAIN');

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="81">
+<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="82">
 	<Properties>
 		<Name>宏山科学院 · 祀 (Hongshan Academy - Si)</Name>
 		<Teaser />
@@ -206,6 +206,10 @@
 		<UpdateDatabase id="HSA_LeaderWonderProd" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>222</LoadOrder></Properties>
 			<File>Data/Hongshan_Leader_WonderProduction.sql</File>
+		</UpdateDatabase>
+		<UpdateDatabase id="HSA_LeaderDistrictProd" criteria="HSA_GatheringStorm">
+			<Properties><LoadOrder>2000000037</LoadOrder></Properties>
+			<File>Data/Hongshan_Leader_DistrictProduction.sql</File>
 		</UpdateDatabase>
 		<UpdateDatabase id="HSA_LeaderWonderYields" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000024</LoadOrder></Properties>
@@ -545,6 +549,7 @@
 		<File>Data/Hongshan_Leader_NWEffects.sql</File>
 		<File>Data/Hongshan_Leader_NWAdjacent.sql</File>
 		<File>Data/Hongshan_Leader_WonderProduction.sql</File>
+		<File>Data/Hongshan_Leader_DistrictProduction.sql</File>
 		<File>Data/Hongshan_Leader_WonderYields.sql</File>
 		<File>Data/Hongshan_Leader_WonderReqs.sql</File>
 		<File>Data/Hongshan_Leader_WonderTwice_HousingAmenity.sql</File>

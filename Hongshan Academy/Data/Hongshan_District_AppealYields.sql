@@ -1,5 +1,12 @@
--- Yuanyuan Manor: Food, Gold, and Tourism are 25% of base Appeal Housing (Production is 25% via Lua), minimum 1.
--- Appeal requirements stack. Each threshold adds the change from the preceding tier.
+-- Yuanyuan Manor: Food, Gold, Tourism and Production are each 25% of the Manor's own Housing,
+-- minimum 1 (modinfo 82): Appeal Housing plus the Housing from adjacent Mountains, wonders and a
+-- River, the district on its own, without policies or buildings. The Lua script works the amount
+-- out per Manor and writes it as 6 bit properties HSA_YYZ_Y_B0 .. _B5 on the Manor's tile; the
+-- HSA_ATT_YYZ_* modifiers at the end of this file turn them into the district's Food, Gold and
+-- Tourism (Production is a city yield, Hongshan_Civ_LuaYields.sql). The gameplay script attaches
+-- the HSA_ATT_* modifiers once per player, so saves from older versions get them too.
+-- Until modinfo 81 only Appeal Housing counted, by Appeal bands. Those modifiers keep their ids
+-- with Amount 0 and no TraitModifiers rows, so instances in older saves resolve to zero.
 CREATE TEMP TABLE HSA_ManorYieldBands AS
 WITH Manor AS (
     SELECT DistrictType, Housing FROM Districts WHERE DistrictType = 'DISTRICT_HONGSHAN_YUANYUAN'
@@ -54,9 +61,7 @@ WITH Yields(Name, YieldType, ModifierType, Ratio) AS (
 )
 SELECT 'HSA_YYZ_' || Name || '_' || Band AS ModifierId, ModifierType,
        'HSA_RS_YYZ_APPEAL_' || Band AS RequirementSetId, YieldType,
-       MAX(1, CAST(Housing * Ratio + 0.5 AS INTEGER)) -
-       CASE WHEN PreviousHousing IS NULL THEN 0
-            ELSE MAX(1, CAST(PreviousHousing * Ratio + 0.5 AS INTEGER)) END AS Amount
+       0 AS Amount
 FROM Yields CROSS JOIN HSA_ManorYieldBands;
 
 INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
@@ -65,8 +70,40 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value)
 SELECT ModifierId, 'Amount', Amount FROM HSA_ManorYieldModifiers
 UNION ALL
 SELECT ModifierId, 'YieldType', YieldType FROM HSA_ManorYieldModifiers WHERE YieldType IS NOT NULL;
-INSERT INTO TraitModifiers (TraitType, ModifierId)
-SELECT 'TRAIT_CIVILIZATION_DISTRICT_HONGSHAN_YUANYUAN', ModifierId FROM HSA_ManorYieldModifiers;
 
 DROP TABLE HSA_ManorYieldModifiers;
 DROP TABLE HSA_ManorYieldBands;
+
+CREATE TEMP TABLE HSA_ManorYieldBits AS
+WITH RECURSIVE Bits(Bit, Weight) AS (VALUES(0, 1) UNION ALL SELECT Bit + 1, Weight * 2 FROM Bits WHERE Bit < 5)
+SELECT Bit, Weight FROM Bits;
+INSERT INTO Requirements (RequirementId, RequirementType)
+SELECT 'HSA_ATT_REQ_YYZ_Y_B' || Bit, 'REQUIREMENT_PLOT_PROPERTY_MATCHES' FROM HSA_ManorYieldBits;
+INSERT INTO RequirementArguments (RequirementId, Name, Value)
+SELECT 'HSA_ATT_REQ_YYZ_Y_B' || Bit, 'PropertyName', 'HSA_YYZ_Y_B' || Bit FROM HSA_ManorYieldBits
+UNION ALL
+SELECT 'HSA_ATT_REQ_YYZ_Y_B' || Bit, 'PropertyMinimum', 1 FROM HSA_ManorYieldBits;
+INSERT INTO RequirementSets (RequirementSetId, RequirementSetType)
+SELECT 'HSA_ATT_RS_YYZ_Y_B' || Bit, 'REQUIREMENTSET_TEST_ALL' FROM HSA_ManorYieldBits;
+INSERT INTO RequirementSetRequirements (RequirementSetId, RequirementId)
+SELECT 'HSA_ATT_RS_YYZ_Y_B' || Bit, 'HSA_REQ_DISTRICT_IS_YYZ' FROM HSA_ManorYieldBits
+UNION ALL
+SELECT 'HSA_ATT_RS_YYZ_Y_B' || Bit, 'HSA_ATT_REQ_YYZ_Y_B' || Bit FROM HSA_ManorYieldBits;
+
+CREATE TEMP TABLE HSA_ManorBitModifiers AS
+WITH Yields(Name, YieldType, ModifierType) AS (
+    VALUES ('FOOD', 'YIELD_FOOD', 'MODIFIER_PLAYER_DISTRICTS_ADJUST_YIELD_CHANGE'),
+           ('GOLD', 'YIELD_GOLD', 'MODIFIER_PLAYER_DISTRICTS_ADJUST_YIELD_CHANGE'),
+           ('TOURISM', NULL, 'MODIFIER_PLAYER_DISTRICTS_ADJUST_TOURISM_CHANGE')
+)
+SELECT 'HSA_ATT_YYZ_' || Name || '_B' || Bit AS ModifierId, ModifierType,
+       'HSA_ATT_RS_YYZ_Y_B' || Bit AS RequirementSetId, YieldType, Weight AS Amount
+FROM Yields CROSS JOIN HSA_ManorYieldBits;
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+SELECT ModifierId, ModifierType, RequirementSetId FROM HSA_ManorBitModifiers;
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+SELECT ModifierId, 'Amount', Amount FROM HSA_ManorBitModifiers
+UNION ALL
+SELECT ModifierId, 'YieldType', YieldType FROM HSA_ManorBitModifiers WHERE YieldType IS NOT NULL;
+DROP TABLE HSA_ManorBitModifiers;
+DROP TABLE HSA_ManorYieldBits;

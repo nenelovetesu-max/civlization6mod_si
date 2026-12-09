@@ -1,6 +1,8 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.4.5
--- 山河为墨: every wonder also gives +1 of every yield (food, production, gold, science,
--- culture, faith); the Divine Inspiration effect, aimed at our own cities
+-- 山河为墨: until modinfo 81 every wonder also gave +1 of every yield (food, production, gold,
+-- science, culture, faith); the Divine Inspiration effect, aimed at our own cities.
+-- Retired in modinfo 82: the modifiers stay defined with Amount 0 and are no longer attached, so
+-- instances in older saves resolve to zero. Sign Off overflow still pays all six yields (Lua).
 
 INSERT INTO Types (Type, Kind) VALUES
 	('MODIFIER_HSA_PLAYER_CITIES_ADJUST_WONDER_YIELD_CHANGE', 'KIND_MODIFIER');
@@ -15,21 +17,14 @@ INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
 	('HSA_SI_WONDER_YIELD_FAITH', 'MODIFIER_HSA_PLAYER_CITIES_ADJUST_WONDER_YIELD_CHANGE', NULL);
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_SI_WONDER_YIELD_FOOD', 'YieldType', 'YIELD_FOOD'),
-	('HSA_SI_WONDER_YIELD_FOOD', 'Amount', 1),
+	('HSA_SI_WONDER_YIELD_FOOD', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_PRODUCTION', 'YieldType', 'YIELD_PRODUCTION'),
-	('HSA_SI_WONDER_YIELD_PRODUCTION', 'Amount', 1),
+	('HSA_SI_WONDER_YIELD_PRODUCTION', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_GOLD', 'YieldType', 'YIELD_GOLD'),
-	('HSA_SI_WONDER_YIELD_GOLD', 'Amount', 1),
+	('HSA_SI_WONDER_YIELD_GOLD', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_SCIENCE', 'YieldType', 'YIELD_SCIENCE'),
-	('HSA_SI_WONDER_YIELD_SCIENCE', 'Amount', 1),
+	('HSA_SI_WONDER_YIELD_SCIENCE', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_CULTURE', 'YieldType', 'YIELD_CULTURE'),
-	('HSA_SI_WONDER_YIELD_CULTURE', 'Amount', 1),
+	('HSA_SI_WONDER_YIELD_CULTURE', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_FAITH', 'YieldType', 'YIELD_FAITH'),
-	('HSA_SI_WONDER_YIELD_FAITH', 'Amount', 1);
-INSERT INTO TraitModifiers (TraitType, ModifierId) VALUES
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_FOOD'),
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_PRODUCTION'),
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_GOLD'),
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_SCIENCE'),
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_CULTURE'),
-	('TRAIT_LEADER_HONGSHAN_SI', 'HSA_SI_WONDER_YIELD_FAITH');
+	('HSA_SI_WONDER_YIELD_FAITH', 'Amount', 0);

@@ -253,20 +253,30 @@ end
 local function DBChecks()
 	local u, w = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"], GameInfo.Units["UNIT_WARRIOR"]
 	if not check("墨魉单位存在", u ~= nil) then return end
-	check("墨魉造价160", u.Cost == 160, u.Cost)
-	check("墨魉每个+60（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 60,
+	check("墨魉造价80", u.Cost == 80, u.Cost)
+	check("墨魉每个+80（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 80,
 		tostring(u.CostProgressionModel) .. "/" .. tostring(u.CostProgressionParam1))
-	check("墨魉近战25", u.Combat == 25, u.Combat)
-	check("墨魉远程15", u.RangedCombat == 15, u.RangedCombat)
-	check("墨魉射程1", u.Range == 1, u.Range)
+	check("墨魉近战20", u.Combat == 20, u.Combat)
+	check("墨魉远程10", u.RangedCombat == 10, u.RangedCombat)
+	check("墨魉射程2", u.Range == 2, u.Range)
 	check("墨魉维护费5", u.Maintenance == 5, u.Maintenance)
 	check("墨魉移动力=勇士+1", w ~= nil and u.BaseMoves == w.BaseMoves + 1, u.BaseMoves)
 	check("墨魉需砌砖", u.PrereqTech == "TECH_MASONRY", u.PrereqTech)
 	check("墨魉用自己的晋升树", u.PromotionClass == "PROMOTION_CLASS_HSA_MOLIANG", u.PromotionClass)
+	local teleport = false
+	pcall(function()
+		for r in GameInfo.TypeProperties() do
+			if r.Type == "UNIT_HONGSHAN_MOLIANG" and r.Name == "CAN_TELEPORT_TO_CITY" and Num(r.Value) == 1 then teleport = true end
+		end
+	end)
+	check("墨魉可像伟人一样转移到另一座城市（CAN_TELEPORT_TO_CITY）", teleport)
 
-	local wantEdges = SetOf({ "PROMOTION_HSA_DICHEN<-PROMOTION_HSA_ZIZAI", "PROMOTION_HSA_XIAOYAO<-PROMOTION_HSA_DICHEN",
-		"PROMOTION_HSA_QIBI<-PROMOTION_HSA_YANMO", "PROMOTION_HSA_BAIMIAO<-PROMOTION_HSA_QIBI",
-		"PROMOTION_HSA_DIANJING<-PROMOTION_HSA_XIAOYAO", "PROMOTION_HSA_DIANJING<-PROMOTION_HSA_BAIMIAO" })
+	-- modinfo 82: 逍遥 第2级、涤尘 第3级（左列对调）；每一级都可接在下一级的任意一侧之后
+	local wantEdges = SetOf({ "PROMOTION_HSA_XIAOYAO<-PROMOTION_HSA_ZIZAI", "PROMOTION_HSA_XIAOYAO<-PROMOTION_HSA_YANMO",
+		"PROMOTION_HSA_QIBI<-PROMOTION_HSA_YANMO", "PROMOTION_HSA_QIBI<-PROMOTION_HSA_ZIZAI",
+		"PROMOTION_HSA_DICHEN<-PROMOTION_HSA_XIAOYAO", "PROMOTION_HSA_DICHEN<-PROMOTION_HSA_QIBI",
+		"PROMOTION_HSA_BAIMIAO<-PROMOTION_HSA_QIBI", "PROMOTION_HSA_BAIMIAO<-PROMOTION_HSA_XIAOYAO",
+		"PROMOTION_HSA_DIANJING<-PROMOTION_HSA_DICHEN", "PROMOTION_HSA_DIANJING<-PROMOTION_HSA_BAIMIAO" })
 	local got, extra, missing = {}, {}, {}
 	for r in GameInfo.UnitPromotionPrereqs() do
 		if r.UnitPromotion:find("^PROMOTION_HSA_") then
@@ -277,6 +287,12 @@ local function DBChecks()
 	end
 	for k in pairs(wantEdges) do if not got[k] then missing[#missing + 1] = k end end
 	check("晋升前置关系与设计完全一致", #missing == 0 and #extra == 0, "缺[" .. table.concat(missing, ",") .. "] 多[" .. table.concat(extra, ",") .. "]")
+	local place = {}
+	for _, t in ipairs({ { "ZIZAI", 1, 1 }, { "YANMO", 1, 3 }, { "XIAOYAO", 2, 1 }, { "QIBI", 2, 3 }, { "DICHEN", 3, 1 }, { "BAIMIAO", 3, 3 }, { "DIANJING", 4, 2 } }) do
+		local r = GameInfo.UnitPromotions["PROMOTION_HSA_" .. t[1]]
+		if not r or r.Level ~= t[2] or r.Column ~= t[3] then place[#place + 1] = t[1] .. "=" .. tostring(r and r.Level) .. "/" .. tostring(r and r.Column) end
+	end
+	check("晋升位置：逍遥第2级、涤尘第3级（左列），其余不变", #place == 0, table.concat(place, ","))
 
 	local promoMods = {}
 	for r in GameInfo.UnitPromotionModifiers() do
@@ -292,13 +308,15 @@ local function DBChecks()
 		if not (promoMods["PROMOTION_HSA_BAIMIAO"] or {})[m] then sentryMissing[#sentryMissing + 1] = m end
 	end
 	check("写意 复制了哨兵的看穿树林/雨林效果", promoMods["PROMOTION_SENTRY"] ~= nil and #sentryMissing == 0, "缺 " .. table.concat(sentryMissing, ","))
-	for _, t in ipairs({ { "PROMOTION_HSA_DICHEN", "HSA_PROMO_DICHEN_MOVE" }, { "PROMOTION_HSA_QIBI", "HSA_PROMO_QIBI_MOVE" },
+	for _, t in ipairs({ { "PROMOTION_HSA_QIBI", "HSA_PROMO_QIBI_MOVE" },
 			{ "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_MOVE" }, { "PROMOTION_HSA_XIAOYAO", "HSA_PROMO_XIAOYAO_RANGE" },
 			{ "PROMOTION_HSA_DIANJING", "HSA_DIANJING_EXTRA_ATTACKS" } }) do
 		check("晋升挂载 " .. t[1] .. " -> " .. t[2], (promoMods[t[1]] or {})[t[2]] == true)
 	end
 	check("点睛不再挂载移动力+1或射程+1", not (promoMods["PROMOTION_HSA_DIANJING"] or {})["HSA_PROMO_DIANJING_MOVE"]
 		and not (promoMods["PROMOTION_HSA_DIANJING"] or {})["HSA_PROMO_DIANJING_RANGE"])
+	check("涤尘不再自带移动力+1（改由光环给，含自身），旧效果数值为0", not (promoMods["PROMOTION_HSA_DICHEN"] or {})["HSA_PROMO_DICHEN_MOVE"]
+		and Num(ArgValue("HSA_PROMO_DICHEN_MOVE", "Amount")) == 0, ArgValue("HSA_PROMO_DICHEN_MOVE", "Amount"))
 
 	local abMods = {}
 	for r in GameInfo.UnitAbilityModifiers() do
@@ -306,9 +324,23 @@ local function DBChecks()
 		abMods[r.UnitAbilityType][r.ModifierId] = true
 	end
 	for _, a in ipairs({ "ABILITY_HONGSHAN_MOLIANG_TERRAIN", "ABILITY_HONGSHAN_MOLIANG_WONDER", "ABILITY_HONGSHAN_MOLIANG_SIGNOFF",
-			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI" }) do
+			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI", "ABILITY_HSA_MOLIANG_MOUNTAIN", "ABILITY_HSA_BAIMIAO_VIEW" }) do
 		check("能力存在 " .. a, GameInfo.UnitAbilities[a] ~= nil)
 	end
+	local mountainBad, nMountain = {}, 0
+	for t in GameInfo.Terrains() do
+		if t.Mountain == true or t.Mountain == 1 then
+			nMountain = nMountain + 1
+			local m = "HSA_MOLIANG_MOUNTAIN_" .. t.TerrainType
+			if not (abMods["ABILITY_HSA_MOLIANG_MOUNTAIN"] or {})[m] or ArgValue(m, "TerrainType") ~= t.TerrainType or Num(ArgValue(m, "Valid")) ~= 1 then
+				mountainBad[#mountainBad + 1] = t.TerrainType
+			end
+		end
+	end
+	check("墨魉上山能力覆盖全部 " .. nMountain .. " 种山脉地形", nMountain > 0 and #mountainBad == 0, table.concat(mountainBad, ","))
+	local view = abMods["ABILITY_HSA_BAIMIAO_VIEW"] or {}
+	check("写意视野能力：视野+1（晋升另+1）、视线穿过地貌和地形", view["HSA_BAIMIAO_SIGHT"] == true and view["HSA_BAIMIAO_SEE_FEATURES"] == true
+		and view["HSA_BAIMIAO_SEE_TERRAIN"] == true and Num(ArgValue("HSA_BAIMIAO_SIGHT", "Amount")) == 1)
 	check("自在 +5 挂在能力 ABILITY_HSA_ZIZAI", (abMods["ABILITY_HSA_ZIZAI"] or {})["HSA_PROMO_ZIZAI_CS"] == true and tostring(ArgValue("HSA_PROMO_ZIZAI_CS", "Amount")) == "5",
 		ArgValue("HSA_PROMO_ZIZAI_CS", "Amount"))
 	check("起笔 +2 挂在能力 ABILITY_HSA_QIBI", (abMods["ABILITY_HSA_QIBI"] or {})["HSA_PROMO_QIBI_CS"] == true and tostring(ArgValue("HSA_PROMO_QIBI_CS", "Amount")) == "2",
@@ -321,11 +353,11 @@ local function DBChecks()
 	end
 	local eraBad = {}
 	for k = 1, 9 do
-		if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_ERA_" .. k] == nil or tostring(ArgValue("HSA_MOLIANG_ERA_CS_" .. k, "Amount")) ~= tostring(2 * k) then
+		if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_ERA_" .. k] == nil or tostring(ArgValue("HSA_MOLIANG_ERA_CS_" .. k, "Amount")) ~= tostring(k) then
 			eraBad[#eraBad + 1] = k
 		end
 	end
-	check("点睛 时代战斗力 1..9 = +2k", #eraBad == 0, "有误: " .. table.concat(eraBad, ","))
+	check("点睛 时代战斗力 1..9 = +k（每时代+1）", #eraBad == 0, "有误: " .. table.concat(eraBad, ","))
 	local growthBad = {}
 	for k = 1, 8 do
 		local ab = GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_GROWTH_" .. k]
@@ -339,14 +371,19 @@ local function DBChecks()
 		if GameInfo.UnitAbilities["ABILITY_HSA_DUST_" .. n] == nil or tostring(ArgValue("HSA_DUST_CS_" .. n, "Amount")) ~= tostring(2 * n) then dustBad[#dustBad + 1] = n end
 	end
 	check("涤尘光环计数能力 1..128 (每源+2力)", #dustBad == 0, "有误: " .. table.concat(dustBad, ","))
-	check("逍遥 移动力+2、射程+1；点睛 额外攻击2次", tostring(ArgValue("HSA_PROMO_XIAOYAO_MOVE", "Amount")) == "2"
+	local moveBad = {}
+	for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do
+		if GameInfo.UnitAbilities["ABILITY_HSA_DUST_MOVE_" .. n] == nil or tostring(ArgValue("HSA_DUST_MOVE_" .. n, "Amount")) ~= tostring(n) then moveBad[#moveBad + 1] = n end
+	end
+	check("涤尘光环移动力计数能力 1..128 (每源+1移动力)", #moveBad == 0, "有误: " .. table.concat(moveBad, ","))
+	check("逍遥 移动力+2、射程+1；点睛 额外攻击不设上限（99，只受移动力限制）", tostring(ArgValue("HSA_PROMO_XIAOYAO_MOVE", "Amount")) == "2"
 		and tostring(ArgValue("HSA_PROMO_XIAOYAO_RANGE", "Amount")) == "1"
-		and tostring(ArgValue("HSA_DIANJING_EXTRA_ATTACKS", "Amount")) == "2")
+		and tostring(ArgValue("HSA_DIANJING_EXTRA_ATTACKS", "Amount")) == "99")
 
 	-- 缘缘庄
 	local d, nb = GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"], GameInfo.Districts["DISTRICT_NEIGHBORHOOD"]
 	if check("缘缘庄存在", d ~= nil) and nb then
-		check("缘缘庄造价=社区90%", d.Cost == math.floor(nb.Cost * 0.9 + 0.5), d.Cost .. " / 社区 " .. nb.Cost)
+		check("缘缘庄造价=社区", d.Cost == nb.Cost, d.Cost .. " / 社区 " .. nb.Cost)
 		check("缘缘庄需封建主义市政", d.PrereqCivic == "CIVIC_FEUDALISM" and d.PrereqTech == nil, tostring(d.PrereqCivic) .. "/" .. tostring(d.PrereqTech))
 		local rep = false
 		for r in GameInfo.DistrictReplaces() do if r.CivUniqueDistrictType == "DISTRICT_HONGSHAN_YUANYUAN" and r.ReplacesDistrictType == "DISTRICT_NEIGHBORHOOD" then rep = true end end
@@ -357,12 +394,12 @@ local function DBChecks()
 	local p = GameInfo.Projects["PROJECT_HONGSHAN_FIREWORKS"]
 	if check("烟火生缘存在", p ~= nil) then
 		local t = TemplateProject("Projects")
-		check("烟火生缘造价=模板项目x2，增长方式相同", t ~= nil and p.Cost == t.Cost * 2 and p.CostProgressionModel == t.CostProgressionModel
+		check("烟火生缘造价=模板项目x4，增长方式相同", t ~= nil and p.Cost == t.Cost * 4 and p.CostProgressionModel == t.CostProgressionModel
 			and p.CostProgressionParam1 == t.CostProgressionParam1, t and (p.Cost .. " / 模板 " .. t.ProjectType .. " " .. t.Cost))
 		check("烟火生缘需缘缘庄", p.PrereqDistrict == "DISTRICT_HONGSHAN_YUANYUAN", p.PrereqDistrict)
 		local conv = {}
 		for r in GameInfo.Project_YieldConversions() do if r.ProjectType == p.ProjectType then conv[#conv + 1] = r.YieldType .. "=" .. r.PercentOfProductionRate end end
-		check("烟火生缘 只把20%生产力转为金币（粮食由脚本给）", table.concat(conv, ",") == "YIELD_GOLD=20", table.concat(conv, ","))
+		check("烟火生缘 只把50%生产力转为金币（粮食由脚本给）", table.concat(conv, ",") == "YIELD_GOLD=50", table.concat(conv, ","))
 		local gp = 0
 		for r in GameInfo.Project_GreatPersonPoints() do
 			if r.ProjectType == p.ProjectType then gp = gp + 1 end
@@ -379,51 +416,48 @@ local function DBChecks()
 	check("壤流不息 生产力+10%", traitOf["HSA_CIV_PRODUCTION"] == "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY"
 		and Num(ArgValue("HSA_CIV_PRODUCTION", "Amount")) == 10
 		and ArgValue("HSA_CIV_PRODUCTION", "YieldType") == "YIELD_PRODUCTION")
-	local gov = { DISTRICT_CITY_CENTER = true, DISTRICT_GOVERNMENT = true }
-	for r in GameInfo.DistrictReplaces() do if r.ReplacesDistrictType == "DISTRICT_GOVERNMENT" then gov[r.CivUniqueDistrictType] = true end end
-	local walls = SetOf({ "BUILDING_PALACE", "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT", "BUILDING_TSIKHE" })
-	local reqArg = {}
-	for r in GameInfo.RequirementArguments() do if r.Name == "BuildingType" then reqArg[r.RequirementId] = r.Value end end
-	local reqOfSet = {}
-	for r in GameInfo.RequirementSetRequirements() do reqOfSet[r.RequirementSetId] = reqOfSet[r.RequirementSetId] or {}; table.insert(reqOfSet[r.RequirementSetId], r.RequirementId) end
-	local expect, actual, bad = {}, {}, {}
-	for b in GameInfo.Buildings() do
-		if gov[b.PrereqDistrict or ""] and not walls[b.BuildingType] and Num(b.OuterDefenseHitPoints) == 0
-			and not (b.InternalOnly == true or b.InternalOnly == 1) and Num(b.Cost) > 0 and not IsWonderRow(b) then
-			expect[b.BuildingType] = true
+	check("壤流不息 粮食+10%（脚本挂到玩家，不在特性表）", mods["HSA_ATT_CIV_FOOD"] ~= nil and traitOf["HSA_ATT_CIV_FOOD"] == nil
+		and Num(ArgValue("HSA_ATT_CIV_FOOD", "Amount")) == 10 and ArgValue("HSA_ATT_CIV_FOOD", "YieldType") == "YIELD_FOOD")
+	-- 每种区域（特色区域并入它取代的区域，市中心不计）和每座世界奇观：粮、产、科各+2%
+	local groupsWanted, perBad, nDist, nWonder = {}, {}, 0, 0
+	for r in GameInfo.Districts() do groupsWanted[r.DistrictType] = true end
+	groupsWanted["DISTRICT_CITY_CENTER"], groupsWanted["DISTRICT_WONDER"] = nil, nil
+	for r in GameInfo.DistrictReplaces() do groupsWanted[r.CivUniqueDistrictType] = nil end
+	local function PerItem(id)
+		if not mods[id] or traitOf[id] ~= nil or ArgValue(id, "YieldType") ~= "YIELD_FOOD, YIELD_PRODUCTION, YIELD_SCIENCE"
+			or ArgValue(id, "Amount") ~= "2, 2, 2" then perBad[#perBad + 1] = id end
+	end
+	for g in pairs(groupsWanted) do nDist = nDist + 1; PerItem("HSA_ATT_CIV_DISTRICT_" .. g) end
+	for b in GameInfo.Buildings() do if IsWonderRow(b) then nWonder = nWonder + 1; PerItem("HSA_ATT_CIV_WONDER_" .. b.BuildingType) end end
+	check("壤流不息 每种区域（" .. nDist .. " 种）和每座世界奇观（" .. nWonder .. " 座）+2% 粮/产/科", nDist > 0 and #perBad == 0, table.concat(perBad, ","))
+	local gppBad, nGpp = {}, 0
+	for r in GameInfo.District_GreatPersonPoints() do
+		if Num(r.PointsPerTurn) > 0 and GameInfo.Districts[r.DistrictType] then
+			nGpp = nGpp + 1
+			local id = "HSA_ATT_GPP_" .. r.DistrictType .. "_" .. r.GreatPersonClassType
+			if not mods[id] or traitOf[id] ~= nil or ArgValue(id, "GreatPersonClassType") ~= r.GreatPersonClassType
+				or Num(ArgValue(id, "Amount")) ~= Num(r.PointsPerTurn) then gppBad[#gppBad + 1] = id end
 		end
 	end
-	for m, t in pairs(traitOf) do
-		local b = m:match("^HSA_SCI_MOD_(.+)$")
-		if b then
-			actual[b] = true
-			local row = mods[m]
-			local set = row and row.SubjectRequirementSetId
-			local wired = false
-			for _, rq in ipairs(reqOfSet[set or ""] or {}) do if reqArg[rq] == b then wired = true end end
-			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "1" or ArgValue(m, "YieldType") ~= "YIELD_SCIENCE" then bad[#bad + 1] = b .. "(数值/挂载)" end
-			if not wired then bad[#bad + 1] = b .. "(需求未指向该建筑)" end
-			if not expect[b] then bad[#bad + 1] = b .. "(不应计入)" end
+	check("壤流不息 区域伟人点数+100%（" .. nGpp .. " 项，每项再给同额）", nGpp > 0 and #gppBad == 0, table.concat(gppBad, ","))
+	local yyzBad = {}
+	for _, y in ipairs({ "FOOD", "GOLD", "TOURISM" }) do
+		for b = 0, 5 do
+			local id = "HSA_ATT_YYZ_" .. y .. "_B" .. b
+			if not mods[id] or traitOf[id] ~= nil or Num(ArgValue(id, "Amount")) ~= 2 ^ b then yyzBad[#yyzBad + 1] = id end
 		end
 	end
-	for m, t in pairs(traitOf) do
-		local b = m:match("^HSA_PRD_MOD_(.+)$")
-		if b then
-			if t ~= "TRAIT_CIVILIZATION_HONGSHAN_ACADEMY" or tostring(ArgValue(m, "Amount")) ~= "1" or ArgValue(m, "YieldType") ~= "YIELD_PRODUCTION" then bad[#bad + 1] = b .. "(生产力数值/挂载)" end
-			if not actual[b] then bad[#bad + 1] = b .. "(生产力无对应科技条目)" end
+	check("缘缘庄 粮/金/旅游按每座自身住房25%（6 位脚本位值）", #yyzBad == 0, table.concat(yyzBad, ","))
+	-- 旧版效果只保留定义（旧存档里的实例归零）：建筑+1%、奇观+1全产出、专业区域减速、缘缘庄魅力档产出
+	local legacyBad, nLegacy = {}, 0
+	for id in pairs(mods) do
+		if id:find("^HSA_SCI_MOD_") or id:find("^HSA_PRD_MOD_") or id:find("^HSA_SI_WONDER_YIELD_") or id:find("^HSA_SI_DISTRICT_PRODUCTION_")
+			or id:find("^HSA_YYZ_FOOD_") or id:find("^HSA_YYZ_GOLD_") or id:find("^HSA_YYZ_TOURISM_") then
+			nLegacy = nLegacy + 1
+			if traitOf[id] ~= nil or Num(ArgValue(id, "Amount")) ~= 0 then legacyBad[#legacyBad + 1] = id end
 		end
 	end
-	for b in pairs(expect) do
-		if not traitOf["HSA_PRD_MOD_" .. b] then bad[#bad + 1] = b .. "(缺生产力+1%)" end
-	end
-	local missing2, coreMissing = {}, {}
-	local CORE = SetOf({ "BUILDING_MONUMENT", "BUILDING_GRANARY", "BUILDING_WATER_MILL", "BUILDING_SEWER" })
-	for b in pairs(expect) do
-		if not actual[b] then missing2[#missing2 + 1] = b; if CORE[b] then coreMissing[#coreMissing + 1] = b end end
-	end
-	check("壤流不息 每座建筑+1%（科技与生产力）：数值、需求、范围（不含宫殿/城墙/奇观）", #bad == 0 and #coreMissing == 0 and next(actual) ~= nil,
-		"问题: " .. table.concat(bad, ",") .. " 缺本体建筑: " .. table.concat(coreMissing, ","))
-	if #missing2 > #coreMissing then warn("壤流不息 有符合条件但未计入的建筑（多为后加载的 mod 新增）", table.concat(missing2, ",")) end
+	check("旧版效果只保留定义：数值为0、不在特性表（" .. nLegacy .. " 个）", nLegacy > 0 and #legacyBad == 0, table.concat(legacyBad, ","))
 
 	-- 修饰符完整性
 	local dyn, rs, reqs = {}, {}, {}
@@ -506,9 +540,9 @@ local function Setup(pid, player, cap, board)
 	if check("创建测试墨魉 A/B（相邻）", A ~= nil and B ~= nil and Dist(A:GetX(), A:GetY(), B:GetX(), B:GetY()) == 1) then
 		A:SetProperty("HSAT_ROLE", "A"); B:SetProperty("HSAT_ROLE", "B")
 		board:SetProperty("HSAT_UNIT_A", A:GetID()); board:SetProperty("HSAT_UNIT_B", B:GetID())
-		local da, fa = Promote(A, { "ZIZAI", "DICHEN", "XIAOYAO", "DIANJING" })
+		local da, fa = Promote(A, { "ZIZAI", "XIAOYAO", "DICHEN", "DIANJING" })
 		local db, fb = Promote(B, { "YANMO", "QIBI", "BAIMIAO" })
-		local okA = check("A 获得 自在/涤尘/逍遥/点睛（SetPromotion）", #fa == 0, "成功 " .. table.concat(da, ",") .. " 失败 " .. table.concat(fa, ","))
+		local okA = check("A 获得 自在/逍遥/涤尘/点睛（SetPromotion）", #fa == 0, "成功 " .. table.concat(da, ",") .. " 失败 " .. table.concat(fa, ","))
 		local okB = check("B 获得 研墨/起笔/写意（SetPromotion）", #fb == 0, "成功 " .. table.concat(db, ",") .. " 失败 " .. table.concat(fb, ","))
 		board:SetProperty("HSAT_PROMO_FAIL", (okA and okB) and 0 or 1)
 	end
@@ -604,11 +638,24 @@ local function CheckCharges(pid, player)
 	if sources == 0 then
 		skip("涤尘光环", "B 旁边没有带涤尘的墨魉（单位被移动过）")
 	else
-		local bitsOn = 0
-		for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do if AbilityCount(B, "ABILITY_HSA_DUST_" .. n) > 0 then bitsOn = bitsOn + n end end
-		check("涤尘光环: B 相邻 " .. sources .. " 个来源，获得 +" .. (2 * sources), Num(B:GetProperty("HSA_DUST_COUNT")) == sources and bitsOn == sources,
-			"计数属性 " .. tostring(B:GetProperty("HSA_DUST_COUNT")) .. " 能力合计 " .. (2 * bitsOn))
+		local bitsOn, moveOn = 0, 0
+		for _, n in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do
+			if AbilityCount(B, "ABILITY_HSA_DUST_" .. n) > 0 then bitsOn = bitsOn + n end
+			if AbilityCount(B, "ABILITY_HSA_DUST_MOVE_" .. n) > 0 then moveOn = moveOn + n end
+		end
+		check("涤尘光环: B 相邻 " .. sources .. " 个来源，获得 +" .. (2 * sources) .. " 战斗力、+" .. sources .. " 移动力",
+			Num(B:GetProperty("HSA_DUST_COUNT")) == sources and bitsOn == sources and moveOn == sources,
+			"计数属性 " .. tostring(B:GetProperty("HSA_DUST_COUNT")) .. " 战斗力合计 " .. (2 * bitsOn) .. " 移动力合计 " .. moveOn)
 	end
+	if HasPromo(A, "DICHEN") then
+		local own = 1   -- modinfo 82：涤尘墨魉把自己也算作 1 个来源
+		for _, u in ipairs(Moliangs(player)) do
+			if u:GetID() ~= A:GetID() and HasPromo(u, "DICHEN") and Dist(u:GetX(), u:GetY(), A:GetX(), A:GetY()) == 1 then own = own + 1 end
+		end
+		check("涤尘光环对自身生效：A 计 " .. own .. " 个来源（含自身）", Num(A:GetProperty("HSA_DUST_COUNT")) == own, A:GetProperty("HSA_DUST_COUNT"))
+	end
+	check("A/B 上山能力已打开", AbilityCount(A, "ABILITY_HSA_MOLIANG_MOUNTAIN") > 0 and AbilityCount(B, "ABILITY_HSA_MOLIANG_MOUNTAIN") > 0)
+	check("写意视野能力只在 B（写意）身上", AbilityCount(B, "ABILITY_HSA_BAIMIAO_VIEW") > 0 and AbilityCount(A, "ABILITY_HSA_BAIMIAO_VIEW") == 0)
 	local base = {}
 	for id in tostring(GetBoard(player, "HSAT_FREE_BASE") or ""):gmatch("%d+") do base[tonumber(id)] = true end
 	local new = {}
@@ -645,7 +692,7 @@ local function CheckManor(pid, player, setupTurn, turn)
 	local capID = S(function() return Capital(player):GetID() end, -1)
 	for _, city in player:GetCities():Members() do
 		local cp = Map.GetPlot(city:GetX(), city:GetY())
-		local complete, adj, unsure, baseYield = 0, 0, false, 0
+		local complete, adj, unsure, baseYield = 0, 0, false, 0   -- baseYield: Manor production (25% of its own housing)
 		local list, how = DistrictsOf(city)
 		for _, d in ipairs(list) do
 			if d:GetType() == YYZ then
@@ -653,7 +700,7 @@ local function CheckManor(pid, player, setupTurn, turn)
 				if pendingPlacement and p:GetIndex() == yyzPlot and IsDistrictComplete(d) and city:GetID() == capID then found = true end
 				if IsDistrictComplete(d) then
 					complete = complete + 1
-					local h = S(function() return p:IsRiver() end, false) and 1 or 0
+					local h, sure = S(function() return p:IsRiver() end, false) and 1 or 0, true
 					for dir = 0, 5 do
 						local a = Map.GetAdjacentPlot(p:GetX(), p:GetY(), dir)
 						if a then
@@ -661,13 +708,16 @@ local function CheckManor(pid, player, setupTurn, turn)
 							if a:IsNaturalWonder() then h = h + 2
 							else
 								local done = CompletedWonderTile(a)
-								if done == true then h = h + 2 elseif done == nil then unsure = true end
+								if done == true then h = h + 2 elseif done == nil then unsure, sure = true, false end
 							end
 						end
 					end
 					adj = adj + h
-					if not IsDistrictPillaged(d) then
-						baseYield = baseYield + ManorBaseYield(AppealHousing(S(function() return p:GetAppeal() end, 0)))
+					-- modinfo 82：四项产出按缘缘庄自身住房（魅力 + 相邻山脉/奇观/河流）的25%
+					local y = IsDistrictPillaged(d) and 0 or ManorBaseYield(AppealHousing(S(function() return p:GetAppeal() end, 0)) + h)
+					baseYield = baseYield + y
+					if sure then
+						check("缘缘庄@" .. p:GetX() .. "," .. p:GetY() .. " 粮/金/旅游位值 = 自身住房25% = " .. y, Bits(p, "HSA_YYZ_Y", 6) == y, Bits(p, "HSA_YYZ_Y", 6))
 					end
 				end
 			end
@@ -698,19 +748,24 @@ end
 local function CheckCityBits(pid, player)
 	for _, city in player:GetCities():Members() do
 		local cp = Map.GetPlot(city:GetX(), city:GetY())
-		local sci = S(function() return city:GetYield(YieldIndex("SCIENCE")) end)
-		if type(sci) ~= "number" then
-			skip(CityName(city) .. " 壤流不息", "读不到城市科技值")
-		else
-			local food, prod, gold = Bits(cp, "HSA_Y_FOOD", 20), Bits(cp, "HSA_Y_PROD", 20), Bits(cp, "HSA_Y_GOLD", 20)
-			local manor = Num(cp:GetProperty("HSAT_MANOR_BASE_YIELD"))
-			local wantF, wantP = math.floor(sci * 0.1 + 0.5), math.floor(sci * 0.1 + manor + 0.5)
-			-- 原 mod 先读科技再写位值，位值本身会改变科技值，所以允许取整差 1，但期望 >=1 时不许为 0
-			check(CityName(city) .. " 壤流不息: 脚本粮食 ≈ 科技10%（下界 " .. math.max(0, wantF - 1) .. "）", food >= wantF - 1 and (wantF < 1 or food >= 1), string.format("粮 %d，科技 %.1f", food, sci))
-			check(CityName(city) .. " 壤流不息: 脚本金币 ≥ 科技10%", gold >= wantF, string.format("金 %d，科技 %.1f", gold, sci))
-			check(CityName(city) .. " 壤流不息+缘缘庄: 脚本生产力 ≈ 科技10% + 缘缘庄基础产出（下界 " .. math.max(0, wantP - 1) .. "）", prod >= wantP - 1 and (wantP < 1 or prod >= 1), string.format("产 %d，缘缘庄 %d", prod, manor))
+		local prod = Bits(cp, "HSA_Y_PROD", 20)
+		local manor = Num(cp:GetProperty("HSAT_MANOR_BASE_YIELD"))
+		-- modinfo 82：壤流不息不再把10%科技值转为粮食、金币和生产力
+		check(CityName(city) .. " 壤流不息: 科技10%折算已取消（HSA_CONV_PART 已清除）", cp:GetProperty("HSA_CONV_PART") == nil, cp:GetProperty("HSA_CONV_PART"))
+		check(CityName(city) .. " 缘缘庄: 脚本生产力 ≥ 缘缘庄产出 " .. manor, prod >= manor, string.format("产 %d，缘缘庄 %d", prod, manor))
+	end
+end
+
+-- modinfo 82：HSA_ATT_* 效果（壤流不息、缘缘庄产出）由原 mod 脚本给每个玩家挂一次
+local function CheckAttached(pid, player)
+	local missing, n = {}, 0
+	for r in GameInfo.Modifiers() do
+		if r.ModifierId:sub(1, 8) == "HSA_ATT_" then
+			n = n + 1
+			if player:GetProperty("HSA_ATTACHED_" .. r.ModifierId) ~= 1 then missing[#missing + 1] = r.ModifierId end
 		end
 	end
+	check("脚本效果已挂到玩家（共 " .. n .. " 个）", n > 0 and #missing == 0, "未挂 " .. #missing .. " 个: " .. table.concat(missing, ",", 1, math.min(#missing, 8)))
 end
 
 -- 首座奇观：独立记录本局第一次看到的己方在建奇观（此前没有己方已建成奇观）
@@ -822,6 +877,7 @@ local function TurnChecks(pid, processed)
 	end
 	RunGroup("缘缘庄", CheckManor, pid, player, setupTurn, turn)
 	RunGroup("城市脚本收益", CheckCityBits, pid, player)
+	RunGroup("脚本挂载效果", CheckAttached, pid, player)
 	RunGroup("奇观抵扣", CheckDiscount, pid, player)
 	RunGroup("奇观尤里卡鼓舞", CheckBoosts, pid, player)
 	RunGroup("金字塔次数", CheckPyramids, pid, player)

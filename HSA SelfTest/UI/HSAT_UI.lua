@@ -76,7 +76,7 @@ local function ModParameter(name, default)
 	if v == nil then pcall(function() v = tonumber(GlobalParameters[name]) end) end
 	return v or default
 end
-local RUSH_PCT = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
+local RUSH_PCT = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 7.5)
 
 local function LocalPlayer() local pid = Game.GetLocalPlayer(); return pid, (pid ~= nil and pid >= 0) and Players[pid] or nil end
 local function IsHSLocal()
@@ -290,7 +290,8 @@ local function WonderTotalsExpected(plot, w, complete)
 	local kept = Retained(plot)
 	local t = {}
 	for _, y in ipairs(YIELDS) do
-		t[y.index] = 2 * ((BASE[w] or {})[y.index] or 0) + 1 + (signed and SignoffOf(plot, y.index) or 0) + (kept[y.index] or 0)
+		-- modinfo 82：山河为墨不再给完工奇观六项产出各+1
+		t[y.index] = 2 * ((BASE[w] or {})[y.index] or 0) + (signed and SignoffOf(plot, y.index) or 0) + (kept[y.index] or 0)
 	end
 	return t
 end
@@ -320,7 +321,7 @@ local function LayoutChecks()
 						local g, e = got[y.index] or 0, want[y.index]
 						if math.abs(g - e) > 1e-6 then diff[#diff + 1] = y.key .. " 显示" .. g .. " 应为" .. e end
 					end
-					check("奇观提示总量 = 自身产出x2 + 1 + 落款 + 保留地块 " .. label, #diff == 0, table.concat(diff, "; "))
+					check("奇观提示总量 = 自身产出x2 + 落款 + 保留地块 " .. label, #diff == 0, table.concat(diff, "; "))
 				end
 			end
 			if YYZ and plot:GetDistrictType() == YYZ.Index then
@@ -355,10 +356,12 @@ local function UnitStats()
 	local function n(fn) return S(fn) end
 	local am, ar, bm, br = n(function() return A:GetMaxMoves() end), n(function() return A:GetRange() end), n(function() return B:GetMaxMoves() end), n(function() return B:GetRange() end)
 	if am == nil or ar == nil or bm == nil or br == nil then skip("A/B 移动力与射程", "读不到单位属性"); return end
-	check("A(涤尘/逍遥/点睛) 最大移动力 = " .. base .. "+3", am == base + 3, am)
-	check("A(逍遥) 射程 = 2", ar == 2, ar)
-	check("B(起笔) 最大移动力 = " .. base .. "+1", bm == base + 1, bm)
-	check("B 射程 = 1", br == 1, br)
+	-- modinfo 82：涤尘不再自带+1移动力；涤尘光环每个来源+1移动力，A 把自己算作1个来源，B 与 A 相邻时也得+1
+	local r0, nearA = Num(ML.Range), Dist(A, B) == 1 and 1 or 0
+	check("A(逍遥+2，涤尘光环自身+1) 最大移动力 = " .. base .. "+3", am == base + 3, am)
+	check("A(逍遥) 射程 = " .. r0 .. "+1", ar == r0 + 1, ar)
+	check("B(起笔+1，涤尘光环+" .. nearA .. ") 最大移动力 = " .. base .. "+" .. (1 + nearA), bm == base + 1 + nearA, bm)
+	check("B 射程 = " .. r0, br == r0, br)
 end
 
 -- 4. 奇观进度抵扣 ------------------------------------------------------------
@@ -621,7 +624,7 @@ local function AttackSteps()
 		local era = eraIdx + 1
 		local eraKey = "LOC_HONGSHAN_MOLIANG_ERA_" .. math.min(era, 9) .. "_PREVIEW"
 		local growthKey = eraIdx >= 1 and ("LOC_HONGSHAN_MOLIANG_GROWTH_" .. math.min(eraIdx, 8) .. "_PREVIEW") or nil
-		local aKeys = { "LOC_HSA_PROMO_ZIZAI_PREVIEW", eraKey }
+		local aKeys = { "LOC_HSA_PROMO_ZIZAI_PREVIEW", eraKey, { "LOC_HSA_PROMO_DICHEN_AURA_PREVIEW", 2 } }   -- 涤尘光环对自身生效（modinfo 82）
 		if growthKey then aKeys[#aKeys + 1] = growthKey end
 		Preview(U("A"), U("T1"), true, "A远程", aKeys, Num(ML.RangedCombat))
 		Preview(U("A"), U("T1"), false, "A近战", aKeys, Num(ML.Combat))
@@ -639,7 +642,9 @@ local function AttackSteps()
 		else
 			skip("逍遥射程+1", "没找到距 A 两格且视线不受阻的空地")
 		end
-		if T3 and Dist(B, T3) == 2 then
+		if Num(ML.Range) >= 2 then
+			skip("射程1 打不到两格外", "墨魉基础射程已是 " .. Num(ML.Range))
+		elseif T3 and Dist(B, T3) == 2 then
 			local can, why = CanOp(B, "ranged", T3)
 			check("射程1：B 打不到 2 格外的靶子", can == "no", can .. " " .. why)
 		else
@@ -700,12 +705,13 @@ local function AttackSteps()
 	attack("A", "T1", "melee", "A(点睛,控制区内) 第3次近战", true, "aHits")
 	add(function()
 		local A = U("A")
-		if Num(ctx.aHits) ~= 3 then skip("点睛：每回合至多额外攻击2次", "前三次攻击没有全部完成（完成 " .. Num(ctx.aHits) .. " 次）"); return end
-		if not A or Num(Moves(A)) < 1 then skip("点睛：每回合至多额外攻击2次", "A 已没有移动力，无法区分是次数用完还是移动力用完"); return end
+		-- modinfo 82：点睛的额外攻击不设上限，只受剩余移动力限制
+		if Num(ctx.aHits) ~= 3 then skip("点睛：攻击次数不设上限", "前三次攻击没有全部完成（完成 " .. Num(ctx.aHits) .. " 次）"); return end
+		if not A or Num(Moves(A)) < 1 then skip("点睛：攻击次数不设上限", "A 已没有移动力"); return end
 		local tgt = U("T1") or (ctx.t3ok and U("T3")) or nil
-		if not tgt then skip("点睛：每回合至多额外攻击2次", "没有存活且已确认可攻击的靶子"); return end
+		if not tgt then skip("点睛：攻击次数不设上限", "没有存活且已确认可攻击的靶子"); return end
 		local r, w = CanOp(A, "ranged", tgt)
-		check("点睛：第4次攻击不可用（每回合共3次）", r == "no", r .. " " .. w .. "，剩余移动 " .. tostring(Moves(A)))
+		check("点睛：有剩余移动力时第4次攻击仍可用", r == "yes", r .. " " .. w .. "，剩余移动 " .. tostring(Moves(A)))
 		if #ctx.aLegal == 0 then skip("逍遥：攻击后可移动", "攻击前就没有可走的相邻格")
 		else
 			local any = false
@@ -935,7 +941,7 @@ local function Snapshot(city, site)
 	for _, y in ipairs(YIELDS) do tyBy[y.index] = Num(p:GetProperty("HSA_FINISHED_TY_" .. y.index)) end
 	local cp = Map.GetPlot(city:GetX(), city:GetY())
 	return {
-		conv = Num(cp and cp:GetProperty("HSA_CONV_PART")),   -- 壤流不息：本城科技 10% 转粮/金/锤，取整前
+		conv = Num(cp and cp:GetProperty("HSA_CONV_PART")),   -- 壤流不息的科技10%折算（modinfo 82 起取消，恒为0）
 		hy = SumProp(p, "HSA_SIGNOFF_HY_"), ty = SumProp(p, "HSA_FINISHED_TY_"), rolls = Num(p:GetProperty("HSA_FINISHED_ROLLS")),
 		sy = Num(p:GetProperty("HSA_SIGNOFF_YIELDS")), credit = Num(city:GetProperty("HSA_SIGNOFF_PRODUCTION")),
 		bits = CityBits(city), pay = SignoffPayout(city), complete = w ~= nil and HSAWonderYields.IsCompletedWonder(p, w, city),

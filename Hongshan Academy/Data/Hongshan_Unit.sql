@@ -1,9 +1,9 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.6.29
 -- Unique unit: 墨魉 (UNIT_HONGSHAN_MOLIANG), a standalone Ancient-era melee unit (replaces
 -- nothing) made from the Warrior's row, unlocked by Masonry:
---   melee strength 25, and like the Persian Immortal also a ranged attack: ranged strength 15,
+--   melee strength 20, and like the Persian Immortal also a ranged attack: ranged strength 10,
 --   range 2 (逍遥 adds +1 range, Hongshan_Unit_Promotions.sql);
---   cost 160, +60 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
+--   cost 80, +80 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
 --   Builder's); gold (and, where the game allows it, faith) prices follow the production
 --   cost the same way as for every other unit;
 --   maintenance 5. Free 墨魉 (the starting one, natural wonder discoveries, 写意) are made
@@ -14,7 +14,7 @@
 -- Hongshan_Late_Compatibility.sql sets the numbers again after balance mods.
 --   own promotion tree (Hongshan_Unit_Promotions.sql),
 --   starts with one promotion available (Lua).
---   ABILITY_HONGSHAN_MOLIANG_ERA_k: +2k strength from 点睛, switched by the Lua script.
+--   ABILITY_HONGSHAN_MOLIANG_ERA_k: +k strength from 点睛 (+2k until modinfo 81), switched by the Lua script.
 --   ABILITY_HONGSHAN_MOLIANG_GROWTH_k: hidden +2k inherent strength per era after Ancient.
 --   ABILITY_HONGSHAN_MOLIANG_TERRAIN: always on, ignores terrain movement costs.
 
@@ -47,13 +47,13 @@ UPDATE HSA_TmpUnits SET
 	Name        = 'LOC_UNIT_HONGSHAN_MOLIANG_NAME',
 	Description = 'LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION',
 	TraitType   = 'TRAIT_LEADER_UNIT_HONGSHAN_MOLIANG',
-	Cost        = 160,
+	Cost        = 80,
 	CostProgressionModel  = 'COST_PROGRESSION_PREVIOUS_COPIES',
-	CostProgressionParam1 = 60,
+	CostProgressionParam1 = 80,
 	PrereqTech  = 'TECH_MASONRY',
 	BaseMoves   = BaseMoves + 1,
-	Combat      = 25,
-	RangedCombat = 15,
+	Combat      = 20,
+	RangedCombat = 10,
 	Range       = 2,
 	Maintenance = 5;
 INSERT INTO Units SELECT * FROM HSA_TmpUnits;
@@ -129,15 +129,15 @@ INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
 	('HSA_MOLIANG_GROWTH_CS_7', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', NULL),
 	('HSA_MOLIANG_GROWTH_CS_8', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', NULL);
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-	('HSA_MOLIANG_ERA_CS_1', 'Amount', 2),
-	('HSA_MOLIANG_ERA_CS_2', 'Amount', 4),
-	('HSA_MOLIANG_ERA_CS_3', 'Amount', 6),
-	('HSA_MOLIANG_ERA_CS_4', 'Amount', 8),
-	('HSA_MOLIANG_ERA_CS_5', 'Amount', 10),
-	('HSA_MOLIANG_ERA_CS_6', 'Amount', 12),
-	('HSA_MOLIANG_ERA_CS_7', 'Amount', 14),
-	('HSA_MOLIANG_ERA_CS_8', 'Amount', 16),
-	('HSA_MOLIANG_ERA_CS_9', 'Amount', 18),
+	('HSA_MOLIANG_ERA_CS_1', 'Amount', 1),
+	('HSA_MOLIANG_ERA_CS_2', 'Amount', 2),
+	('HSA_MOLIANG_ERA_CS_3', 'Amount', 3),
+	('HSA_MOLIANG_ERA_CS_4', 'Amount', 4),
+	('HSA_MOLIANG_ERA_CS_5', 'Amount', 5),
+	('HSA_MOLIANG_ERA_CS_6', 'Amount', 6),
+	('HSA_MOLIANG_ERA_CS_7', 'Amount', 7),
+	('HSA_MOLIANG_ERA_CS_8', 'Amount', 8),
+	('HSA_MOLIANG_ERA_CS_9', 'Amount', 9),
 	('HSA_MOLIANG_TERRAIN', 'Ignore', 1),
 	('HSA_MOLIANG_TERRAIN', 'Type', 'ALL'),
 	('HSA_MOLIANG_GROWTH_CS_1', 'Amount', 2),
@@ -202,3 +202,27 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
     ('HSA_MOLIANG_EXPERIENCE', 'Amount', 100);
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
     ('ABILITY_HONGSHAN_MOLIANG_EXPERIENCE', 'HSA_MOLIANG_EXPERIENCE');
+
+-- Teleports between your cities like a hero or a Great Person (modinfo 82). The base unit panel
+-- offers UNITOPERATION_TELEPORT_TO_CITY to every unit type with this property.
+INSERT INTO TypeProperties (Type, Name, Value, PropertyType) VALUES
+    ('UNIT_HONGSHAN_MOLIANG', 'CAN_TELEPORT_TO_CITY', 1, 'PROPERTYTYPE_IDENTITY');
+
+-- Mountains (modinfo 82): every mountain terrain is valid for 墨魉, the effect the base game uses
+-- to open Ocean tiles to units. Switched on by SyncMoliang, so saved units get it too; the text
+-- is part of ABILITY_HONGSHAN_MOLIANG_TERRAIN's.
+INSERT INTO Types (Type, Kind) VALUES
+    ('ABILITY_HSA_MOLIANG_MOUNTAIN', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+    ('ABILITY_HSA_MOLIANG_MOUNTAIN', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Name, Description, Inactive) VALUES
+    ('ABILITY_HSA_MOLIANG_MOUNTAIN', NULL, NULL, 1);
+INSERT INTO Modifiers (ModifierId, ModifierType)
+    SELECT 'HSA_MOLIANG_MOUNTAIN_' || TerrainType, 'MODIFIER_PLAYER_UNIT_ADJUST_VALID_TERRAIN'
+    FROM Terrains WHERE Mountain = 1;
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+    SELECT 'HSA_MOLIANG_MOUNTAIN_' || TerrainType, 'TerrainType', TerrainType FROM Terrains WHERE Mountain = 1
+    UNION ALL
+    SELECT 'HSA_MOLIANG_MOUNTAIN_' || TerrainType, 'Valid', 1 FROM Terrains WHERE Mountain = 1;
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
+    SELECT 'ABILITY_HSA_MOLIANG_MOUNTAIN', 'HSA_MOLIANG_MOUNTAIN_' || TerrainType FROM Terrains WHERE Mountain = 1;
