@@ -30,17 +30,64 @@ end
 local function RefreshWonderArt(plot, featureIndex)
     if not plot or not WorldBuilder or not WorldBuilder.MapManager then return end
     pcall(function()
-        WorldBuilder.MapManager():SetFeatureType(plot:GetIndex(), featureIndex)
+        WorldBuilder.MapManager():SetFeatureType(plot, featureIndex)
     end)
 end
 
-local function SetWonder(plot, featureIndex)
+-- The map generator's CustomSetFeatureType finishes a natural wonder by
+-- flattening hills/mountains and setting coastal cliffs. Runtime placement
+-- needs the same steps, otherwise some wonders (e.g. Paititi) have no model.
+local FLAT_WONDER_TERRAIN = {
+    TERRAIN_SNOW_HILLS = "TERRAIN_SNOW", TERRAIN_SNOW_MOUNTAIN = "TERRAIN_SNOW",
+    TERRAIN_DESERT_HILLS = "TERRAIN_DESERT", TERRAIN_DESERT_MOUNTAIN = "TERRAIN_DESERT",
+    TERRAIN_PLAINS_HILLS = "TERRAIN_PLAINS", TERRAIN_PLAINS_MOUNTAIN = "TERRAIN_PLAINS",
+    TERRAIN_GRASS_HILLS = "TERRAIN_GRASS", TERRAIN_GRASS_MOUNTAIN = "TERRAIN_GRASS",
+    TERRAIN_TUNDRA_HILLS = "TERRAIN_TUNDRA", TERRAIN_TUNDRA_MOUNTAIN = "TERRAIN_TUNDRA",
+}
+
+local function ResetWonderTerrain(plot)
+    local row = GameInfo.Terrains[plot:GetTerrainType()]
+    local flat = row and FLAT_WONDER_TERRAIN[row.TerrainType]
+    local target = flat and GameInfo.Terrains[flat]
+    if target then
+        pcall(TerrainBuilder.SetTerrainType, plot, target.Index)
+    end
+end
+
+local function SetNaturalCliff(plot)
+    local x, y = plot:GetX(), plot:GetY()
+    for direction = 0, DirectionTypes.NUM_DIRECTION_TYPES - 1 do
+        local adjacent = Map.GetAdjacentPlot(x, y, direction)
+        if adjacent and adjacent:IsWater() then
+            if direction == DirectionTypes.DIRECTION_NORTHEAST then
+                pcall(TerrainBuilder.SetNEOfCliff, adjacent, true)
+            elseif direction == DirectionTypes.DIRECTION_EAST then
+                pcall(TerrainBuilder.SetWOfCliff, plot, true)
+            elseif direction == DirectionTypes.DIRECTION_SOUTHEAST then
+                pcall(TerrainBuilder.SetNWOfCliff, plot, true)
+            elseif direction == DirectionTypes.DIRECTION_SOUTHWEST then
+                pcall(TerrainBuilder.SetNEOfCliff, plot, true)
+            elseif direction == DirectionTypes.DIRECTION_WEST then
+                pcall(TerrainBuilder.SetWOfCliff, adjacent, true)
+            elseif direction == DirectionTypes.DIRECTION_NORTHWEST then
+                pcall(TerrainBuilder.SetNWOfCliff, adjacent, true)
+            end
+        end
+    end
+end
+
+local function SetWonder(plot, featureIndex, refreshArt)
     local ok = pcall(TerrainBuilder.SetFeatureType, plot, featureIndex)
-    if not ok or plot:GetFeatureType() ~= featureIndex then
-        pcall(function() WorldBuilder.MapManager():SetFeatureType(plot:GetIndex(), featureIndex) end)
+    if (not ok or plot:GetFeatureType() ~= featureIndex) and refreshArt ~= false then
+        pcall(function() WorldBuilder.MapManager():SetFeatureType(plot, featureIndex) end)
     end
     local placed = plot:GetFeatureType() == featureIndex and plot:IsNaturalWonder()
-    if placed then RefreshWonderArt(plot, featureIndex) end
+    if placed then
+        ResetWonderTerrain(plot)
+        if refreshArt ~= false then
+            RefreshWonderArt(plot, featureIndex)
+        end
+    end
     return placed
 end
 
@@ -105,7 +152,7 @@ local function FitsMultiTileWonder(site, feature)
 end
 
 -- Only called with clear plots already checked against the feature rules and start radius.
-local function TryFootprint(sites, feature)
+local function TryFootprint(sites, feature, refreshArt)
     local ids, nearest = {}, math.huge
     for _, site in ipairs(sites) do
         ids[#ids + 1] = site.plot:GetIndex()
@@ -120,7 +167,11 @@ local function TryFootprint(sites, feature)
     end
     if placed == #sites then
         for _, site in ipairs(sites) do
-            RefreshWonderArt(site.plot, feature.Index)
+            SetNaturalCliff(site.plot)
+            ResetWonderTerrain(site.plot)
+            if refreshArt ~= false then
+                RefreshWonderArt(site.plot, feature.Index)
+            end
         end
         return nearest
     end
@@ -130,7 +181,7 @@ local function TryFootprint(sites, feature)
         local plot = site.plot
         if plot:GetFeatureType() >= 0 then
             local ok = pcall(TerrainBuilder.SetFeatureType, plot, -1)
-            if not ok or plot:GetFeatureType() >= 0 then
+            if (not ok or plot:GetFeatureType() >= 0) and refreshArt ~= false then
                 pcall(function() WorldBuilder.MapManager():SetFeatureType(plot, -1) end)
             end
             assert(plot:GetFeatureType() < 0, "could not clear an incomplete natural wonder")
@@ -138,13 +189,13 @@ local function TryFootprint(sites, feature)
     end
 end
 
-local function TryThreeTileWonder(anchor, second, third, feature, byIndex)
+local function TryThreeTileWonder(anchor, second, third, feature, byIndex, refreshArt)
     if not second or not third then return end
     local a, b, c = anchor.plot:GetIndex(), second:GetIndex(), third:GetIndex()
     if a == b or a == c or b == c then return end
     local secondSite, thirdSite = byIndex[b], byIndex[c]
     if FitsMultiTileWonder(secondSite, feature) and FitsMultiTileWonder(thirdSite, feature) then
-        return TryFootprint({ anchor, secondSite, thirdSite }, feature)
+        return TryFootprint({ anchor, secondSite, thirdSite }, feature, refreshArt)
     end
 end
 
@@ -157,7 +208,7 @@ local function ConfiguredWonderSet(values)
     return result
 end
 
-local function PlacePreferredWonder(sites, allowed, byIndex, names)
+local function PlacePreferredWonder(sites, allowed, byIndex, names, refreshArt)
     if not TerrainBuilder.SetMultiPlotFeatureType then return end
     local candidates = {}
     for _, name in ipairs(names or PREFERRED_WONDERS) do
@@ -173,13 +224,13 @@ local function PlacePreferredWonder(sites, allowed, byIndex, names)
                 if feature.FeatureType == "FEATURE_PAITITI" then
                     local second = Adjacent(site.plot, DirectionTypes.DIRECTION_SOUTHEAST)
                     local third = Adjacent(site.plot, DirectionTypes.DIRECTION_SOUTHWEST)
-                    local distance = TryThreeTileWonder(site, second, third, feature, byIndex)
+                    local distance = TryThreeTileWonder(site, second, third, feature, byIndex, refreshArt)
                     if distance then return distance, feature.FeatureType, "preferred" end
                 else
                     for direction = 0, DirectionTypes.NUM_DIRECTION_TYPES - 1 do
                         local second = Adjacent(site.plot, direction)
                         local third = second and Adjacent(second, direction)
-                        local distance = TryThreeTileWonder(site, second, third, feature, byIndex)
+                        local distance = TryThreeTileWonder(site, second, third, feature, byIndex, refreshArt)
                         if distance then return distance, feature.FeatureType, "preferred" end
                     end
                 end
@@ -192,7 +243,7 @@ end
 -- orientation, but both adjacent tiles still have to meet their engine rules.
 local TWO_TILE_WONDERS = { "FEATURE_TORRES_DEL_PAINE", "FEATURE_PAMUKKALE", "FEATURE_HA_LONG_BAY" }
 
-local function PlaceTwoTileWonder(sites, allowed, byIndex, names)
+local function PlaceTwoTileWonder(sites, allowed, byIndex, names, refreshArt)
     if not TerrainBuilder.SetMultiPlotFeatureType then return end
     local candidates = {}
     for _, name in ipairs(names or TWO_TILE_WONDERS) do
@@ -209,7 +260,7 @@ local function PlaceTwoTileWonder(sites, allowed, byIndex, names)
                         local plot = Adjacent(site.plot, direction)
                         local second = plot and byIndex[plot:GetIndex()]
                         if second ~= site and FitsMultiTileWonder(second, feature) then
-                            local distance = TryFootprint({ site, second }, feature)
+                            local distance = TryFootprint({ site, second }, feature, refreshArt)
                             if distance then return distance, feature.FeatureType, "placed two-tile wonder" end
                         end
                     end
@@ -219,16 +270,10 @@ local function PlaceTwoTileWonder(sites, allowed, byIndex, names)
     end
 end
 
--- Pamukkale is the user's third priority: run the two-tile path for it alone
--- before Everest, Ik-Kil, and the rest of the two-tile list.
-local function PlacePamukkale(sites, allowed, byIndex)
-    return PlaceTwoTileWonder(sites, allowed, byIndex, { "FEATURE_PAMUKKALE" })
-end
-
 -- Remaining four-tile wonders, tried after the two- and three-tile groups.
 -- Roraima uses the generator's native shape (three in a line plus one beside
 -- the anchor); the other four-tile wonders get a straight four-plot line.
-local function PlaceFourTileWonder(sites, allowed, byIndex, names)
+local function PlaceFourTileWonder(sites, allowed, byIndex, names, refreshArt)
     if not TerrainBuilder.SetMultiPlotFeatureType then return end
     for _, site in ipairs(sites) do
         for _, name in ipairs(names or {}) do
@@ -248,7 +293,7 @@ local function PlaceFourTileWonder(sites, allowed, byIndex, names)
                     local s3 = third and byIndex[third:GetIndex()]
                     if s1 and s2 and s3 and s1 ~= site and s2 ~= site and s3 ~= site
                         and FitsMultiTileWonder(s1, row) and FitsMultiTileWonder(s2, row) and FitsMultiTileWonder(s3, row) then
-                        local distance = TryFootprint({ site, s1, s2, s3 }, row)
+                        local distance = TryFootprint({ site, s1, s2, s3 }, row, refreshArt)
                         if distance then return distance, row.FeatureType, "placed four-tile wonder" end
                     end
                 end
@@ -257,14 +302,14 @@ local function PlaceFourTileWonder(sites, allowed, byIndex, names)
     end
 end
 
-local function PlaceWonder(sites, features)
+local function PlaceWonder(sites, features, refreshArt)
     for _, site in ipairs(sites) do
         local plot = site.plot
         if plot:GetFeatureType() < 0 then
             for _, feature in ipairs(features) do
                 if site.spacing >= (feature.MinDistanceNW or 0)
                     and TerrainBuilder.CanHaveFeature(plot, feature.Index, false)
-                    and SetWonder(plot, feature.Index) then
+                    and SetWonder(plot, feature.Index, refreshArt) then
                     return site.distance, feature.FeatureType, "placed"
                 end
             end
@@ -274,7 +319,7 @@ end
 
 -- Single-plot wonders: place with SetWonder on one clear plot instead of a
 -- multi-plot footprint. Used for the user's fixed priority list.
-local function PlaceNamedWonder(sites, allowed, featureType, method)
+local function PlaceNamedWonder(sites, allowed, featureType, method, refreshArt)
     local row = GameInfo.Features[featureType]
     if not row or not allowed[row.FeatureType] then return end
     for _, site in ipairs(sites) do
@@ -282,19 +327,19 @@ local function PlaceNamedWonder(sites, allowed, featureType, method)
         if plot:GetFeatureType() < 0
             and site.spacing >= (row.MinDistanceNW or 0)
             and TerrainBuilder.CanHaveFeature(plot, row.Index, false)
-            and SetWonder(plot, row.Index) then
+            and SetWonder(plot, row.Index, refreshArt) then
             return site.distance, row.FeatureType, method
         end
     end
 end
 
 -- Ik-Kil (伊卡-吉尔地下水坑) is a normal one-tile wonder; the user wants it
--- fourth, before the single-tile and multi-tile groups.
-local function PlaceIkKil(sites, allowed)
-    return PlaceNamedWonder(sites, allowed, "FEATURE_IKKIL", "placed Ik-Kil")
+-- third, before the other single-tile and multi-tile groups.
+local function PlaceIkKil(sites, allowed, refreshArt)
+    return PlaceNamedWonder(sites, allowed, "FEATURE_IKKIL", "placed Ik-Kil", refreshArt)
 end
 
-local function PlaceFallback(sites, features)
+local function PlaceFallback(sites, features, refreshArt)
     local byTerrain = {}
     local eligible = {}
     for _, feature in ipairs(features) do
@@ -316,7 +361,7 @@ local function PlaceFallback(sites, features)
         -- Preserve floodplains, marsh and any specialized map features.
         if existing < 0 or (current and (current.FeatureType == "FEATURE_FOREST" or current.FeatureType == "FEATURE_JUNGLE")) then
             for _, feature in ipairs(byTerrain[plot:GetTerrainType()] or {}) do
-                if SetWonder(plot, feature.Index) then
+                if SetWonder(plot, feature.Index, refreshArt) then
                     return site.distance, feature.FeatureType, "fallback"
                 end
                 if plot:GetFeatureType() ~= existing then
@@ -339,7 +384,7 @@ local function PlaceFallback(sites, features)
                     TerrainBuilder.SetTerrainType(plot, terrain.Index)
                     if plot:GetTerrainType() == terrain.Index then
                         for _, feature in ipairs(compatible) do
-                            if SetWonder(plot, feature.Index) then
+                            if SetWonder(plot, feature.Index, refreshArt) then
                                 return site.distance, feature.FeatureType, "terrain fallback"
                             end
                             if plot:GetFeatureType() >= 0 then TerrainBuilder.SetFeatureType(plot, -1) end
@@ -358,14 +403,18 @@ function HSAWonderStart.Selection(key)
 end
 
 function HSAWonderStart.Origin(player)
-    for _, unit in player:GetUnits():Members() do
-        local row = GameInfo.Units[unit:GetType()]
-        if row and Flag(row.FoundCity) then
-            local plot = Map.GetPlot(unit:GetX(), unit:GetY())
-            if plot then return plot end
+    if not player then return nil end
+    local units = player.GetUnits and player:GetUnits()
+    if units and units.Members then
+        for _, unit in units:Members() do
+            local row = GameInfo.Units[unit:GetType()]
+            if row and Flag(row.FoundCity) then
+                local plot = Map.GetPlot(unit:GetX(), unit:GetY())
+                if plot then return plot end
+            end
         end
     end
-    return player:GetStartingPlot()
+    return player.GetStartingPlot and player:GetStartingPlot() or nil
 end
 
 local function LogStartTerrain(origin)
@@ -395,10 +444,13 @@ local function LogStartTerrain(origin)
 end
 
 
-function HSAWonderStart.Ensure(player, excludedValues, selectedValues, origin)
-    if player:GetCities():GetCount() > 0 then return end
+function HSAWonderStart.Ensure(player, excludedValues, selectedValues, origin, options)
+    if not player then return end
+    local cities = player.GetCities and player:GetCities()
+    if cities and cities.GetCount and cities:GetCount() > 0 then return end
     origin = origin or HSAWonderStart.Origin(player)
     if origin == nil then return end
+    local refreshArt = not (options and options.refreshArt == false)
 
     local logged, err = pcall(LogStartTerrain, origin)
     if not logged then print("HSA start bias diagnostic failed: " .. tostring(err)) end
@@ -427,17 +479,15 @@ function HSAWonderStart.Ensure(player, excludedValues, selectedValues, origin)
         features[#features + 1] = everest
     end
 
-    local preferredDistance, preferred, preferredMethod = PlacePreferredWonder(sites, allowed, byIndex)
+    local preferredDistance, preferred, preferredMethod = PlacePreferredWonder(sites, allowed, byIndex, nil, refreshArt)
     if preferredDistance then return preferredDistance, preferred, preferredMethod end
-    local pamukkaleDistance, pamukkale, pamukkaleMethod = PlacePamukkale(sites, allowed, byIndex)
-    if pamukkaleDistance then return pamukkaleDistance, pamukkale, pamukkaleMethod end
-    local ikkilDistance, ikkil, ikkilMethod = PlaceIkKil(sites, allowed)
+    local ikkilDistance, ikkil, ikkilMethod = PlaceIkKil(sites, allowed, refreshArt)
     if ikkilDistance then return ikkilDistance, ikkil, ikkilMethod end
 
     -- Single-tile wonders (Everest included, as the original game places it on
     -- one plot) come before the remaining multi-tile wonders.
     if #features > 0 then
-        local added, feature, method = PlaceWonder(sites, features)
+        local added, feature, method = PlaceWonder(sites, features, refreshArt)
         if added then return added, feature, method end
     end
 
@@ -455,13 +505,128 @@ function HSAWonderStart.Ensure(player, excludedValues, selectedValues, origin)
             end
         end
     end
-    local pairDistance, pair, pairMethod = PlaceTwoTileWonder(sites, allowed, byIndex, twoTile)
+    local pairDistance, pair, pairMethod = PlaceTwoTileWonder(sites, allowed, byIndex, twoTile, refreshArt)
     if pairDistance then return pairDistance, pair, pairMethod end
-    local thirdDistance, third, thirdMethod = PlacePreferredWonder(sites, allowed, byIndex, threeTile)
+    local thirdDistance, third, thirdMethod = PlacePreferredWonder(sites, allowed, byIndex, threeTile, refreshArt)
     if thirdDistance then return thirdDistance, third, thirdMethod end
-    local fourthDistance, fourth, fourthMethod = PlaceFourTileWonder(sites, allowed, byIndex, fourTile)
+    local fourthDistance, fourth, fourthMethod = PlaceFourTileWonder(sites, allowed, byIndex, fourTile, refreshArt)
     if fourthDistance then return fourthDistance, fourth, fourthMethod end
 
-    local fallbackDistance, fallback, fallbackMethod = PlaceFallback(sites, features)
+    local fallbackDistance, fallback, fallbackMethod = PlaceFallback(sites, features, refreshArt)
     return fallbackDistance, fallback, fallbackMethod, nearestDistance
+end
+
+local HONGSHAN_CIV_TYPE = "CIVILIZATION_HONGSHAN_ACADEMY"
+
+local function SafeGetProperty(player, key)
+    if not player or not player.GetProperty then return nil end
+    local ok, value = pcall(function() return player:GetProperty(key) end)
+    if ok then return value end
+    return nil
+end
+
+local function SafeSetProperty(player, key, value)
+    if not player or not player.SetProperty then return false end
+    local ok = pcall(function() player:SetProperty(key, value) end)
+    return ok
+end
+
+local function IsHongshanPlayer(playerID)
+    if type(playerID) ~= "number" or playerID < 0 or not PlayerConfigurations then return false end
+    local cfg = PlayerConfigurations[playerID]
+    if not cfg or not cfg.GetCivilizationTypeName then return false end
+    local ok, civType = pcall(function() return cfg:GetCivilizationTypeName() end)
+    return ok and civType == HONGSHAN_CIV_TYPE
+end
+
+local function SafeSelection(key)
+    if not GameConfiguration or not GameConfiguration.GetValue then return nil end
+    local ok, value = pcall(HSAWonderStart.Selection, key)
+    if ok then return value end
+    return nil
+end
+
+function HSAWonderStart.EnsureAstrologyBoost(player, playerID)
+    if not player then return false end
+    playerID = playerID or (player.GetID and player:GetID())
+    local visibility = playerID ~= nil and PlayersVisibility and PlayersVisibility[playerID]
+    if not visibility or not visibility.IsRevealed then return false end
+
+    local discovered = false
+    for index = 0, Map.GetPlotCount() - 1 do
+        local plot = Map.GetPlotByIndex(index)
+        if plot and plot:IsNaturalWonder() and visibility:IsRevealed(plot:GetX(), plot:GetY()) then
+            discovered = true
+            break
+        end
+    end
+    if not discovered then return false end
+
+    local astrology = GameInfo and GameInfo.Technologies and GameInfo.Technologies["TECH_ASTROLOGY"]
+    if not astrology then return false end
+    local techs = player.GetTechs and player:GetTechs()
+    if not techs then return false end
+    if (techs.HasTech and techs:HasTech(astrology.Index))
+        or (techs.HasBoostBeenTriggered and techs:HasBoostBeenTriggered(astrology.Index)) then
+        return false
+    end
+    if techs.CanTriggerBoost and not techs:CanTriggerBoost(astrology.Index) then
+        return false
+    end
+    if not techs.TriggerBoost then return false end
+    techs:TriggerBoost(astrology.Index, 1)
+    return true
+end
+
+function HSAWonderStart.EnsureAllPlayers(requireFresh, options)
+    if not Players then return false end
+    options = options or {}
+    local selected = options.selected
+    if selected == nil then selected = SafeSelection("START_NATURAL_WONDERS") end
+    local excluded = options.excluded
+    if excluded == nil then excluded = SafeSelection("EXCLUDE_NATURAL_WONDERS") end
+    if selected == nil or excluded == nil then return false end
+
+    local logFn = options.log or print
+    local sourcePrefix = options.source and ("[" .. tostring(options.source) .. "] ") or ""
+    local refreshArt = options.refreshArt
+    if refreshArt == nil and (options.source == "AssignStartingPlots.Create" or options.source == "AddGoodies") then
+        refreshArt = false
+    end
+    local ensureOptions = { refreshArt = refreshArt }
+    local placedAny = false
+
+    for playerID = 0, 63 do
+        local player = Players[playerID]
+        if player and IsHongshanPlayer(playerID)
+            and (not player.IsAlive or player:IsAlive())
+            and not SafeGetProperty(player, "HSA_NW_START_CHECKED")
+            and (not requireFresh or not SafeGetProperty(player, "HSA_START_SWAP")) then
+            local cities = player.GetCities and player:GetCities()
+            if not cities or not cities.GetCount or cities:GetCount() == 0 then
+                local origin = HSAWonderStart.Origin(player)
+                if origin then
+                    local ok, distance, feature, method, nearest =
+                        pcall(HSAWonderStart.Ensure, player, excluded, selected, origin, ensureOptions)
+                    SafeSetProperty(player, "HSA_NW_START_CHECKED", 1)
+                    local at = "player " .. playerID .. " at " .. origin:GetX() .. "," .. origin:GetY()
+                    if ok and distance then
+                        logFn(sourcePrefix .. "natural wonder within starting radius " .. RADIUS .. ": " .. at .. ", "
+                            .. distance .. " tiles (" .. tostring(method) .. ", " .. tostring(feature) .. ")")
+                        if method ~= "existing" then
+                            placedAny = true
+                            if options.onPlaced then
+                                pcall(options.onPlaced, playerID, player, distance, feature, method)
+                            end
+                        end
+                    else
+                        logFn(sourcePrefix .. "starting radius " .. RADIUS .. " was not satisfied: " .. at .. ", "
+                            .. (ok and ("no eligible wonder site; previous nearest: " .. tostring(nearest)) or tostring(distance)))
+                    end
+                end
+            end
+        end
+    end
+
+    return placedAny
 end

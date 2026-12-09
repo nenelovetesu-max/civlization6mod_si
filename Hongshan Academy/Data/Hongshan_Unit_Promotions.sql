@@ -222,7 +222,22 @@ INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES ('ABILITY_HSA_DIANJ
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
 	SELECT 'ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', ModifierId FROM Modifiers WHERE ModifierId = 'IGNOREZOC_IGNORE_ZOC';
 
--- Extra attacks use the engine's movement and attack counter.
+-- Forbid ranged orders at zero movement even when the engine still allows extra attacks.
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 'KIND_ABILITY'),
+	('MODIFIER_HSA_UNIT_DISABLE_OPERATION', 'KIND_MODIFIER');
+INSERT INTO TypeTags (Type, Tag) VALUES ('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES ('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 1);
+INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType) VALUES
+	('MODIFIER_HSA_UNIT_DISABLE_OPERATION', 'COLLECTION_OWNER', 'EFFECT_CHANGE_UNIT_OPERATION_AVAILABILITY');
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+	('HSA_MOLIANG_DISABLE_RANGED', 'MODIFIER_HSA_UNIT_DISABLE_OPERATION');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+	('HSA_MOLIANG_DISABLE_RANGED', 'OperationType', 'UNITOPERATION_RANGE_ATTACK');
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+	('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 'HSA_MOLIANG_DISABLE_RANGED');
+
+-- Extra attacks use the engine's attack counter; the script settles their movement.
 INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
  ('HSA_DIANJING_EXTRA_ATTACKS','MODIFIER_UNIT_ADJUST_NUM_ATTACKS');
 INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',2);
@@ -242,6 +257,20 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_PROMO_XIAOYAO_RANGE', 'Amount', 1);
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_XIAOYAO', 'HSA_PROMO_XIAOYAO_RANGE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
+
+-- Existing units can retain a base range of 1 in saves made before the range change.
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_RANGE', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_RANGE', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_RANGE', 1);
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+	('HSA_MOLIANG_LEGACY_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+	('HSA_MOLIANG_LEGACY_RANGE', 'Amount', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_RANGE', 'HSA_MOLIANG_LEGACY_RANGE');
 
 -- 写意 (BAIMIAO) sees through woods and rainforest: the Recon promotion Sentry's effects, copied
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)

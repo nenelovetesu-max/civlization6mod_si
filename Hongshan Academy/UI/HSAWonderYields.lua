@@ -172,6 +172,238 @@ local function RemovedResourceYield(plot, yieldIndex)
     return yields and (yields[yieldIndex] or 0) or 0
 end
 
+-- Compile plot-yield modifiers from the current ruleset. The same wonder can have
+-- different scope, conditions and yields in the base game and in a balance mod.
+local function BuildTileWonderRules()
+    local rules = {}
+    if not GameInfo.Requirements or not GameInfo.RequirementSets
+        or not GameInfo.RequirementSetRequirements or not GameInfo.RequirementArguments
+        or not GameInfo.DynamicModifiers or not GameInfo.ModifierArguments or not GameInfo.BuildingModifiers then
+        return rules
+    end
+
+    local function Arguments(rows, key)
+        local groups = {}
+        for row in rows() do
+            local id = row[key]
+            local args = groups[id] or {}
+            args[row.Name] = row.Value
+            groups[id] = args
+        end
+        return groups
+    end
+    local modArgs = Arguments(GameInfo.ModifierArguments, "ModifierId")
+    local reqArgs = Arguments(GameInfo.RequirementArguments, "RequirementId")
+    local setMembers = {}
+    for link in GameInfo.RequirementSetRequirements() do
+        local members = setMembers[link.RequirementSetId] or {}
+        members[#members + 1] = link.RequirementId
+        setMembers[link.RequirementSetId] = members
+    end
+
+    local function NeighbourMatches(plot, predicate)
+        for direction = 0, 5 do
+            local adjacent = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), direction)
+            if adjacent and predicate(adjacent) then return true end
+        end
+        return false
+    end
+
+    local terrainClasses = {}
+    if GameInfo.TerrainClass_Terrains then
+        for row in GameInfo.TerrainClass_Terrains() do
+            local members = terrainClasses[row.TerrainClassType] or {}
+            local terrain = GameInfo.Terrains[row.TerrainType]
+            if terrain then members[terrain.Index] = true end
+            terrainClasses[row.TerrainClassType] = members
+        end
+    end
+    local predicates = {
+        REQUIREMENT_PLOT_TERRAIN_TYPE_MATCHES = function(p, a)
+            local row = GameInfo.Terrains[a.TerrainType]
+            return row ~= nil and p:GetTerrainType() == row.Index
+        end,
+        REQUIREMENT_PLOT_TERRAIN_CLASS_MATCHES = function(p, a)
+            local members = terrainClasses[a.TerrainClass]
+            return members ~= nil and members[p:GetTerrainType()] == true
+        end,
+        REQUIREMENT_PLOT_FEATURE_TYPE_MATCHES = function(_, a, _, feature)
+            local row = GameInfo.Features[a.FeatureType]
+            return row ~= nil and feature == row.Index
+        end,
+        REQUIREMENT_PLOT_ADJACENT_FEATURE_TYPE_MATCHES = function(p, a)
+            local row = GameInfo.Features[a.FeatureType]
+            return row ~= nil and NeighbourMatches(p, function(adj) return adj:GetFeatureType() == row.Index end)
+        end,
+        REQUIREMENT_PLOT_IS_LAKE = function(p) return p:IsLake() end,
+        REQUIREMENT_PLOT_ADJACENT_TO_LAKE = function(p)
+            return NeighbourMatches(p, function(adj) return adj:IsLake() end)
+        end,
+        REQUIREMENT_PLOT_IS_COAST = function(p)
+            return p:GetTerrainType() == GameInfo.Terrains["TERRAIN_COAST"].Index and not p:IsLake()
+        end,
+        REQUIREMENT_PLOT_IS_RIVER = function(p) return p:IsRiver() end,
+        REQUIREMENT_PLOT_IS_HILLS = function(p) return p:IsHills() end,
+        REQUIREMENT_PLOT_ADJACENT_TO_OWNER = function(p, a, origin)
+            if not origin then return false end
+            local distance = Map.GetPlotDistance(p:GetX(), p:GetY(), origin:GetX(), origin:GetY())
+            return distance >= (tonumber(a.MinDistance) or 0) and distance <= (tonumber(a.MaxDistance) or 1)
+        end,
+        -- The inherited yield is that of the empty tile. A farm, quarry, etc. is not part of it.
+        REQUIREMENT_PLOT_HAS_ANY_IMPROVEMENT = function() return false end,
+        REQUIREMENT_PLOT_IMPROVEMENT_TYPE_MATCHES = function() return false end,
+    }
+
+    local hueyNative = {}
+    for link in GameInfo.BuildingModifiers() do
+        if link.BuildingType == "BUILDING_HUEY_TEOCALLI" then
+            local root, kind = link.ModifierId:match("^(HUEY_%u+_HD)_(%u+)$")
+            local modifier = root and GameInfo.Modifiers[link.ModifierId]
+            local effect = modifier and GameInfo.DynamicModifiers[modifier.ModifierType]
+            local args = modArgs[link.ModifierId]
+            local y = args and GameInfo.Yields[args.YieldType]
+            if effect and effect.EffectType == "EFFECT_ADJUST_DISTRICT_YIELD_CHANGE"
+                and y and args.Amount and (kind == "DISTRICT" or kind == "WONDER") then
+                local doubled = GameInfo.Modifiers["HSA_W2AT_" .. link.BuildingType .. "_" .. link.ModifierId] ~= nil
+                hueyNative[root] = hueyNative[root] or {}
+                hueyNative[root][kind] = { [y.Index] = (tonumber(args.Amount) or 0) * (doubled and 2 or 1) }
+            end
+        end
+    end
+
+    local compiled = {}
+    local function CompileSet(id)
+        if not id or id == "" then return function() return true end end
+        if compiled[id] ~= nil then return compiled[id] or nil end
+        compiled[id] = false
+        local set = GameInfo.RequirementSets[id]
+        local entries = setMembers[id]
+        if not set or not entries then return nil end
+        local checks = {}
+        for _, requirement in ipairs(entries) do
+            local row = GameInfo.Requirements[requirement]
+            if not row then return nil end
+            local args = reqArgs[requirement] or {}
+            local inverse = row.Inverse == true or tonumber(row.Inverse) == 1
+            if row.RequirementType == "REQUIREMENT_REQUIREMENTSET_IS_MET" then
+                local nested = CompileSet(args.RequirementSetId)
+                if not nested then return nil end
+                checks[#checks + 1] = function(p, origin, feature)
+                    return nested(p, origin, feature) ~= inverse
+                end
+            else
+                local test = predicates[row.RequirementType]
+                if not test then return nil end
+                checks[#checks + 1] = function(p, origin, feature)
+                    local result = test(p, args, origin, feature)
+                    return (result == true or result == 1) ~= inverse
+                end
+            end
+        end
+        local any = set.RequirementSetType == "REQUIREMENTSET_TEST_ANY"
+        compiled[id] = function(p, origin, feature)
+            for _, test in ipairs(checks) do
+                if test(p, origin, feature) == any then return any end
+            end
+            return not any
+        end
+        return compiled[id]
+    end
+
+    -- These base-game attachments use city requirements to choose either
+    -- the wonder's city or all of its owner's cities.
+    local attachedCityScope = {
+        CHICHEN_ITZA_JUNGLE_CULTURE = "COLLECTION_CITY_PLOT_YIELDS",
+        CHICHEN_ITZA_JUNGLE_PRODUCTION = "COLLECTION_CITY_PLOT_YIELDS",
+        STBASILS_ADDFOOD = "COLLECTION_CITY_PLOT_YIELDS",
+        STBASILS_ADDPRODUCTION = "COLLECTION_CITY_PLOT_YIELDS",
+        STBASILS_ADDCULTURE = "COLLECTION_CITY_PLOT_YIELDS",
+        HUEY_LAKE_FOOD = "COLLECTION_PLAYER_PLOT_YIELDS",
+        HUEY_LAKE_PRODUCTION = "COLLECTION_PLAYER_PLOT_YIELDS",
+    }
+    for link in GameInfo.BuildingModifiers() do
+        local building = GameInfo.Buildings[link.BuildingType]
+        if IsWorldWonder(building) then
+            local root = link.ModifierId
+            local args = modArgs[root] or {}
+            local attached = attachedCityScope[root]
+            local id = attached and (args.ModifierId or args.ModifierID) or root
+            local modifier = id and GameInfo.Modifiers[id]
+            local dynamic = modifier and GameInfo.DynamicModifiers[modifier.ModifierType]
+            local scope = dynamic and (attached or dynamic.CollectionType)
+            if dynamic and dynamic.EffectType == "EFFECT_ADJUST_PLOT_YIELD"
+                and (scope == "COLLECTION_CITY_PLOT_YIELDS" or scope == "COLLECTION_PLAYER_PLOT_YIELDS") then
+                local subject = CompileSet(modifier.SubjectRequirementSetId)
+                local owner = CompileSet(modifier.OwnerRequirementSetId)
+                local needsOwnerPlot = modifier.OwnerRequirementSetId ~= nil and modifier.OwnerRequirementSetId ~= ""
+                local yields = {}
+                args = modArgs[id] or {}
+                local amounts = {}
+                for amount in string.gmatch(args.Amount or "", "[^,]+") do amounts[#amounts + 1] = tonumber(amount) or 0 end
+                local i = 0
+                for yieldType in string.gmatch(args.YieldType or "", "[^,]+") do
+                    i = i + 1
+                    local row = GameInfo.Yields[yieldType]
+                    if row and amounts[i] and amounts[i] ~= 0 then yields[row.Index] = amounts[i] end
+                end
+                if subject and owner and next(yields) then
+                    local doubled = GameInfo.Modifiers["HSA_W2AT_" .. link.BuildingType .. "_" .. root] ~= nil
+                    rules[#rules + 1] = { wonder = building.Index, empire = scope == "COLLECTION_PLAYER_PLOT_YIELDS",
+                        subject = subject, owner = owner, needsOwnerPlot = needsOwnerPlot,
+                        yields = yields, multiplier = doubled and 2 or 1, native = hueyNative[root] }
+                end
+            end
+        end
+    end
+    return rules
+end
+
+local TILE_WONDER_RULES = BuildTileWonderRules()
+
+local function TileWonderSources(city)
+    local sources = {}
+    if not city or not IsSi(city:GetOwner()) or #TILE_WONDER_RULES == 0 then return sources end
+    local otherCities = {}
+    local player = Players[city:GetOwner()]
+    if player then
+        for _, other in player:GetCities():Members() do
+            if other:GetID() ~= city:GetID() then otherCities[#otherCities + 1] = other end
+        end
+    end
+    local function OwnedIn(candidate, rule)
+        local buildings = candidate:GetBuildings()
+        if not buildings or not buildings:HasBuilding(rule.wonder) then return false end
+        local index = BuildingSite(candidate, rule.wonder)
+        sources[#sources + 1] = { rule = rule, plot = index and Map.GetPlotByIndex(index) or nil }
+        return true
+    end
+    for _, rule in ipairs(TILE_WONDER_RULES) do
+        if not OwnedIn(city, rule) and rule.empire then
+            for _, other in ipairs(otherCities) do
+                if OwnedIn(other, rule) then break end
+            end
+        end
+    end
+    return sources
+end
+
+local function TileWonderBonus(plot, sources, occupiedKind)
+    local yields, native = {}, {}
+    local feature = plot:GetFeatureType()
+    for _, source in ipairs(sources) do
+        local rule, origin = source.rule, source.plot
+        if rule.subject(plot, origin, feature)
+            and (not rule.needsOwnerPlot or (origin and rule.owner(origin, origin, origin:GetFeatureType()))) then
+            for y, value in pairs(rule.yields) do yields[y] = (yields[y] or 0) + value * rule.multiplier end
+            -- HD Huey already pays these to the completed district or wonder.
+            for y, value in pairs(rule.native and rule.native[occupiedKind] or {}) do
+                native[y] = (native[y] or 0) + value
+            end
+        end
+    end
+    return yields, native
+end
+
 local function BaseTileYield(plot, y)
     local v = 0
     local t = TERRAIN_YIELD[plot:GetTerrainType()]
@@ -180,7 +412,7 @@ local function BaseTileYield(plot, y)
     if f and f >= 0 and FEATURE_YIELD[f] then v = v + (FEATURE_YIELD[f][y] or 0) end
     local r = plot:GetResourceType()
     if r and r >= 0 and RESOURCE_YIELD[r] then v = v + (RESOURCE_YIELD[r][y] or 0) end
-    return v
+    return math.max(0, v)
 end
 
 local function NaturalWonderNeighbours(plot)
@@ -210,41 +442,49 @@ local function NaturalWonderNeighbours(plot)
     return yields, tiles, paine
 end
 
--- yield index -> amount the site keeps, or nil when it keeps nothing
-local function TileRetained(plot)
-    local ok, kept = pcall(function()
-        local nw, tiles, paine = NaturalWonderNeighbours(plot)
-        local snap = plot:GetProperty("HSA_SNAP") == 1
-        local extra = false
-        if snap then
-            for _, entry in ipairs(YIELDS) do
-                local row = GameInfo.Yields[entry[1]]
-                if row and row.Index ~= nil and (plot:GetProperty("HSA_S_" .. row.Index) or 0) > (plot:GetProperty("HSA_SB_" .. row.Index) or 0) then
-                    extra = true
+-- Re-evaluate active wonders even for sites occupied before the wonder or before
+-- this version. A legacy snapshot may already include the bonus, so use it as a
+-- floor. New snapshots store other yields separately from the active bonuses.
+local function TileRetained(plot, city, sources, occupiedKind)
+    local nw, tiles = NaturalWonderNeighbours(plot)
+    local recordedFeature = plot:GetProperty("HSA_S_FEATURE") or plot:GetProperty("HSA_KF_FEATURE")
+    -- A changed feature invalidates the old totals, which can include the feature's own
+    -- yields and (in older saves) bonuses from wonders that required that feature.
+    local snap = occupiedKind and plot:GetProperty("HSA_SNAP") == 1
+        and (recordedFeature == nil or recordedFeature == plot:GetFeatureType())
+    local separate = snap and plot:GetProperty("HSA_S_DYNAMIC_WONDERS") == 1
+    city = city or PlotCity(plot)
+    local bonus, native = TileWonderBonus(plot, sources or TileWonderSources(city), occupiedKind)
+    local inherits = tiles > 0 or KeepsWonderFeature(plot, city) or next(bonus) ~= nil
+    local result = {}
+    for _, entry in ipairs(YIELDS) do
+        local row = GameInfo.Yields[entry[1]]
+        if row then
+            local y = row.Index
+            local savedBase = snap and plot:GetProperty("HSA_SB_" .. y) or nil
+            local removed = snap and RemovedResourceYield(plot, y) or 0
+            local base = savedBase and (savedBase - removed) or BaseTileYield(plot, y)
+            local saved = snap and ((plot:GetProperty("HSA_S_" .. y) or 0) - removed) or base
+            local world = bonus[y] or 0
+            inherits = inherits or saved > base
+            local known = base + (nw[y] or 0)
+            if separate then
+                result[y] = math.max(saved, known) + world
+            else
+                result[y] = math.max(saved, known + world)
+            end
+            result[y] = math.max(0, result[y] - (native[y] or 0))
+            if not occupiedKind then
+                local improved = plot:GetImprovementType()
+                if improved == nil or improved < 0 then
+                    local observed = plot:GetProperty("HSA_PY_" .. y)
+                    if type(observed) == "number" then result[y] = math.max(result[y], observed) end
+                    inherits = inherits or result[y] > base
                 end
             end
         end
-        local featureKept = KeepsWonderFeature(plot)
-        if tiles == 0 and not extra and not featureKept then return nil end
-        local result = {}
-        for _, entry in ipairs(YIELDS) do
-            local row = GameInfo.Yields[entry[1]]
-            if row and row.Index ~= nil then
-                local y = row.Index
-                if snap then
-                    local removed = (featureKept or paine) and RemovedResourceYield(plot, y) or 0
-                    local recordedBase = plot:GetProperty("HSA_SB_" .. y)
-                    local base = recordedBase and (recordedBase - removed) or BaseTileYield(plot, y)
-                    local saved = (plot:GetProperty("HSA_S_" .. y) or 0) - removed
-                    result[y] = math.max(saved, base + (nw[y] or 0))
-                else
-                    result[y] = BaseTileYield(plot, y) + (nw[y] or 0)
-                end
-            end
-        end
-        return result
-    end)
-    if ok then return kept end
+    end
+    return inherits and result or nil
 end
 
 -- the amounts the gameplay script settled for a wonder site, else the same rule worked out here
@@ -256,7 +496,7 @@ local function WonderRetained(plot)
         if type(v) == "number" then stored[row.Index] = v; any = true end
     end
     if any then return stored end
-    return TileRetained(plot)
+    return TileRetained(plot, nil, nil, "WONDER")
 end
 
 -- one line listing the kept yields; districts keep at most 31 of each (5 bits)
@@ -480,6 +720,8 @@ HSAWonderYields = {
     KeepsWonderFeature = KeepsWonderFeature,
     RemovedResourceYield = RemovedResourceYield,
     TileRetained = TileRetained,
+    TileWonderSources = TileWonderSources,
+    TileWonderBonus = TileWonderBonus,
     NaturalWonderNeighbours = NaturalWonderNeighbours,
     RetainedLine = RetainedLine,
     WonderAt = WonderAt,

@@ -1,4 +1,9 @@
-include("DiplomacyActionView_Expansion2")
+-- Use Quick Deals' diplomacy layer when enabled. It suppresses background quotes and
+-- yields the screen to real diplomatic events before they reach the leader view.
+if Modding.IsModActive("5aceed03-8639-4a81-8cbf-03f54d543502") then
+    pcall(include, "diplomacyactionview_qd")
+end
+if OnDiplomacyStatement == nil then include("DiplomacyActionView_Expansion2") end
 -- Keep the original screen-loaded event and diplomacy session lifecycle.
 -- Move only Si's 3D actor outside the viewport. LeaderScene draws her static portrait.
 local siSelected = false
@@ -157,8 +162,8 @@ function OnDiplomacySessionClosed(sessionID)
     closeSession(sessionID)
 end
 
-local statement = OnDiplomacyStatement
-function OnDiplomacyStatement(fromPlayer, toPlayer, kVariants)
+local statement = QD_BASE_OnDiplomacyStatement or OnDiplomacyStatement
+local function OnHongshanDiplomacyStatement(fromPlayer, toPlayer, kVariants)
     statement(fromPlayer, toPlayer, kVariants)
     local ok, err = pcall(function()
         local localPlayer = Game.GetLocalPlayer()
@@ -202,6 +207,20 @@ function OnDiplomacyStatement(fromPlayer, toPlayer, kVariants)
         print("HSA voice: " .. tag .. " -> " .. event)
     end)
     if not ok then print("HSA voice error: " .. tostring(err)) end
+end
+if QD_BASE_OnDiplomacyStatement and QD_BASE_LateInitialize then
+    QD_BASE_OnDiplomacyStatement = OnHongshanDiplomacyStatement
+    local baseLateInitialize = QD_BASE_LateInitialize
+    function QD_BASE_LateInitialize(...)
+        -- The base initializer registers the current global handler. Give Quick Deals
+        -- the same handler it will remove before it installs its own dispatcher.
+        local dispatcher = OnDiplomacyStatement
+        OnDiplomacyStatement = OnHongshanDiplomacyStatement
+        baseLateInitialize(...)
+        OnDiplomacyStatement = dispatcher
+    end
+else
+    OnDiplomacyStatement = OnHongshanDiplomacyStatement
 end
 local hushLogged = false
 ContextPtr:SetUpdate(function()

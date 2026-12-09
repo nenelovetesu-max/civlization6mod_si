@@ -39,13 +39,6 @@ local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 10)
 -- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
 local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 15, 1
 
-local function NetWonderCost(base, city, row)
-    local cfg = PlayerConfigurations[city:GetOwner()]
-    if not cfg or cfg:GetLeaderTypeName() ~= "LEADER_HONGSHAN_SI" then return base end
-    local discount = city:GetProperty("HSA_WONDER_DISCOUNT_" .. row.BuildingType)
-    return math.max(1, base - (discount or math.floor(base * 0.20 + 0.5)))
-end
-
 -- The plot index of a wonder's construction site from the build queue, or nil.
 -- Accepts a plot index or a plot object; tries the index first, then the hash.
 local function ConstructionSite(queue, row)
@@ -89,10 +82,7 @@ local function RushState(unit, charges)
                         Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
                     }
                     local amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress)
-                    local breakdown = HSAWonderYields.Details(plot, false, row.Index)
-                    return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount)
-                        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_EFFECTIVE_WONDER_COST", NetWonderCost(cost, city, row))
-                        .. (breakdown and ("[NEWLINE][NEWLINE]" .. table.concat(breakdown, "[NEWLINE]")) or "")
+                    return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount, charges)
                 end
             end
         end
@@ -141,73 +131,52 @@ local function SignoffState(unit)
     local production = not finished and queue and queue:GetCurrentProductionTypeHash() or nil
     local row = (finished or production ~= nil) and GameInfo.Buildings[finished and here or production] or nil
     if not row or (row.IsWonder ~= true and row.IsWonder ~= 1) then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
-    local ledger = ""
     if not finished then
         local site = ConstructionSite(queue, row)
         if site ~= plot:GetIndex() and not (site == nil and here == row.Index) then
             return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE")
         end
     end
-    local breakdown = HSAWonderYields.Details(plot, finished, row.Index)
-    if breakdown and #breakdown > 0 then
-        ledger = "[NEWLINE][NEWLINE]" .. Locale.Lookup("LOC_HSA_SIGNOFF_LEDGER")
-            .. "[NEWLINE]" .. table.concat(breakdown, "[NEWLINE]")
-    end
+    local title = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. " · " .. Locale.Lookup(row.Name)
     if charges <= 0 then
-        return nil, Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. "[NEWLINE]" .. Locale.Lookup(row.Name)
-            .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") .. ledger
+        return nil, title .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT")
     end
     local cost = WonderCost(queue, row)
     if not cost then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
-    local netCost = NetWonderCost(cost, city, row)
     local per = cost * SIGNOFF_PCT / 100
     local progress = finished and 0 or queue:GetBuildingProgress(row.Index)
-    local tip = {}
-    local spent, overflow, excess = 0, charges, 0
-    if not finished then
-        local remaining = cost - progress
-        if remaining <= 0 then
-            -- paid in full, the game finishes it when the turn ends: every charge overflows
-            table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PAID"))
-        else
-            -- 15% of the original cost per charge, as many charges as the wonder still needs
-            local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
-            spent = math.min(charges, needed)
-            local amount = math.floor(per * spent + 0.5)
-            table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_BUILD", math.min(amount, remaining)))
-            overflow = 0
-            if amount >= remaining then
-                table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_FINISH"))
-                overflow = charges - spent
-            end
-            excess = math.max(0, amount - remaining)
-        end
+    local spent, overflow, applied, excess = 0, charges, 0, 0
+    local remaining = cost - progress
+    if not finished and remaining > 0 then
+        local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
+        spent = math.min(charges, needed)
+        local amount = math.floor(per * spent + 0.5)
+        applied = math.min(amount, remaining)
+        excess = math.max(0, amount - remaining)
+        overflow = amount >= remaining and (charges - spent) or 0
     end
-    table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_CHARGE_PREVIEW", spent, overflow))
+    local tip = {
+        title,
+        Locale.Lookup("LOC_HSA_SIGNOFF_CHARGE_PREVIEW", spent, overflow),
+        Locale.Lookup("LOC_HSA_SIGNOFF_BUILD", applied),
+    }
     if overflow > 0 then
         table.insert(tip, Locale.Lookup(finished and "LOC_HSA_FINISHED_ODDS" or "LOC_HSA_SIGNOFF_PREVIEW_ODDS"))
     end
-    -- overflow refunds count the original cost
-    local refund = excess + math.floor(cost * overflow * SIGNOFF_REFUND_PCT / 100 + 0.5)
+    local refund = overflow > 0 and (excess + math.floor(cost * overflow * SIGNOFF_REFUND_PCT / 100 + 0.5)) or 0
     table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PREVIEW_REFUND", refund))
-    local detail = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. "[NEWLINE]" .. Locale.Lookup(row.Name)
-        .. "[NEWLINE]" .. table.concat(tip, "[NEWLINE]")
-        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_EFFECTIVE_WONDER_COST", netCost)
-        .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_SIGNOFF_CONSUME", charges) .. ledger
     return {
         OnStart = "HSA_MoliangSignoff", UnitID = unit:GetID(), Charges = charges, Turn = Game.GetCurrentGameTurn(),
         CityID = city:GetID(), PlotID = plot:GetIndex(), WonderID = row.Index, Cost = cost, Progress = progress,
         Finished = finished and 1 or 0, Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
-    }, detail
+    }, table.concat(tip, "[NEWLINE]")
 end
 
 local rushButton
 
 local function CommandState(unit, charges)
     local params, detail = RushState(unit, charges)
-    local tip = Locale.Lookup("LOC_HSA_UI_RUSH") .. "[NEWLINE]" ..
-        Locale.Lookup("LOC_HSA_UI_CHARGES", charges) .. "[NEWLINE]" .. detail
-    return params, tip
+    return params, Locale.Lookup("LOC_HSA_UI_RUSH") .. "[NEWLINE]" .. detail
 end
 
 -- Add the charge row to the same list the stock panel uses for range and movement.

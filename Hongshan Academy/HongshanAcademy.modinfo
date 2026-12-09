@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="77">
+<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="81">
 	<Properties>
 		<Name>宏山科学院 · 祀 (Hongshan Academy - Si)</Name>
-		<Teaser>以祀为领袖，带领宏山科学院探索自然奇观，建造世界奇观。</Teaser>
+		<Teaser />
 		<Authors>Hongshan Academy mod</Authors>
 		<AffectsSavedGames>1</AffectsSavedGames>
 		<CompatibleVersions>1.2,2.0</CompatibleVersions>
 	</Properties>
-	<References><Mod id="521b8777-0977-4859-a5ee-3e411a732e5c" title="Harmony in Diversity" /></References>
+	<References>
+		<Mod id="521b8777-0977-4859-a5ee-3e411a732e5c" title="Harmony in Diversity" />
+		<Mod id="5aceed03-8639-4a81-8cbf-03f54d543502" title="Quick Deals" />
+	</References>
 	<ActionCriteria>
 		<Criteria id="HSA_GatheringStorm">
 			<RuleSetInUse>RULESET_EXPANSION_2</RuleSetInUse>
@@ -203,10 +206,6 @@
 		<UpdateDatabase id="HSA_LeaderWonderProd" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>222</LoadOrder></Properties>
 			<File>Data/Hongshan_Leader_WonderProduction.sql</File>
-		</UpdateDatabase>
-		<UpdateDatabase id="HSA_LeaderDistrictProd" criteria="HSA_GatheringStorm">
-			<Properties><LoadOrder>2000000037</LoadOrder></Properties>
-			<File>Data/Hongshan_Leader_DistrictProduction.sql</File>
 		</UpdateDatabase>
 		<UpdateDatabase id="HSA_LeaderWonderYields" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000024</LoadOrder></Properties>
@@ -426,6 +425,12 @@
 			<File>UI/Hongshan_UnitPanel.lua</File>
 			<File>UI/HSASelectedUnit.lua</File>
 		</ImportFiles>
+		<ImportFiles id="HSA_MapHooks" criteria="HSA_GatheringStorm">
+			<Properties>
+				<LoadOrder>25000</LoadOrder>
+			</Properties>
+			<File>Maps/Utility/MapEnums.lua</File>
+		</ImportFiles>
 		<ReplaceUIScript id="HSA_MaintenanceTopPanel" criteria="HSA_GatheringStorm">
 			<Properties><LoadOrder>2000000000</LoadOrder><LuaContext>TopPanel</LuaContext><LuaReplace>UI/HSAMaintenanceTopPanel.lua</LuaReplace></Properties>
 		</ReplaceUIScript>
@@ -540,7 +545,6 @@
 		<File>Data/Hongshan_Leader_NWEffects.sql</File>
 		<File>Data/Hongshan_Leader_NWAdjacent.sql</File>
 		<File>Data/Hongshan_Leader_WonderProduction.sql</File>
-		<File>Data/Hongshan_Leader_DistrictProduction.sql</File>
 		<File>Data/Hongshan_Leader_WonderYields.sql</File>
 		<File>Data/Hongshan_Leader_WonderReqs.sql</File>
 		<File>Data/Hongshan_Leader_WonderTwice_HousingAmenity.sql</File>
@@ -570,6 +574,7 @@
 		<File>Scripts/Hongshan_NaturalWonderPromotions.lua</File>
 		<File>UI/Hongshan_MoliangPanel.xml</File>
 		<File>UI/HSAWonderStart.lua</File>
+		<File>Maps/Utility/MapEnums.lua</File>
 		<File>UI/HSAMoliangMaintenance.lua</File>
 		<File>UI/HSAMaintenanceTopPanel.lua</File>
 		<File>UI/Hongshan_MoliangPanel.lua</File>

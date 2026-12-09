@@ -425,31 +425,6 @@ local function DBChecks()
 		"问题: " .. table.concat(bad, ",") .. " 缺本体建筑: " .. table.concat(coreMissing, ","))
 	if #missing2 > #coreMissing then warn("壤流不息 有符合条件但未计入的建筑（多为后加载的 mod 新增）", table.concat(missing2, ",")) end
 
-	-- 专业区域 -80%（本体/GS 专业区域及其特色替代缺一即失败；其余只警告）
-	local BASE_SPEC = SetOf({ "DISTRICT_CAMPUS", "DISTRICT_THEATER", "DISTRICT_HOLY_SITE", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_HARBOR",
-		"DISTRICT_ENCAMPMENT", "DISTRICT_INDUSTRIAL_ZONE", "DISTRICT_ENTERTAINMENT_COMPLEX", "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
-		"DISTRICT_AERODROME", "DISTRICT_GOVERNMENT", "DISTRICT_DIPLOMATIC_QUARTER" })
-	for r in GameInfo.DistrictReplaces() do if BASE_SPEC[r.ReplacesDistrictType] then BASE_SPEC[r.CivUniqueDistrictType] = true end end
-	local spec, dpBad, dpMissing, dpCore = {}, {}, {}, {}
-	for dd in GameInfo.Districts() do
-		if (dd.RequiresPopulation == true or dd.RequiresPopulation == 1) and dd.DistrictType ~= "DISTRICT_HONGSHAN_YUANYUAN" then spec[dd.DistrictType] = true end
-	end
-	for dt in pairs(spec) do
-		local m = "HSA_SI_DISTRICT_PRODUCTION_" .. dt
-		if mods[m] == nil then
-			dpMissing[#dpMissing + 1] = dt
-			if BASE_SPEC[dt] then dpCore[#dpCore + 1] = dt end
-		elseif traitOf[m] ~= "TRAIT_LEADER_HONGSHAN_SI" or tostring(ArgValue(m, "Amount")) ~= "-80" or ArgValue(m, "DistrictType") ~= dt then
-			dpBad[#dpBad + 1] = dt
-		end
-	end
-	for _, dt in ipairs({ "DISTRICT_HONGSHAN_YUANYUAN", "DISTRICT_NEIGHBORHOOD" }) do
-		if mods["HSA_SI_DISTRICT_PRODUCTION_" .. dt] then dpBad[#dpBad + 1] = dt .. "(不应受影响)" end
-	end
-	check("专业区域 -80%：本体/GS 专业区域全部覆盖且数值正确", #dpBad == 0 and #dpCore == 0 and next(spec) ~= nil,
-		"问题: " .. table.concat(dpBad, ",") .. " 缺: " .. table.concat(dpCore, ","))
-	if #dpMissing > #dpCore then warn("专业区域 -80% 未覆盖的区域（多为后加载的 mod 新增）", table.concat(dpMissing, ",")) end
-
 	-- 修饰符完整性
 	local dyn, rs, reqs = {}, {}, {}
 	for r in GameInfo.DynamicModifiers() do dyn[r.ModifierType] = true end

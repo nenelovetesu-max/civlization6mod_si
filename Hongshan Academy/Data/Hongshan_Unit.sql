@@ -2,7 +2,7 @@
 -- Unique unit: 墨魉 (UNIT_HONGSHAN_MOLIANG), a standalone Ancient-era melee unit (replaces
 -- nothing) made from the Warrior's row, unlocked by Masonry:
 --   melee strength 25, and like the Persian Immortal also a ranged attack: ranged strength 15,
---   range 1 (点睛 adds +1 range, Hongshan_Unit_Promotions.sql);
+--   range 2 (逍遥 adds +1 range, Hongshan_Unit_Promotions.sql);
 --   cost 160, +60 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
 --   Builder's); gold (and, where the game allows it, faith) prices follow the production
 --   cost the same way as for every other unit;
@@ -54,7 +54,7 @@ UPDATE HSA_TmpUnits SET
 	BaseMoves   = BaseMoves + 1,
 	Combat      = 25,
 	RangedCombat = 15,
-	Range       = 1,
+	Range       = 2,
 	Maintenance = 5;
 INSERT INTO Units SELECT * FROM HSA_TmpUnits;
 DROP TABLE HSA_TmpUnits;
