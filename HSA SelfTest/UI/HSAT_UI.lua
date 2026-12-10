@@ -4,7 +4,7 @@
 --   收益排版      调 mod 自己的奇观/缘缘庄提示函数，查格式，并按公式核对奇观每项总量
 --   单位属性      A/B 的最大移动力、射程
 --   奇观进度抵扣  抵扣已计入建造进度（必要条件）
---   墨魉造价      用金币实买一个：造价应 +60×速度；脚本创建（与赠送同法）的不涨价
+--   墨魉造价      用金币实买一个：造价应 +每个加价（数据库 CostProgressionParam1）×速度；脚本创建（与赠送同法）的不涨价
 --   攻击机制      刷蛮族长枪兵当靶子，真实发起远程/近战攻击并量移动力
 --   点睛重生      第 N 回合刷点睛墨魉，第 N+1 回合在它旁边刷强敌、近战送死，核对原地重生（跨两回合）
 --   加速与施工中落款、已完工落款  走与单位面板完全相同的 EXECUTE_SCRIPT 请求
@@ -362,6 +362,52 @@ local function UnitStats()
 	check("A(逍遥) 射程 = " .. r0 .. "+1", ar == r0 + 1, ar)
 	check("B(起笔+1，涤尘光环+" .. nearA .. ") 最大移动力 = " .. base .. "+" .. (1 + nearA), bm == base + 1 + nearA, bm)
 	check("B 射程 = " .. r0, br == r0, br)
+	-- modinfo 82：转移到另一座城市、进入山脉、写意视野。只查询不移动，不打乱后面的攻击用例。
+	local pid = Game.GetLocalPlayer()
+	local tele = GameInfo.UnitOperations["UNITOPERATION_TELEPORT_TO_CITY"]
+	if tele then
+		local visible = S(function() return UnitManager.CanStartOperation(A, tele.Hash, nil, true) end, false)
+		check("A 单位面板有「转移到另一座城市」", visible == true, tostring(visible))
+	else
+		skip("转移到另一座城市", "数据库里没有 UNITOPERATION_TELEPORT_TO_CITY")
+	end
+	local pvis = PlayersVisibility and PlayersVisibility[pid]
+	local mountain, md
+	for i = 0, Map.GetPlotCount() - 1 do
+		local p = Map.GetPlotByIndex(i)
+		if p and p:IsMountain() and not p:IsNaturalWonder() and (p:GetOwner() == -1 or p:GetOwner() == pid)
+			and (not pvis or S(function() return pvis:IsRevealed(p:GetX(), p:GetY()) end, true)) then
+			local d = Map.GetPlotDistance(A:GetX(), A:GetY(), p:GetX(), p:GetY())
+			if d <= 8 and (md == nil or d < md) then mountain, md = p, d end
+		end
+	end
+	if mountain then
+		local params = {}
+		params[UnitOperationTypes.PARAM_X] = mountain:GetX()
+		params[UnitOperationTypes.PARAM_Y] = mountain:GetY()
+		local can = S(function() return UnitManager.CanStartOperation(A, UnitOperationTypes.MOVE_TO, nil, params) end, false)
+		local path = S(function() return UnitManager.GetMoveToPath(A, mountain:GetIndex()) end)
+		-- CanStartOperation 对走不到的格子也会返回 true（2026-12-09 实机：路径 0 格、界面红圈），必须有实际路径
+		local steps = type(path) == "table" and #path or 0
+		check("A 能走到山脉 (" .. mountain:GetX() .. "," .. mountain:GetY() .. "，相距 " .. md .. ")：有实际移动路径", can == true and steps > 0,
+			"CanStartOperation=" .. tostring(can) .. "，路径格数=" .. tostring(type(path) == "table" and #path or path))
+	else
+		skip("墨魉进入山脉", "A 附近 8 格内没有已发现、无主或己方的山脉")
+	end
+	local sight = Num(ML.BaseSightRange) + 2
+	if pvis then
+		local hidden = {}
+		for i = 0, Map.GetPlotCount() - 1 do
+			local p = Map.GetPlotByIndex(i)
+			if p and Map.GetPlotDistance(B:GetX(), B:GetY(), p:GetX(), p:GetY()) <= sight
+				and not S(function() return pvis:IsVisible(p:GetX(), p:GetY()) end, false) then
+				hidden[#hidden + 1] = p:GetX() .. "," .. p:GetY()
+			end
+		end
+		check("B(写意) 视野 " .. sight .. " 格内全部可见（视线穿过山脉、树林等）", #hidden == 0, "看不到 " .. #hidden .. " 格: " .. table.concat(hidden, " ", 1, math.min(#hidden, 12)))
+	else
+		skip("写意视野", "读不到 PlayersVisibility")
+	end
 end
 
 -- 4. 奇观进度抵扣 ------------------------------------------------------------
@@ -422,7 +468,7 @@ local function CheckPendingPurchaseCost(turn)
 	end
 	pendingPurchaseCost = nil
 	local dn = (Num(BP("HSAT_TRAIN_EVENTS")) == 1) and math.max(1, Num(BP("HSAT_TRAINED_N")) - p.n0) or 1
-	local wantDelta = dn * 60 * SPEED
+	local wantDelta = dn * Num(ML.CostProgressionParam1) * SPEED
 	check("用金币买 " .. dn .. " 个墨魉后，下一个造价 +" .. wantDelta .. "（跨回合刷新）",
 		c1 ~= nil and p.c0 ~= nil and math.abs((c1 - p.c0) - wantDelta) <= 1,
 		tostring(p.c0) .. " -> " .. tostring(c1))
@@ -433,12 +479,12 @@ local function CostCheck()
 	if c == nil then skip("墨魉造价公式", "读不到造价"); return end
 	if Num(BP("HSAT_TRAIN_EVENTS")) ~= 1 then skip("墨魉造价公式", "游戏端没有训练/购买事件可记账"); return end
 	local n = Num(BP("HSAT_TRAINED_N"))
-	local want = (200 + 60 * n) * SPEED
+	local want = (Num(ML.Cost) + Num(ML.CostProgressionParam1) * n) * SPEED
 	if pendingPurchaseCost ~= nil and math.abs(c - want) > 1 then
 		skip("墨魉造价公式", "等待购买后的 UI 造价缓存刷新（当前 " .. tostring(c) .. "）")
 		return
 	end
-	check("墨魉造价 = (200 + 60x" .. n .. "（训练/购买数）) x " .. SPEED .. " = " .. want, math.abs(c - want) <= 1, c)
+	check("墨魉造价 = (" .. Num(ML.Cost) .. " + " .. Num(ML.CostProgressionParam1) .. "x" .. n .. "（训练/购买数）) x " .. SPEED .. " = " .. want, math.abs(c - want) <= 1, c)
 end
 local function PurchaseSteps()
 	local ctx, steps = {}, {}
@@ -487,7 +533,8 @@ local function PurchaseSteps()
 			pendingPurchaseCost = { c0 = ctx.c0, n0 = ctx.n0, buyTurn = Game.GetCurrentGameTurn() }
 			log("INFO 购买后当回合 GetUnitCost 仍缓存为 " .. tostring(c1) .. "，延后至下回合初复核成对造价")
 		else
-			check("用金币买 1 个墨魉后，下一个造价 +60x速度", c1 ~= nil and ctx.c0 ~= nil and math.abs((c1 - ctx.c0) - 60 * SPEED) <= 1, tostring(ctx.c0) .. " -> " .. tostring(c1))
+			local per = Num(ML.CostProgressionParam1) * SPEED
+			check("用金币买 1 个墨魉后，下一个造价 +" .. per, c1 ~= nil and ctx.c0 ~= nil and math.abs((c1 - ctx.c0) - per) <= 1, tostring(ctx.c0) .. " -> " .. tostring(c1))
 		end
 		local u = MyUnit(ctx.newID)
 		local free = u and u:GetProperty("HSA_FREE")
