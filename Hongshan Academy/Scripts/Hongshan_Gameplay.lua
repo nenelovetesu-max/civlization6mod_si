@@ -28,8 +28,8 @@
 --                HSA_CHARGES); 写意 makes a new 墨魉 in the capital; hidden inherent
 --                era growth (+2 per era after Ancient), 点睛 era strength (+1 per era) and death
 --                respawn, 写意's view (abilities); Qin-style wonder speed-up (7.5% per charge) and 落款
---                (15% per charge, independent overflow rewards), on the wonder's tile or, for a
---                wonder on a Mountain, next to it (WonderSitePlot, modinfo 83): the
+--                (15% per charge, independent overflow rewards), on the wonder's tile or next to
+--                it (WonderSitePlot; Mountains since modinfo 83, every wonder since 87): the
 --                unit-panel buttons in UI/Hongshan_UnitPanel.lua send HSA_MoliangRush /
 --                HSA_MoliangSignoff; AI players spend up to 4 charges per unit at turn
 --                start (AIRush) but keep 2 per unit for 落款. A corps / army keeps the
@@ -1576,16 +1576,17 @@ function OnWonderOrderChanged(playerID, cityID)
     end
 end
 
--- The wonder tile a 墨魉 works on with 加速 / 落款: the tile it stands on or, from modinfo 83, an
--- adjacent Mountain tile, since no land unit can enter a Mountain. Nil for any other tile.
--- (UI/HSAWonderYields.lua WonderSites lists the same tiles for the unit panel.)
+-- The wonder tile a 墨魉 works on with 加速 / 落款: the tile it stands on or any of the six tiles
+-- around it. Modinfo 83 allowed an adjacent Mountain (no land unit can enter one); from modinfo 87
+-- every adjacent tile counts, and the unit panel lets the player pick when several wonders are in
+-- reach. Nil for any other tile. (UI/HSAWonderYields.lua WonderSites lists the same tiles.)
 function WonderSitePlot(unit, plotID)
     if type(plotID) ~= "number" then return nil end
     local site = Map.GetPlotByIndex(plotID)
     if not site then return nil end
     local x, y = unit:GetX(), unit:GetY()
     if site:GetX() == x and site:GetY() == y then return site end
-    if site:IsMountain() and Map.GetPlotDistance(x, y, site:GetX(), site:GetY()) == 1 then return site end
+    if Map.GetPlotDistance(x, y, site:GetX(), site:GetY()) == 1 then return site end
     return nil
 end
 
@@ -1822,7 +1823,7 @@ function OnSignoffRequest(playerID, params)
         return Reject("charges " .. charges .. ", the panel had " .. tostring(params.Charges))
     end
     local plot = SafeCall(function() return WonderSitePlot(unit, params.PlotID) end)
-    if not plot or plot:GetOwner() ~= playerID then return Reject("the unit is not on that tile, nor next to it on a Mountain") end
+    if not plot or plot:GetOwner() ~= playerID then return Reject("the unit is neither on that tile nor next to it") end
     local city = SafeCall(function() return Cities.GetPlotPurchaseCity(plot) end)
     if not city or city:GetOwner() ~= playerID or city:GetID() ~= params.CityID then return Reject("not the tile's city") end
     local revision = NumericProperty(city, "HSA_RUSH_REVISION")
@@ -2993,7 +2994,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix69 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix70 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3001,4 +3002,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix69" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix70" end

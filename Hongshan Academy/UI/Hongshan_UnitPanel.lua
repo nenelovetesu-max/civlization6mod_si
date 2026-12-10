@@ -62,10 +62,13 @@ local function SelectedMoliang()
     end
 end
 
--- The unit's own tile first, then (modinfo 83) any adjacent Mountain: PlotID is the wonder's tile.
-local function RushState(unit, charges)
-    if charges <= 0 then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") end
-    if not Players[unit:GetOwner()]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
+-- 加速 and 落款 reach every wonder on the unit's tile or the six tiles around it
+-- (HSAWonderYields.WonderSites; modinfo 83 added adjacent Mountains, modinfo 87 every adjacent
+-- tile). Both build a list of targets, each with the tile (PlotID), the wonder's name and the
+-- request (Params). One target is served straight from the button; with several the button asks
+-- for a tile on the map (see 选格 below).
+local function RushTargets(unit, charges)
+    local targets = {}
     for _, plot in ipairs(HSAWonderYields.WonderSites(unit)) do
         local city = Cities.GetPlotPurchaseCity(plot)
         if city and plot:GetOwner() == unit:GetOwner() and city:GetOwner() == unit:GetOwner() then
@@ -76,20 +79,39 @@ local function RushState(unit, charges)
                 if site == plot:GetIndex() or (site == nil and HSAWonderYields.WonderAt(plot, city) == row.Index) then
                     local cost, progress = queue:GetBuildingCost(row.Index), queue:GetBuildingProgress(row.Index)
                     if cost > progress and progress >= 0 then
-                        local params = {
-                            OnStart = "HSA_MoliangRush", UnitID = unit:GetID(), Charges = charges,
-                            Turn = Game.GetCurrentGameTurn(), CityID = city:GetID(), PlotID = plot:GetIndex(),
-                            WonderID = row.Index, Cost = cost, Progress = progress,
-                            Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
+                        targets[#targets + 1] = {
+                            PlotID = plot:GetIndex(), Name = Locale.Lookup(row.Name),
+                            Amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress),
+                            Params = {
+                                OnStart = "HSA_MoliangRush", UnitID = unit:GetID(), Charges = charges,
+                                Turn = Game.GetCurrentGameTurn(), CityID = city:GetID(), PlotID = plot:GetIndex(),
+                                WonderID = row.Index, Cost = cost, Progress = progress,
+                                Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
+                            },
                         }
-                        local amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress)
-                        return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount, charges)
                     end
                 end
             end
         end
     end
-    return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NOT_HERE_TT")
+    return targets
+end
+
+-- The wonders the unit can hurry now (nil when there are none) and the button's tooltip.
+local function RushState(unit, charges)
+    if charges <= 0 then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") end
+    if not Players[unit:GetOwner()]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
+    local targets = RushTargets(unit, charges)
+    if #targets == 0 then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NOT_HERE_TT") end
+    if #targets == 1 then
+        return targets, Locale.Lookup("LOC_HSA_UI_RUSH_TT", targets[1].Name, targets[1].Amount, charges)
+    end
+    local tip = { Locale.Lookup("LOC_HSA_UI_PICK_TT", #targets) }
+    for _, target in ipairs(targets) do
+        tip[#tip + 1] = Locale.Lookup("LOC_HSA_UI_PICK_RUSH_LINE", target.Name, target.Amount)
+    end
+    tip[#tip + 1] = Locale.Lookup("LOC_HSA_UI_PICK_RUSH_COST", charges)
+    return targets, table.concat(tip, "[NEWLINE]")
 end
 
 local wonderCommand = GameInfo.UnitCommands["UNITCOMMAND_WONDER_PRODUCTION"]
@@ -116,9 +138,11 @@ local function WonderCost(queue, row)
     if base > 0 then return base end
     return nil
 end
--- The wonder a 墨魉 can sign off on: on its own tile first, then (modinfo 83) on an adjacent
--- Mountain. Returns the wonder's tile, its city and build queue, the wonder row and whether it stands.
-local function SignoffSite(unit, owner)
+-- The wonders a 墨魉 can sign off on, finished or under construction, in the same reach as 加速
+-- (its own tile first). Each entry has the wonder's tile, its city and build queue, the wonder
+-- row and whether it stands.
+local function SignoffSites(unit, owner)
+    local sites = {}
     for _, plot in ipairs(HSAWonderYields.WonderSites(unit)) do
         local city = Cities.GetPlotPurchaseCity(plot)
         if city and plot:GetOwner() == owner and city:GetOwner() == owner then
@@ -132,29 +156,23 @@ local function SignoffSite(unit, owner)
             if row and (row.IsWonder == true or row.IsWonder == 1) then
                 local site = not finished and ConstructionSite(queue, row) or nil
                 if finished or site == plot:GetIndex() or (site == nil and here == row.Index) then
-                    return plot, city, queue, row, finished
+                    sites[#sites + 1] = { plot = plot, city = city, queue = queue, row = row, finished = finished }
                 end
             end
         end
     end
+    return sites
 end
-local function SignoffState(unit)
-    local charges = unit:GetProperty("HSA_CHARGES") or 0
-    local owner = unit:GetOwner()
-    if not Players[owner]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
-    local plot, city, queue, row, finished = SignoffSite(unit, owner)
-    if not plot then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
-    local title = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. " · " .. Locale.Lookup(row.Name)
-    if charges <= 0 then
-        return nil, title .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT")
-    end
-    local cost = WonderCost(queue, row)
-    if not cost then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
+
+-- What signing off on one site would do with all the unit's charges, or nil without a cost.
+local function SignoffPreview(site, charges)
+    local cost = WonderCost(site.queue, site.row)
+    if not cost then return nil end
     local per = cost * SIGNOFF_PCT / 100
-    local progress = finished and 0 or queue:GetBuildingProgress(row.Index)
+    local progress = site.finished and 0 or site.queue:GetBuildingProgress(site.row.Index)
     local spent, overflow, applied, excess = 0, charges, 0, 0
     local remaining = cost - progress
-    if not finished and remaining > 0 then
+    if not site.finished and remaining > 0 then
         local needed = math.max(1, math.ceil((remaining - 0.5) / per - 1e-9))
         spent = math.min(charges, needed)
         local amount = math.floor(per * spent + 0.5)
@@ -162,21 +180,61 @@ local function SignoffState(unit)
         excess = math.max(0, amount - remaining)
         overflow = amount >= remaining and (charges - spent) or 0
     end
-    local tip = {
-        title,
-        Locale.Lookup("LOC_HSA_SIGNOFF_CHARGE_PREVIEW", spent, overflow),
-        Locale.Lookup("LOC_HSA_SIGNOFF_BUILD", applied),
-    }
-    if overflow > 0 then
-        table.insert(tip, Locale.Lookup(finished and "LOC_HSA_FINISHED_ODDS" or "LOC_HSA_SIGNOFF_PREVIEW_ODDS"))
-    end
     local refund = overflow > 0 and (excess + math.floor(cost * overflow * SIGNOFF_REFUND_PCT / 100 + 0.5)) or 0
-    table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PREVIEW_REFUND", refund))
-    return {
-        OnStart = "HSA_MoliangSignoff", UnitID = unit:GetID(), Charges = charges, Turn = Game.GetCurrentGameTurn(),
-        CityID = city:GetID(), PlotID = plot:GetIndex(), WonderID = row.Index, Cost = cost, Progress = progress,
-        Finished = finished and 1 or 0, Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
-    }, table.concat(tip, "[NEWLINE]")
+    return { cost = cost, progress = progress, spent = spent, overflow = overflow, applied = applied, refund = refund }
+end
+
+-- The wonders the unit can sign off on now (nil when there are none) and the button's tooltip.
+local function SignoffState(unit)
+    local charges = unit:GetProperty("HSA_CHARGES") or 0
+    local owner = unit:GetOwner()
+    if not Players[owner]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
+    local sites = SignoffSites(unit, owner)
+    if #sites == 0 then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
+    if charges <= 0 then
+        local title = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. " · " .. Locale.Lookup(sites[1].row.Name)
+        return nil, title .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT")
+    end
+    local targets = {}
+    for _, site in ipairs(sites) do
+        local preview = SignoffPreview(site, charges)
+        if preview then
+            targets[#targets + 1] = {
+                PlotID = site.plot:GetIndex(), Name = Locale.Lookup(site.row.Name),
+                Finished = site.finished, Preview = preview,
+                Params = {
+                    OnStart = "HSA_MoliangSignoff", UnitID = unit:GetID(), Charges = charges,
+                    Turn = Game.GetCurrentGameTurn(), CityID = site.city:GetID(), PlotID = site.plot:GetIndex(),
+                    WonderID = site.row.Index, Cost = preview.cost, Progress = preview.progress,
+                    Finished = site.finished and 1 or 0, Revision = site.city:GetProperty("HSA_RUSH_REVISION") or 0
+                },
+            }
+        end
+    end
+    if #targets == 0 then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
+    if #targets == 1 then
+        local target, p = targets[1], targets[1].Preview
+        local tip = {
+            Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. " · " .. target.Name,
+            Locale.Lookup("LOC_HSA_SIGNOFF_CHARGE_PREVIEW", p.spent, p.overflow),
+            Locale.Lookup("LOC_HSA_SIGNOFF_BUILD", p.applied),
+        }
+        if p.overflow > 0 then
+            table.insert(tip, Locale.Lookup(target.Finished and "LOC_HSA_FINISHED_ODDS" or "LOC_HSA_SIGNOFF_PREVIEW_ODDS"))
+        end
+        table.insert(tip, Locale.Lookup("LOC_HSA_SIGNOFF_PREVIEW_REFUND", p.refund))
+        return targets, table.concat(tip, "[NEWLINE]")
+    end
+    local tip = { Locale.Lookup("LOC_HSA_SIGNOFF_NAME"), Locale.Lookup("LOC_HSA_UI_PICK_TT", #targets) }
+    for _, target in ipairs(targets) do
+        local p = target.Preview
+        if target.Finished then
+            tip[#tip + 1] = Locale.Lookup("LOC_HSA_UI_PICK_SIGNOFF_DONE_LINE", target.Name, p.overflow, p.refund)
+        else
+            tip[#tip + 1] = Locale.Lookup("LOC_HSA_UI_PICK_SIGNOFF_LINE", target.Name, p.applied, p.spent, p.overflow, p.refund)
+        end
+    end
+    return targets, table.concat(tip, "[NEWLINE]")
 end
 
 local rushButton
@@ -307,6 +365,168 @@ local function RestoreImprovementPreviews(unit, actions)
     end
 end
 
+-- 选格 (modinfo 87): with several wonders in reach, 加速 / 落款 asks for a tile on the map, as the
+-- Military Engineer's tunnel does (WorldInput_Expansion2.lua): the target tiles get the same
+-- green placement marker and the cursor turns into the targeting cursor. Contexts declared after
+-- WorldInput in InGame.xml see mouse input first, and a handler that returns true keeps it from
+-- the map (MinimapPanel.lua takes its own clicks that way), so a left click on a marked tile is
+-- taken here; any other click goes on to the map as usual. Right click, Esc, another selection,
+-- another interface mode or the end of the turn leaves the pick. The request for the clicked
+-- tile is rebuilt from the live state, never from the snapshot taken when the pick opened.
+local PICK_OVERLAY = "PlacementValidOverlay"
+local pick -- { kind = "rush" | "signoff", owner, unitID, plots = { [plotID] = true }, pressed }
+
+local function PickTargets(unit, kind)
+    if kind == "rush" then return RushState(unit, unit:GetProperty("HSA_CHARGES") or 0) end
+    return SignoffState(unit)
+end
+
+local function PickOverlay()
+    local ok, overlay = pcall(UILens.GetOverlay, PICK_OVERLAY)
+    if ok then return overlay end
+end
+
+local function ShowPickPlots(targets)
+    local plots, list = {}, {}
+    for _, target in ipairs(targets) do
+        plots[target.PlotID] = true
+        list[#list + 1] = target.PlotID
+    end
+    pick.plots = plots
+    -- the panel refreshes on many events; redraw the markers only when the tiles change
+    local key = table.concat(list, ",")
+    if pick.key == key then return end
+    pick.key = key
+    local overlay = PickOverlay()
+    if overlay then
+        pcall(function()
+            overlay:ClearAll()
+            overlay:CreateSprites(list, "Placement_Valid", 0)
+        end)
+    end
+end
+
+local function EndPick()
+    if not pick then return end
+    pick = nil
+    local overlay = PickOverlay()
+    -- the tunnel mode owns the overlay while it is active
+    if overlay and UI.GetInterfaceMode() ~= InterfaceModeTypes.BUILD_IMPROVEMENT_ADJACENT then
+        pcall(function() overlay:ClearAll() end)
+    end
+    pcall(function() UIManager:SetUICursor(CursorTypes.NORMAL) end)
+end
+
+-- The pick's unit, while it is still the selected 墨魉.
+local function PickUnit()
+    local unit = pick and SelectedMoliang()
+    if unit and unit:GetID() == pick.unitID and unit:GetOwner() == pick.owner then return unit end
+end
+
+-- The action buttons: a single target is served at once; several open the pick, and a second
+-- click on the same button closes it.
+local function ActivateTarget(unit, kind)
+    if pick and pick.kind == kind and pick.unitID == unit:GetID() then
+        EndPick()
+        return
+    end
+    EndPick()
+    local targets = PickTargets(unit, kind)
+    if not targets or #targets == 0 then return end
+    if #targets == 1 then
+        UI.RequestPlayerOperation(unit:GetOwner(), PlayerOperations.EXECUTE_SCRIPT, targets[1].Params)
+        return
+    end
+    if UI.GetInterfaceMode() ~= InterfaceModeTypes.SELECTION then
+        UI.SetInterfaceMode(InterfaceModeTypes.SELECTION)
+    end
+    pick = { kind = kind, owner = unit:GetOwner(), unitID = unit:GetID() }
+    ShowPickPlots(targets)
+    pcall(function() UIManager:SetUICursor(CursorTypes.RANGE_ATTACK) end)
+end
+
+-- Keep the marked tiles in step with the live targets while the pick is open.
+local function RefreshPick()
+    if not pick then return end
+    local unit = PickUnit()
+    local targets = unit and PickTargets(unit, pick.kind)
+    if targets and #targets > 0 then ShowPickPlots(targets) else EndPick() end
+end
+
+-- True when the pick takes the input. A press on a marked tile is kept from the map until the
+-- button is released (the map would start dragging otherwise); a release on a live target sends
+-- its request, a release elsewhere keeps the pick open.
+local function PickInput(input)
+    local msg = input:GetMessageType()
+    if msg == MouseEvents.LButtonDown then
+        pick.pressed = pick.plots[UI.GetCursorPlotID()] == true
+        return pick.pressed
+    elseif msg == MouseEvents.MouseMove then
+        if pick.pressed and not input:IsLButtonDown() then pick.pressed = false end
+        return pick.pressed == true
+    elseif msg == MouseEvents.LButtonUp then
+        if not pick.pressed then return false end
+        pick.pressed = false
+        local plotID = UI.GetCursorPlotID()
+        local unit = PickUnit()
+        local targets = unit and PickTargets(unit, pick.kind)
+        for _, target in ipairs(targets or {}) do
+            if target.PlotID == plotID then
+                local owner = pick.owner
+                EndPick()
+                UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, target.Params)
+                return true
+            end
+        end
+        if targets and #targets > 0 then ShowPickPlots(targets) else EndPick() end
+        return true
+    elseif msg == MouseEvents.RButtonDown then
+        return true
+    elseif msg == MouseEvents.RButtonUp then
+        EndPick()
+        return true
+    elseif msg == KeyEvents.KeyUp and input:GetKey() == Keys.VK_ESCAPE then
+        EndPick()
+        return true
+    end
+    return false
+end
+
+-- The stock panel registered its handler while it loaded; take the global name as well, in case
+-- anything registers OnInputHandler again later.
+local baseInputHandler = OnInputHandler
+function OnInputHandler(input)
+    if pick then
+        local ok, taken = pcall(PickInput, input)
+        if not ok then
+            print("Hongshan wonder pick: " .. tostring(taken))
+            EndPick()
+        elseif taken then
+            return true
+        end
+    end
+    if baseInputHandler then return baseInputHandler(input) end
+    return false
+end
+ContextPtr:SetInputHandler(OnInputHandler, true)
+
+if Events.UnitSelectionChanged then
+    Events.UnitSelectionChanged.Add(function() if pick and not PickUnit() then EndPick() end end)
+end
+if Events.InterfaceModeChanged then
+    Events.InterfaceModeChanged.Add(function(_, newMode)
+        if pick and newMode ~= InterfaceModeTypes.SELECTION then EndPick() end
+    end)
+end
+for _, name in ipairs({ "UnitMoveComplete", "UnitRemovedFromMap" }) do
+    if Events[name] then
+        Events[name].Add(function(playerID, unitID)
+            if pick and playerID == pick.owner and unitID == pick.unitID then EndPick() end
+        end)
+    end
+end
+if Events.LocalPlayerTurnEnd then Events.LocalPlayerTurnEnd.Add(EndPick) end
+
 local baseActions = GetUnitActionsTable
 function GetUnitActionsTable(unit)
     local actions = baseActions(unit)
@@ -317,18 +537,17 @@ function GetUnitActionsTable(unit)
        or unit:GetOwner() ~= Game.GetLocalPlayer() then return actions end
     local charges = unit:GetProperty("HSA_CHARGES") or 0
     RangedAction(unit, actions)
-    local params, tip = CommandState(unit, charges)
+    local targets, tip = CommandState(unit, charges)
     local owner, id = unit:GetOwner(), unit:GetID()
     local function click()
         local selected = SelectedMoliang()
         if not selected or selected:GetOwner() ~= owner or selected:GetID() ~= id then return end
-        local live = RushState(selected, selected:GetProperty("HSA_CHARGES") or 0)
-        if live then UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, live) end
+        ActivateTarget(selected, "rush")
     end
     -- Use the same category and icon as Qin's builder, with the Moliang's own
     -- validated action. Never hand a military unit to the builder charge command.
     if wonderCommand then
-        AddActionToTable(actions, wonderCommand, params == nil, tip, wonderCommand.Hash, click)
+        AddActionToTable(actions, wonderCommand, targets == nil, tip, wonderCommand.Hash, click)
         local category = actions[wonderCommand.CategoryInUI] or actions.SPECIFIC
         category[#category].HongshanRush = true
     end
@@ -336,8 +555,7 @@ function GetUnitActionsTable(unit)
     local function retire()
         local selected = SelectedMoliang()
         if not selected or selected:GetOwner() ~= owner or selected:GetID() ~= id then return end
-        local live = SignoffState(selected)
-        if live then UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, live) end
+        ActivateTarget(selected, "signoff")
     end
     AddActionToTable(actions, signoffCommand, signoff == nil, detail, signoffTag, retire)
     local category = actions[signoffCommand.CategoryInUI] or actions.SPECIFIC
@@ -364,6 +582,7 @@ end
 
 local function RefreshRush()
     local unit = SelectedMoliang()
+    RefreshPick()
 
     if unit and signoffButton then
         local params, detail = SignoffState(unit)

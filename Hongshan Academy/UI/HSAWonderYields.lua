@@ -733,15 +733,15 @@ HSAWonderYields = {
     PlacementDistrict = PlacementDistrict,
     PlacementWonder = PlacementWonder,
     PlotSupplement = PlotSupplement,
-    -- The tiles a 墨魉 can serve with 加速 / 落款: its own tile first, then (modinfo 83) every
-    -- adjacent Mountain. No land unit can enter a Mountain (the engine keeps them impassable), so
-    -- a wonder on one is served from next to it. Same rule as WonderSitePlot in the gameplay script.
+    -- The tiles a 墨魉 can serve with 加速 / 落款: its own tile first, then the six tiles around
+    -- it. Modinfo 83 added adjacent Mountains (no land unit can enter one); from modinfo 87 every
+    -- adjacent tile counts. Same rule as WonderSitePlot in the gameplay script.
     WonderSites = function(unit)
         local x, y = unit:GetX(), unit:GetY()
         local list = { Map.GetPlot(x, y) }
         for dir = 0, 5 do
             local adj = Map.GetAdjacentPlot(x, y, dir)
-            if adj and adj:IsMountain() then list[#list + 1] = adj end
+            if adj then list[#list + 1] = adj end
         end
         return list
     end,

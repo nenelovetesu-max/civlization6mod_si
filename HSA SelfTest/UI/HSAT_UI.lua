@@ -372,21 +372,20 @@ local function UnitStats()
 		skip("转移到另一座城市", "数据库里没有 UNITOPERATION_TELEPORT_TO_CITY")
 	end
 	local pvis = PlayersVisibility and PlayersVisibility[pid]
-	-- 2026-12-09 实机：墨魉进不了山（CanStartOperation 为真但路径 0 格），所以单位面板在 A 所在格之外，
-	-- 还把相邻的山脉格当作施工格（HSAWonderYields.WonderSites）。这里核对它在真实地图上列出的格子。
+	-- 单位面板的施工格（HSAWonderYields.WonderSites）：modinfo 83 起含相邻山脉格（墨魉进不了山），
+	-- modinfo 87 起含全部相邻格，范围内有多座奇观时在地图上点选。这里核对它在真实地图上列出的格子。
 	if HAS_HWY and HSAWonderYields.WonderSites then
 		local sites = S(function() return HSAWonderYields.WonderSites(A) end) or {}
 		local want = 0
 		for dir = 0, 5 do
-			local adj = Map.GetAdjacentPlot(A:GetX(), A:GetY(), dir)
-			if adj and adj:IsMountain() then want = want + 1 end
+			if Map.GetAdjacentPlot(A:GetX(), A:GetY(), dir) then want = want + 1 end
 		end
 		local good = sites[1] ~= nil and sites[1]:GetX() == A:GetX() and sites[1]:GetY() == A:GetY() and #sites == want + 1
 		for i = 2, #sites do
 			local p = sites[i]
-			good = good and p:IsMountain() and Map.GetPlotDistance(A:GetX(), A:GetY(), p:GetX(), p:GetY()) == 1
+			good = good and Map.GetPlotDistance(A:GetX(), A:GetY(), p:GetX(), p:GetY()) == 1
 		end
-		check("单位面板的施工格：A 所在格 + 相邻山脉 " .. want .. " 格", good, "列出 " .. #sites .. " 格")
+		check("单位面板的施工格：A 所在格 + 相邻 " .. want .. " 格", good, "列出 " .. #sites .. " 格")
 	else
 		skip("单位面板的施工格", "收益模块没有 WonderSites")
 	end
