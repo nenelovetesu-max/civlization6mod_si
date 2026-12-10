@@ -1,4 +1,4 @@
-宏山科学院 · 祀　v0.6.32-fix68（modinfo 85）
+宏山科学院 · 祀　v0.6.32-fix69（modinfo 86）
 Hongshan Academy of Sciences — Si
 （开发记录，不随模组发布。游戏内的详细规则见文明百科的「详细说明」，本文部分内容可能已过时。）
 
@@ -63,6 +63,7 @@ AI 的墨魉也会落款（同样只需位于己方领土内，不必站上奇�
 
 版本记录
 --------
+modinfo 86（v0.6.32-fix69，2026-12-09）　修正 modinfo 84 的旧档涤尘判定：大将军 2 格内的墨魉会拿到原版「大将军移动力」能力（+1），判定公式此前没算它，modinfo 82/83 晋升涤尘的墨魉站在大将军旁边载入时会被误当成旧档单位，永久少 1 点移动力；现在计入这 1 点。单位在水面上（登船）时不判定，回到陆地再判定。HSA SelfTest 的旧档兼容检查改为核对「涤尘已判定、点睛按标记补攻击」，新开的测试局不再误报；离线测试 19 补大将军和登船两种情况。
 modinfo 85（2026-12-09）　选中墨魉高亮可加速奇观：UI/HSASelectedUnit.lua 在选中仍有剩余建造次数且未落款的己方墨魉时，将己方各城当前正在施工、尚未建成且未付清造价的世界奇观单元格（含山脉奇观）作为伟人激活格（Great_People）加入 Hex_Coloring_Great_People 镜头图层染色；已晋升「涤尘」时与原本的 1 格移动光环范围一并传入单次 SetLayerHexesArea 调用，互不覆盖。补充监听 UnitPropertyChanged（HSA_CHARGES / HSA_SIGNOFF_USED）、CityProductionChanged/Updated/Completed、BuildingAddedToMap 与 LocalPlayerTurnBegin，消耗次数或切换城市建造时实时刷新染色。离线测试同步。
 modinfo 84（v0.6.32-fix68，2026-12-09）　旧档单位兼容：在 SyncMoliang 中仿照旧档射程修复，为 modinfo 82 前已晋升的「涤尘」墨魉开启 ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE（-1 移动力，抵消旧档固化的 +1 自身移动力），为 modinfo 82 前已晋升的「点睛」墨魉开启 ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS（+97 额外攻击次数，与新版 +99 持平）；此后新单位及未晋升单位自动打标，不会误扣或重复叠加。自检与离线测试同步。
 modinfo 83（v0.6.32-fix67，2026-12-09）　墨魉不再上山：实机验证引擎不让陆地单位进入山脉（让山脉成为有效地形的效果解除不了「不可通行」），上山能力停用（定义保留，modinfo 82 的存档照常载入，单位身上的能力会被关掉）。改为：建在山脉上的世界奇观（如马丘比丘），墨魉站在任一相邻单元格即可加速和落款，单位面板与脚本校验同一规则；AI 本来就不必站上奇观格，不受影响。缘缘庄说明改为「本城每有一种已改良的奢侈品」，效果不变。README 删去早已取消的「城市化后」和资源人口增长加成。中英文说明、百科、自检和离线测试同步。

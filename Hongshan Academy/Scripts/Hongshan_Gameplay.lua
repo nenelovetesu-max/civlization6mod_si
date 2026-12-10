@@ -1168,7 +1168,9 @@ local function SyncMoliang(pUnit)
 	elseif pUnit:GetProperty("HSA_NEW_DICHEN") ~= 1 and pUnit:GetProperty("HSA_LEGACY_DICHEN_CHECKED") ~= 1 then
 		local legacyMove = "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE"
 		local maxMoves = SafeCall(function() return pUnit:GetMaxMoves() end)
-		if GameInfo.UnitAbilities[legacyMove] and type(maxMoves) == "number" then
+		-- modinfo 86: on water the unit moves at the embarked rate, so it is judged back on land
+		local onWater = SafeCall(function() return Map.GetPlot(pUnit:GetX(), pUnit:GetY()):IsWater() end, false)
+		if GameInfo.UnitAbilities[legacyMove] and type(maxMoves) == "number" and not onWater then
 			local ability = pUnit:GetAbility()
 			local count = ability and SafeCall(function() return ability:GetAbilityCount(legacyMove) end, 0) or 0
 			local dustMoves = 0
@@ -1177,6 +1179,12 @@ local function SyncMoliang(pUnit)
 					if SafeCall(function() return ability:GetAbilityCount("ABILITY_HSA_DUST_MOVE_" .. b) end, 0) > 0 then
 						dustMoves = dustMoves + b
 					end
+				end
+				-- modinfo 86: a Great General within 2 tiles lends +1 through the stock ability
+				-- (Hongshan_Unit_GeneralAura.sql). Left out, a unit promoted under modinfo 82/83 standing
+				-- next to one looked like a legacy unit and lost a move for good.
+				if SafeCall(function() return ability:GetAbilityCount("ABILITY_GREAT_GENERAL_MOVEMENT") end, 0) > 0 then
+					dustMoves = dustMoves + 1
 				end
 			end
 			local expected = (GameInfo.Units[UNIT_MOLIANG].BaseMoves or 3)
@@ -2985,7 +2993,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix68 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix69 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2993,4 +3001,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix68" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix69" end

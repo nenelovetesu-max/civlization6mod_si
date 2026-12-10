@@ -649,10 +649,14 @@ local function CheckCharges(pid, player)
 		check("涤尘光环对自身生效：A 计 " .. own .. " 个来源（含自身）", Num(A:GetProperty("HSA_DUST_COUNT")) == own, A:GetProperty("HSA_DUST_COUNT"))
 	end
 	check("A/B 没有上山能力（modinfo 83 停用，旧档单位也已关掉）", AbilityCount(A, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0 and AbilityCount(B, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0)
-	local wantLegacyMove = (HasPromo(A, "DICHEN") and A:GetProperty("HSA_NEW_DICHEN") ~= 1) and 1 or 0
+	-- modinfo 84/86：旧档涤尘/点睛兼容。搭建时 A 先晋升、后被原 mod 脚本看到，所以没有「新晋升」标记。
+	-- 涤尘按最大移动力判定一次：新开的测试局里 A 不是旧档单位，不扣；旧测试档里的 A 扣回 1。
+	-- 扣得对不对由界面端「A 最大移动力 = 基础+3」核对。点睛没有标记就补攻击次数。B 没有这两项晋升。
+	local legacyMove = AbilityCount(A, "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE")
+	local judged = not HasPromo(A, "DICHEN") or A:GetProperty("HSA_NEW_DICHEN") == 1 or A:GetProperty("HSA_LEGACY_DICHEN_CHECKED") == 1
 	local wantLegacyAtk = (HasPromo(A, "DIANJING") and A:GetProperty("HSA_NEW_DIANJING") ~= 1) and 1 or 0
-	check("旧档兼容能力仅对旧档已晋升单位开启（涤尘/点睛）",
-		AbilityCount(A, "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE") == wantLegacyMove
+	check("旧档兼容：A 的涤尘已判定（扣回 " .. legacyMove .. " 点移动力），点睛按标记补攻击；B 都没有",
+		judged and legacyMove <= 1
 		and AbilityCount(A, "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS") == wantLegacyAtk
 		and AbilityCount(B, "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE") == 0
 		and AbilityCount(B, "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS") == 0)
