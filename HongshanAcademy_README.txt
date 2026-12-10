@@ -1,8 +1,8 @@
-宏山科学院 · 祀　v0.6.32-fix71（modinfo 88）
+宏山科学院 · 祀　v0.6.32-fix72（modinfo 89）
 Hongshan Academy of Sciences — Si
 （开发记录，不随模组发布。游戏内的详细规则见文明百科的「详细说明」，本文部分内容可能已过时。）
 
-本版调整：见下方「版本记录」的 modinfo 87。
+本版调整：见下方「版本记录」的 modinfo 89。
 
 领袖场景使用 v0.6.27 的合成图 Textures/LEADER_HONGSHAN_SI_DIPLO.dds。创建游戏时，领袖选项使用圆形头像，左侧展示沿用 v0.6.27 的背景和透明肖像。
 
@@ -63,6 +63,7 @@ AI 的墨魉也会落款（同样只需位于己方领土内，不必站上奇�
 
 版本记录
 --------
+modinfo 89（v0.6.32-fix72，2026-12-10）　确保墨魉吃到全时期大将军加成，保持 PROMOTION_CLASS_HSA_MOLIANG 且不吃近战单位生产政策卡（维持 100/+240 造价）：Data/Hongshan_Unit_GeneralAura.sql 在保留 UNIT_GREAT_GENERAL 自身携带 ABILITY_HSA_GENERAL_SOURCE 光环的基础上，同时将原版及资料片/模组的全时期大将军出生需求集（AOE_CLASSICAL_REQUIREMENTS .. AOE_INFORMATION_REQUIREMENTS 等，不含受海域限制的海军上将）对 UNIT_HONGSHAN_MOLIANG 开放，并把 CLASS_HONGSHAN_MOLIANG 补挂至大将军常驻与退役/DLC/HD 相关能力；Scripts/Hongshan_Gameplay.lua 补充 SyncGeneralSource，在 UnitAddedToMap、TurnStart 与 LoadScreenClose 为新旧大将军补齐 ABILITY_HSA_GENERAL_SOURCE。自检、replay_hsa_sql.py 与离线 Test 21 同步。
 modinfo 88（v0.6.32-fix71，2026-12-10）　墨魉训练成本改为初始100生产力、每训练或购买1个+240（此前80、+80；仍不吃加快近战单位生产的政策卡）。依据：奇观生产力需求取原版与和而不同各时代均价，扣除山河为墨的20%后，标准速度下远古180、古典322、中世纪584、文艺复兴782、工业1074、现代1368、原子1518；新墨魉有6次建造次数（自带1、研墨3、金字塔2），落款可从零完成一座奇观，留着加速6次可提供45%。第1个100：远古落款1.8倍，留着加速刚好回本；之后大约每个时代训练1个时落款刚好回本（第2～7个：340、580、820、1060、1300、1540），所以落款用来抢奇观和追发育，多出的价值来自免费墨魉（开局、自然奇观、写意）和晋升次数，后期留高等级墨魉作战。墨魉过河不再额外消耗移动力：隐藏能力 ABILITY_HSA_MOLIANG_RIVERS（MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_RIVERS，即水陆两栖晋升的渡河效果），脚本为新单位和旧档单位开启。中英文说明、百科、自检和离线测试同步。
 modinfo 87（v0.6.32-fix70，2026-12-09）　墨魉的加速与落款可对自身所在及相邻1格内的任意世界奇观使用（此前相邻格只限山脉上的奇观）：脚本的 WonderSitePlot 与单位面板的 HSAWonderYields.WonderSites 同步改为「所在格 + 6 个相邻格」。范围内只有一座目标时按钮直接执行；有多座时进入选格：目标格显示原版军事工程师修隧道用的绿色标记（PlacementValidOverlay / Placement_Valid），光标改为瞄准光标，单位面板在 WorldInput 之前截下落在标记格上的左键（与小地图截取自己点击的方式相同），按点击时的实时状态重建请求后发送；点在其他地方照常交给地图，右键、Esc、切换单位、切换操作模式或结束回合退出选格，再点一次同一按钮也会退出。按钮提示列出每个可选奇观：加速显示各自可提供的生产力，落款显示奇观进度、加速与溢出次数及返还。中英文说明、百科、自检和离线测试同步。
 modinfo 86（v0.6.32-fix69，2026-12-09）　修正 modinfo 84 的旧档涤尘判定：大将军 2 格内的墨魉会拿到原版「大将军移动力」能力（+1），判定公式此前没算它，modinfo 82/83 晋升涤尘的墨魉站在大将军旁边载入时会被误当成旧档单位，永久少 1 点移动力；现在计入这 1 点。单位在水面上（登船）时不判定，回到陆地再判定。HSA SelfTest 的旧档兼容检查改为核对「涤尘已判定、点睛按标记补攻击」，新开的测试局不再误报；离线测试 19 补大将军和登船两种情况。

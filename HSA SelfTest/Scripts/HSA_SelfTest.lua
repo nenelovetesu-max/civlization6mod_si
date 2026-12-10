@@ -7,7 +7,7 @@
 -- 载入画面关闭后查宏山主脚本是否跑到了末尾（ExposedMembers.HSA_GAMEPLAY_LOADED）。2026-12-03 主脚本
 -- 因寄存器超限整个没载入，自检却全是 PASS，所以加了这一组。
 
-local VERSION = "selftest-12"
+local VERSION = "selftest-13"
 -- 引擎的 print 会把消息当 printf 格式串：「1% x 3」里的「% x」被吃成十六进制乱码，「70% =」丢掉「% 」。所以 % 先写成 %%。
 local function log(s) print((("HSATEST: " .. tostring(s)):gsub("%%", "%%%%"))) end
 local function S(fn, fb) local ok, r = pcall(fn); if ok and r ~= nil then return r end; return fb end
@@ -336,6 +336,63 @@ local function DBChecks()
 		check("过河能力挂「忽略河流」（Ignore=1）", (abMods["ABILITY_HSA_MOLIANG_RIVERS"] or {})["HSA_MOLIANG_RIVERS"] == true and m ~= nil
 			and m.ModifierType == "MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_RIVERS" and tostring(ArgValue("HSA_MOLIANG_RIVERS", "Ignore")) == "1",
 			ArgValue("HSA_MOLIANG_RIVERS", "Ignore"))
+	end
+	-- modinfo 89：不改近战晋升类、不吃近战生产卡，同时全时期大将军（载体 + 时代需求集 + 主动/DLC 能力）均覆盖墨魉
+	do
+		local tagsOf = {}
+		for r in GameInfo.TypeTags() do
+			tagsOf[r.Type] = tagsOf[r.Type] or {}
+			tagsOf[r.Type][r.Tag] = true
+		end
+		local mTags = tagsOf["UNIT_HONGSHAN_MOLIANG"] or {}
+		check("墨魉保留 CLASS_MELEE 与 CLASS_HONGSHAN_MOLIANG 标签", mTags["CLASS_MELEE"] == true and mTags["CLASS_HONGSHAN_MOLIANG"] == true)
+		local moliangProdCard, meleeProdCards = 0, 0
+		for m in GameInfo.Modifiers() do
+			if m.ModifierType == "MODIFIER_PLAYER_CITIES_ADJUST_UNIT_TAG_ERA_PRODUCTION" then
+				local pcls = ArgValue(m.ModifierId, "UnitPromotionClass")
+				if pcls == "PROMOTION_CLASS_HSA_MOLIANG" then moliangProdCard = moliangProdCard + 1 end
+				if pcls == "PROMOTION_CLASS_MELEE" then meleeProdCards = meleeProdCards + 1 end
+			end
+		end
+		check("近战生产政策卡不覆盖 PROMOTION_CLASS_HSA_MOLIANG", meleeProdCards >= 4 and moliangProdCard == 0,
+			meleeProdCards .. " / " .. moliangProdCard)
+		local ggSrc = GameInfo.UnitAbilities["ABILITY_HSA_GENERAL_SOURCE"]
+		local ggUnitTags = tagsOf["UNIT_GREAT_GENERAL"] or {}
+		local sTags, mTagsGG = tagsOf["ABILITY_GREAT_GENERAL_STRENGTH"] or {}, tagsOf["ABILITY_GREAT_GENERAL_MOVEMENT"] or {}
+		local srcMods = abMods["ABILITY_HSA_GENERAL_SOURCE"] or {}
+		check("大将军单位自带光环载体 ABILITY_HSA_GENERAL_SOURCE 并覆盖墨魉",
+			ggSrc ~= nil and (ggSrc.Inactive == false or ggSrc.Inactive == 0)
+			and ggUnitTags["CLASS_HSA_GENERAL_SOURCE"] == true
+			and srcMods["HSA_GRANT_ABILITY_GREAT_GENERAL_STRENGTH"] == true
+			and srcMods["HSA_GRANT_ABILITY_GREAT_GENERAL_MOVEMENT"] == true
+			and sTags["CLASS_HONGSHAN_MOLIANG"] == true and mTagsGG["CLASS_HONGSHAN_MOLIANG"] == true)
+		local reqType, rsType = {}, {}
+		for r in GameInfo.Requirements() do reqType[r.RequirementId] = r.RequirementType end
+		for r in GameInfo.RequirementSets() do rsType[r.RequirementSetId] = r.RequirementSetType end
+		local aoeEra, aoeOpen, seaGuard = {}, {}, false
+		for r in GameInfo.RequirementSetRequirements() do
+			if r.RequirementSetId == "AOE_CLASSICAL_SEA_REQUIREMENTS" and r.RequirementId == "AOE_REQUIRES_SEA_DOMAIN" then seaGuard = true end
+			if r.RequirementSetId:find("^AOE_.*_REQUIREMENTS$") and rsType[r.RequirementSetId] == "REQUIREMENTSET_TEST_ANY" then
+				if reqType[r.RequirementId] == "REQUIREMENT_UNIT_ERA_TYPE_MATCHES" then aoeEra[r.RequirementSetId] = true end
+				if r.RequirementId == "HSA_GG_TARGET" then aoeOpen[r.RequirementSetId] = true end
+			end
+		end
+		local nEra, missingAoe = 0, {}
+		for k in pairs(aoeEra) do
+			nEra = nEra + 1
+			if not aoeOpen[k] then missingAoe[#missingAoe + 1] = k end
+		end
+		check("全时期大将军 AOE 时代需求集（" .. nEra .. " 组）向墨魉开放（海军保留域限制）",
+			nEra >= 7 and #missingAoe == 0 and seaGuard, table.concat(missingAoe, ","))
+		local missingExtra = {}
+		for _, ab in ipairs({ "ABILITY_TIMUR_BONUS_EXPERIENCE", "ABILITY_JOHN_MONASH_BONUS_EXPERIENCE",
+				"ABILITY_GEORGY_ZHUKOV_FLANKING_BONUS", "ABILITY_VIJAYA_WIMALARATNE_BONUS_EXPERIENCE",
+				"ABILITY_COMANDANTE_AOE_STRENGTH", "ABILITY_COMANDANTE_AOE_MOVEMENT", "ABILITY_COMMANDANTE_MELEE_ANTICAV_BUFF" }) do
+			if GameInfo.UnitAbilities[ab] and not (tagsOf[ab] or {})["CLASS_HONGSHAN_MOLIANG"] then
+				missingExtra[#missingExtra + 1] = ab
+			end
+		end
+		check("现存 DLC/特殊大将军能力补充 CLASS_HONGSHAN_MOLIANG 标签", #missingExtra == 0, table.concat(missingExtra, ","))
 	end
 	-- modinfo 83：上山能力停用（实机：引擎不让陆地单位进山）。只保留定义（上面已查）好让 modinfo 82 的存档能载入；
 	-- 山脉上的奇观改为站在相邻格加速、落款，离线测试 12b 覆盖。

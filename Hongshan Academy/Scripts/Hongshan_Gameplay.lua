@@ -2395,6 +2395,39 @@ local function OnUnitKilledInCombatRespawn(killedPlayerID, killedUnitID)
 	QueueDianjingRespawn(killedPlayerID, killedUnitID, unit, entry, "combat kill")
 end
 
+local SyncGeneralSource
+do
+	local generalUnitTypes
+	local function IsGeneralSourceUnit(pUnit)
+		if pUnit == nil or GameInfo.UnitAbilities["ABILITY_HSA_GENERAL_SOURCE"] == nil then return false end
+		if generalUnitTypes == nil then
+			generalUnitTypes = {}
+			local function addType(t)
+				local idx = t and RowIndex("Units", t)
+				if idx ~= nil then generalUnitTypes[idx] = true end
+			end
+			addType("UNIT_GREAT_GENERAL")
+			if GameInfo.GreatPersonClasses then
+				for row in GameInfo.GreatPersonClasses() do
+					if row.GreatPersonClassType == "GREAT_PERSON_CLASS_GENERAL" then addType(row.UnitType) end
+				end
+			end
+			if GameInfo.TypeTags then
+				for row in GameInfo.TypeTags() do
+					if row.Tag == "CLASS_GREAT_GENERAL" or row.Tag == "CLASS_HSA_GENERAL_SOURCE" then addType(row.Type) end
+				end
+			end
+		end
+		local utype = SafeCall(function() return pUnit:GetType() end)
+		return utype ~= nil and generalUnitTypes[utype] == true
+	end
+	SyncGeneralSource = function(pUnit)
+		if IsGeneralSourceUnit(pUnit) then
+			SetAbility(pUnit, "ABILITY_HSA_GENERAL_SOURCE", true)
+		end
+	end
+end
+
 local function SyncAllMoliang()
 	for playerID = 0, 63 do
 		local pPlayer = Players[playerID]
@@ -2440,7 +2473,7 @@ local function OnTurnStart(playerID)
 	units = SafeCall(function() return pPlayer:GetUnits() end)
 	if not units then return end
 	for _, pUnit in units:Members() do
-		if IsMoliang(pUnit) then SyncMoliang(pUnit) end
+		if IsMoliang(pUnit) then SyncMoliang(pUnit) else SyncGeneralSource(pUnit) end
 	end
 	CheckDiscoveryGift(playerID)
 	-- AI 落款 (2026-12-01): an error there must not keep the yields below from refreshing
@@ -2469,6 +2502,8 @@ local function OnUnitAdded(playerID, unitID)
 		CacheMoliang(pUnit)
 		ReconcileFormations(playerID)
 		SyncMoliang(pUnit)
+	else
+		SyncGeneralSource(pUnit)
 	end
 end
 
@@ -2525,6 +2560,8 @@ local function OnLoadScreenClose()
 				if IsMoliang(pUnit) then
 					CacheMoliang(pUnit, true)
 					SyncMoliang(pUnit)
+				else
+					SyncGeneralSource(pUnit)
 				end
 			end
 			CheckDiscoveryGift(playerID)
@@ -2999,7 +3036,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix71 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix72 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3007,4 +3044,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix71" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix72" end
