@@ -36,6 +36,7 @@
 --                charges of both units (the units are cached, see ReconcileFormations).
 --                墨魉 the player did not train (the starting one, the natural wonder
 --                gift, 写意) carry HSA_FREE and get their gold maintenance back every turn.
+--                Crossing a river costs 墨魉 no extra movement (ABILITY_HSA_MOLIANG_RIVERS, modinfo 88).
 --   4. 缘缘庄    +1 housing per adjacent mountain, +2 per adjacent natural wonder or finished
 --                world wonder tile, +1 on a river; one amenity each.
 --      山河为墨  districts: the inherited tile yields (as for wonders above), on
@@ -1217,6 +1218,10 @@ local function SyncMoliang(pUnit)
 	end
 	if GameInfo.UnitAbilities["ABILITY_HONGSHAN_MOLIANG_EXPERIENCE"] then
 		SetAbility(pUnit, "ABILITY_HONGSHAN_MOLIANG_EXPERIENCE", true)
+	end
+	-- modinfo 88: crossing a river costs no extra movement (Hongshan_Unit.sql), for saved units too
+	if GameInfo.UnitAbilities["ABILITY_HSA_MOLIANG_RIVERS"] then
+		SetAbility(pUnit, "ABILITY_HSA_MOLIANG_RIVERS", true)
 	end
 	local pPlayer = Players[pUnit:GetOwner()]
 	local cache = moliangCache[pUnit:GetOwner()]
@@ -2994,7 +2999,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix70 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix71 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3002,4 +3007,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix70" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix71" end

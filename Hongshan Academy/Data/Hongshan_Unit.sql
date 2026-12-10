@@ -3,9 +3,12 @@
 -- nothing) made from the Warrior's row, unlocked by Masonry:
 --   melee strength 20, and like the Persian Immortal also a ranged attack: ranged strength 10,
 --   range 2 (逍遥 adds +1 range, Hongshan_Unit_Promotions.sql);
---   cost 80, +80 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
---   Builder's); gold (and, where the game allows it, faith) prices follow the production
---   cost the same way as for every other unit;
+--   cost 100, +240 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
+--   Builder's; 80 / +80 until modinfo 87); gold (and, where the game allows it, faith) prices
+--   follow the production cost the same way as for every other unit. Its promotion class is its
+--   own, so the policy cards that speed up melee units do not apply. The first one costs about
+--   what its six charges give back by hurrying an Ancient wonder; after that about one per era
+--   pays for itself by signing off that era's wonder (see the README, modinfo 88);
 --   maintenance 5. Free 墨魉 (the starting one, natural wonder discoveries, 写意) are made
 --   by the Lua script: they do not raise the cost and their maintenance is paid back.
 --   Great Generals of every era boost it (Hongshan_Unit_GeneralAura.sql).
@@ -17,6 +20,8 @@
 --   ABILITY_HONGSHAN_MOLIANG_ERA_k: +k strength from 点睛 (+2k until modinfo 81), switched by the Lua script.
 --   ABILITY_HONGSHAN_MOLIANG_GROWTH_k: hidden +2k inherent strength per era after Ancient.
 --   ABILITY_HONGSHAN_MOLIANG_TERRAIN: always on, ignores terrain movement costs.
+--   ABILITY_HSA_MOLIANG_RIVERS: crossing a river costs no extra movement (modinfo 88, switched on
+--   by the Lua script).
 
 INSERT INTO Types (Type, Kind) VALUES
 	('UNIT_HONGSHAN_MOLIANG', 'KIND_UNIT'),
@@ -47,9 +52,9 @@ UPDATE HSA_TmpUnits SET
 	Name        = 'LOC_UNIT_HONGSHAN_MOLIANG_NAME',
 	Description = 'LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION',
 	TraitType   = 'TRAIT_LEADER_UNIT_HONGSHAN_MOLIANG',
-	Cost        = 80,
+	Cost        = 100,
 	CostProgressionModel  = 'COST_PROGRESSION_PREVIOUS_COPIES',
-	CostProgressionParam1 = 80,
+	CostProgressionParam1 = 240,
 	PrereqTech  = 'TECH_MASONRY',
 	BaseMoves   = BaseMoves + 1,
 	Combat      = 20,
@@ -202,6 +207,23 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
     ('HSA_MOLIANG_EXPERIENCE', 'Amount', 100);
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
     ('ABILITY_HONGSHAN_MOLIANG_EXPERIENCE', 'HSA_MOLIANG_EXPERIENCE');
+
+-- Rivers (modinfo 88): crossing one costs no extra movement (MOVEMENT_RIVER_COST). The same effect
+-- the base game gives helicopters (ABILITY_IGNORE_CROSSING_RIVERS_COST) and the river half of the
+-- Amphibious promotion. Activated by SyncMoliang for new and saved units, like the experience
+-- ability above.
+INSERT INTO Types (Type, Kind) VALUES
+    ('ABILITY_HSA_MOLIANG_RIVERS', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+    ('ABILITY_HSA_MOLIANG_RIVERS', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Name, Description, Inactive) VALUES
+    ('ABILITY_HSA_MOLIANG_RIVERS', NULL, NULL, 1);
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+    ('HSA_MOLIANG_RIVERS', 'MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_RIVERS');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+    ('HSA_MOLIANG_RIVERS', 'Ignore', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+    ('ABILITY_HSA_MOLIANG_RIVERS', 'HSA_MOLIANG_RIVERS');
 
 -- Teleports between your cities like a hero or a Great Person (modinfo 82). The base unit panel
 -- offers UNITOPERATION_TELEPORT_TO_CITY to every unit type with this property.

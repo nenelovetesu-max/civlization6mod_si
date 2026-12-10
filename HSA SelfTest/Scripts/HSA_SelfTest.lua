@@ -253,8 +253,8 @@ end
 local function DBChecks()
 	local u, w = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"], GameInfo.Units["UNIT_WARRIOR"]
 	if not check("墨魉单位存在", u ~= nil) then return end
-	check("墨魉造价80", u.Cost == 80, u.Cost)
-	check("墨魉每个+80（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 80,
+	check("墨魉造价100", u.Cost == 100, u.Cost)
+	check("墨魉每个+240（PREVIOUS_COPIES）", u.CostProgressionModel == "COST_PROGRESSION_PREVIOUS_COPIES" and u.CostProgressionParam1 == 240,
 		tostring(u.CostProgressionModel) .. "/" .. tostring(u.CostProgressionParam1))
 	check("墨魉近战20", u.Combat == 20, u.Combat)
 	check("墨魉远程10", u.RangedCombat == 10, u.RangedCombat)
@@ -323,13 +323,20 @@ local function DBChecks()
 		abMods[r.UnitAbilityType] = abMods[r.UnitAbilityType] or {}
 		abMods[r.UnitAbilityType][r.ModifierId] = true
 	end
-	for _, a in ipairs({ "ABILITY_HONGSHAN_MOLIANG_TERRAIN", "ABILITY_HONGSHAN_MOLIANG_WONDER", "ABILITY_HONGSHAN_MOLIANG_SIGNOFF",
+	for _, a in ipairs({ "ABILITY_HONGSHAN_MOLIANG_TERRAIN", "ABILITY_HSA_MOLIANG_RIVERS", "ABILITY_HONGSHAN_MOLIANG_WONDER", "ABILITY_HONGSHAN_MOLIANG_SIGNOFF",
 			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI", "ABILITY_HSA_MOLIANG_MOUNTAIN", "ABILITY_HSA_BAIMIAO_VIEW",
 			"ABILITY_HSA_MOLIANG_LEGACY_RANGE", "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE", "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS" }) do
 		check("能力存在 " .. a, GameInfo.UnitAbilities[a] ~= nil)
 	end
 	check("旧档兼容能力数值：涤尘扣回1移动、点睛补+97攻击", tostring(ArgValue("HSA_MOLIANG_LEGACY_DICHEN_MOVE", "Amount")) == "-1"
 		and tostring(ArgValue("HSA_MOLIANG_LEGACY_DIANJING_ATTACKS", "Amount")) == "97")
+	-- modinfo 88：过河不额外消耗移动力（隐藏能力，原 mod 脚本为每个墨魉开启，下面逐个单位再查）
+	do
+		local m = GameInfo.Modifiers["HSA_MOLIANG_RIVERS"]
+		check("过河能力挂「忽略河流」（Ignore=1）", (abMods["ABILITY_HSA_MOLIANG_RIVERS"] or {})["HSA_MOLIANG_RIVERS"] == true and m ~= nil
+			and m.ModifierType == "MODIFIER_PLAYER_UNIT_ADJUST_IGNORE_RIVERS" and tostring(ArgValue("HSA_MOLIANG_RIVERS", "Ignore")) == "1",
+			ArgValue("HSA_MOLIANG_RIVERS", "Ignore"))
+	end
 	-- modinfo 83：上山能力停用（实机：引擎不让陆地单位进山）。只保留定义（上面已查）好让 modinfo 82 的存档能载入；
 	-- 山脉上的奇观改为站在相邻格加速、落款，离线测试 12b 覆盖。
 	local view = abMods["ABILITY_HSA_BAIMIAO_VIEW"] or {}
@@ -671,10 +678,11 @@ local function CheckCharges(pid, player)
 	check("写意 在首都送1个免维护墨魉" .. (discovered > 0 and "（含期间发现自然奇观赠送，共应 " .. want .. " 个）" or ""), #new == want, "新增免费墨魉 " .. #new .. " 个")
 	for _, u in ipairs(Moliangs(player)) do
 		if u:GetProperty("HSA_INIT") ~= 1 then
-			warn("墨魉#" .. u:GetID() .. " 自带地形/奇观加速/落款能力", "尚未完成原 mod 初始化（HSA_INIT ~= 1），跳过以免与刚生成事件竞态")
+			warn("墨魉#" .. u:GetID() .. " 自带地形/过河/奇观加速/落款能力", "尚未完成原 mod 初始化（HSA_INIT ~= 1），跳过以免与刚生成事件竞态")
 		else
-			check("墨魉#" .. u:GetID() .. " 自带地形/奇观加速/落款能力",
-				AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_TERRAIN") > 0 and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_WONDER") > 0 and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_SIGNOFF") > 0)
+			check("墨魉#" .. u:GetID() .. " 自带地形/过河/奇观加速/落款能力",
+				AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_TERRAIN") > 0 and AbilityCount(u, "ABILITY_HSA_MOLIANG_RIVERS") > 0
+				and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_WONDER") > 0 and AbilityCount(u, "ABILITY_HONGSHAN_MOLIANG_SIGNOFF") > 0)
 		end
 	end
 end

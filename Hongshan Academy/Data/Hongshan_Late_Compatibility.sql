@@ -29,11 +29,12 @@ WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Templ
 DELETE FROM Project_GreatPersonPoints WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS';
 
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:
--- cost 80, +80 for every 墨魉 trained or bought, maintenance 5, melee 20, ranged 10, range 2.
+-- cost 100, +240 for every 墨魉 trained or bought (modinfo 88; 80 / +80 before), maintenance 5,
+-- melee 20, ranged 10, range 2.
 UPDATE Units
-SET Cost = 80,
+SET Cost = 100,
     CostProgressionModel = 'COST_PROGRESSION_PREVIOUS_COPIES',
-    CostProgressionParam1 = 80,
+    CostProgressionParam1 = 240,
     Maintenance = 5,
     Combat = 20,
     RangedCombat = 10,
