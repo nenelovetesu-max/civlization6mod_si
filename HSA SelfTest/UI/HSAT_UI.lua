@@ -362,7 +362,7 @@ local function UnitStats()
 	check("A(逍遥) 射程 = " .. r0 .. "+1", ar == r0 + 1, ar)
 	check("B(起笔+1，涤尘光环+" .. nearA .. ") 最大移动力 = " .. base .. "+" .. (1 + nearA), bm == base + 1 + nearA, bm)
 	check("B 射程 = " .. r0, br == r0, br)
-	-- modinfo 82：转移到另一座城市、进入山脉、写意视野。只查询不移动，不打乱后面的攻击用例。
+	-- modinfo 82：转移到另一座城市、写意视野；modinfo 83：山脉上的奇观在相邻格加速/落款。只查询不移动，不打乱后面的攻击用例。
 	local pid = Game.GetLocalPlayer()
 	local tele = GameInfo.UnitOperations["UNITOPERATION_TELEPORT_TO_CITY"]
 	if tele then
@@ -372,27 +372,23 @@ local function UnitStats()
 		skip("转移到另一座城市", "数据库里没有 UNITOPERATION_TELEPORT_TO_CITY")
 	end
 	local pvis = PlayersVisibility and PlayersVisibility[pid]
-	local mountain, md
-	for i = 0, Map.GetPlotCount() - 1 do
-		local p = Map.GetPlotByIndex(i)
-		if p and p:IsMountain() and not p:IsNaturalWonder() and (p:GetOwner() == -1 or p:GetOwner() == pid)
-			and (not pvis or S(function() return pvis:IsRevealed(p:GetX(), p:GetY()) end, true)) then
-			local d = Map.GetPlotDistance(A:GetX(), A:GetY(), p:GetX(), p:GetY())
-			if d <= 8 and (md == nil or d < md) then mountain, md = p, d end
+	-- 2026-12-09 实机：墨魉进不了山（CanStartOperation 为真但路径 0 格），所以单位面板在 A 所在格之外，
+	-- 还把相邻的山脉格当作施工格（HSAWonderYields.WonderSites）。这里核对它在真实地图上列出的格子。
+	if HAS_HWY and HSAWonderYields.WonderSites then
+		local sites = S(function() return HSAWonderYields.WonderSites(A) end) or {}
+		local want = 0
+		for dir = 0, 5 do
+			local adj = Map.GetAdjacentPlot(A:GetX(), A:GetY(), dir)
+			if adj and adj:IsMountain() then want = want + 1 end
 		end
-	end
-	if mountain then
-		local params = {}
-		params[UnitOperationTypes.PARAM_X] = mountain:GetX()
-		params[UnitOperationTypes.PARAM_Y] = mountain:GetY()
-		local can = S(function() return UnitManager.CanStartOperation(A, UnitOperationTypes.MOVE_TO, nil, params) end, false)
-		local path = S(function() return UnitManager.GetMoveToPath(A, mountain:GetIndex()) end)
-		-- CanStartOperation 对走不到的格子也会返回 true（2026-12-09 实机：路径 0 格、界面红圈），必须有实际路径
-		local steps = type(path) == "table" and #path or 0
-		check("A 能走到山脉 (" .. mountain:GetX() .. "," .. mountain:GetY() .. "，相距 " .. md .. ")：有实际移动路径", can == true and steps > 0,
-			"CanStartOperation=" .. tostring(can) .. "，路径格数=" .. tostring(type(path) == "table" and #path or path))
+		local good = sites[1] ~= nil and sites[1]:GetX() == A:GetX() and sites[1]:GetY() == A:GetY() and #sites == want + 1
+		for i = 2, #sites do
+			local p = sites[i]
+			good = good and p:IsMountain() and Map.GetPlotDistance(A:GetX(), A:GetY(), p:GetX(), p:GetY()) == 1
+		end
+		check("单位面板的施工格：A 所在格 + 相邻山脉 " .. want .. " 格", good, "列出 " .. #sites .. " 格")
 	else
-		skip("墨魉进入山脉", "A 附近 8 格内没有已发现、无主或己方的山脉")
+		skip("单位面板的施工格", "收益模块没有 WonderSites")
 	end
 	local sight = Num(ML.BaseSightRange) + 2
 	if pvis then

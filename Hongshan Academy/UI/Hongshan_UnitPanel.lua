@@ -62,27 +62,29 @@ local function SelectedMoliang()
     end
 end
 
+-- The unit's own tile first, then (modinfo 83) any adjacent Mountain: PlotID is the wonder's tile.
 local function RushState(unit, charges)
     if charges <= 0 then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT") end
     if not Players[unit:GetOwner()]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
-    local plot = Map.GetPlot(unit:GetX(), unit:GetY())
-    local city = plot and Cities.GetPlotPurchaseCity(plot)
-    if city and plot:GetOwner() == unit:GetOwner() and city:GetOwner() == unit:GetOwner() then
-        local queue = city:GetBuildQueue()
-        local row = GameInfo.Buildings[queue:GetCurrentProductionTypeHash()]
-        if row and (row.IsWonder == true or row.IsWonder == 1) and not city:GetBuildings():HasBuilding(row.Index) then
-            local site = ConstructionSite(queue, row)
-            if site == plot:GetIndex() or (site == nil and HSAWonderYields.WonderAt(plot, city) == row.Index) then
-                local cost, progress = queue:GetBuildingCost(row.Index), queue:GetBuildingProgress(row.Index)
-                if cost > progress and progress >= 0 then
-                    local params = {
-                        OnStart = "HSA_MoliangRush", UnitID = unit:GetID(), Charges = charges,
-                        Turn = Game.GetCurrentGameTurn(), CityID = city:GetID(), PlotID = plot:GetIndex(),
-                        WonderID = row.Index, Cost = cost, Progress = progress,
-                        Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
-                    }
-                    local amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress)
-                    return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount, charges)
+    for _, plot in ipairs(HSAWonderYields.WonderSites(unit)) do
+        local city = Cities.GetPlotPurchaseCity(plot)
+        if city and plot:GetOwner() == unit:GetOwner() and city:GetOwner() == unit:GetOwner() then
+            local queue = city:GetBuildQueue()
+            local row = GameInfo.Buildings[queue:GetCurrentProductionTypeHash()]
+            if row and (row.IsWonder == true or row.IsWonder == 1) and not city:GetBuildings():HasBuilding(row.Index) then
+                local site = ConstructionSite(queue, row)
+                if site == plot:GetIndex() or (site == nil and HSAWonderYields.WonderAt(plot, city) == row.Index) then
+                    local cost, progress = queue:GetBuildingCost(row.Index), queue:GetBuildingProgress(row.Index)
+                    if cost > progress and progress >= 0 then
+                        local params = {
+                            OnStart = "HSA_MoliangRush", UnitID = unit:GetID(), Charges = charges,
+                            Turn = Game.GetCurrentGameTurn(), CityID = city:GetID(), PlotID = plot:GetIndex(),
+                            WonderID = row.Index, Cost = cost, Progress = progress,
+                            Revision = city:GetProperty("HSA_RUSH_REVISION") or 0
+                        }
+                        local amount = math.min(math.floor(cost * percent / 100 + 0.5), cost - progress)
+                        return params, Locale.Lookup("LOC_HSA_UI_RUSH_TT", Locale.Lookup(row.Name), amount, charges)
+                    end
                 end
             end
         end
@@ -114,29 +116,34 @@ local function WonderCost(queue, row)
     if base > 0 then return base end
     return nil
 end
+-- The wonder a 墨魉 can sign off on: on its own tile first, then (modinfo 83) on an adjacent
+-- Mountain. Returns the wonder's tile, its city and build queue, the wonder row and whether it stands.
+local function SignoffSite(unit, owner)
+    for _, plot in ipairs(HSAWonderYields.WonderSites(unit)) do
+        local city = Cities.GetPlotPurchaseCity(plot)
+        if city and plot:GetOwner() == owner and city:GetOwner() == owner then
+            local queue = city:GetBuildQueue()
+            -- v0.6.29: the wonder is found on the tile even when the tile's own marker is missing (some
+            -- mod sets), so a finished wonder offers Sign Off with every charge as overflow
+            local here = HSAWonderYields.WonderAt(plot, city)
+            local finished = here ~= nil and HSAWonderYields.IsCompletedWonder(plot, here, city)
+            local production = not finished and queue and queue:GetCurrentProductionTypeHash() or nil
+            local row = (finished or production ~= nil) and GameInfo.Buildings[finished and here or production] or nil
+            if row and (row.IsWonder == true or row.IsWonder == 1) then
+                local site = not finished and ConstructionSite(queue, row) or nil
+                if finished or site == plot:GetIndex() or (site == nil and here == row.Index) then
+                    return plot, city, queue, row, finished
+                end
+            end
+        end
+    end
+end
 local function SignoffState(unit)
     local charges = unit:GetProperty("HSA_CHARGES") or 0
     local owner = unit:GetOwner()
     if not Players[owner]:IsTurnActive() then return nil, Locale.Lookup("LOC_HSA_UI_RUSH_WAIT_TT") end
-    local plot = Map.GetPlot(unit:GetX(), unit:GetY())
-    local city = plot and Cities.GetPlotPurchaseCity(plot)
-    if not city or plot:GetOwner() ~= owner or city:GetOwner() ~= owner then
-        return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE")
-    end
-    local queue = city:GetBuildQueue()
-    -- v0.6.29: the wonder is found on the tile even when the tile's own marker is missing (some
-    -- mod sets), so a finished wonder offers Sign Off with every charge as overflow
-    local here = HSAWonderYields.WonderAt(plot, city)
-    local finished = here ~= nil and HSAWonderYields.IsCompletedWonder(plot, here, city)
-    local production = not finished and queue and queue:GetCurrentProductionTypeHash() or nil
-    local row = (finished or production ~= nil) and GameInfo.Buildings[finished and here or production] or nil
-    if not row or (row.IsWonder ~= true and row.IsWonder ~= 1) then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
-    if not finished then
-        local site = ConstructionSite(queue, row)
-        if site ~= plot:GetIndex() and not (site == nil and here == row.Index) then
-            return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE")
-        end
-    end
+    local plot, city, queue, row, finished = SignoffSite(unit, owner)
+    if not plot then return nil, Locale.Lookup("LOC_HSA_SIGNOFF_SITE") end
     local title = Locale.Lookup("LOC_HSA_SIGNOFF_NAME") .. " · " .. Locale.Lookup(row.Name)
     if charges <= 0 then
         return nil, title .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_UI_RUSH_NO_CHARGES_TT")

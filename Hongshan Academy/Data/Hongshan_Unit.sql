@@ -208,9 +208,11 @@ INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 INSERT INTO TypeProperties (Type, Name, Value, PropertyType) VALUES
     ('UNIT_HONGSHAN_MOLIANG', 'CAN_TELEPORT_TO_CITY', 1, 'PROPERTYTYPE_IDENTITY');
 
--- Mountains (modinfo 82): every mountain terrain is valid for 墨魉, the effect the base game uses
--- to open Ocean tiles to units. Switched on by SyncMoliang, so saved units get it too; the text
--- is part of ABILITY_HONGSHAN_MOLIANG_TERRAIN's.
+-- Mountains (modinfo 82, retired in 83): every mountain terrain made valid for 墨魉, the effect the
+-- base game uses to open Ocean tiles to units. Tested in game 2026-12-09: it does not lift
+-- Terrains.Impassable, so 墨魉 still cannot enter Mountains. The ability stays defined so modinfo 82
+-- saves load; SyncMoliang now switches it off. Wonders on a Mountain are served from an adjacent
+-- tile instead (WonderSitePlot in the gameplay script, WonderSites in UI/HSAWonderYields.lua).
 INSERT INTO Types (Type, Kind) VALUES
     ('ABILITY_HSA_MOLIANG_MOUNTAIN', 'KIND_ABILITY');
 INSERT INTO TypeTags (Type, Tag) VALUES

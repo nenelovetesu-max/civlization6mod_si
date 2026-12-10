@@ -327,17 +327,8 @@ local function DBChecks()
 			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI", "ABILITY_HSA_MOLIANG_MOUNTAIN", "ABILITY_HSA_BAIMIAO_VIEW" }) do
 		check("能力存在 " .. a, GameInfo.UnitAbilities[a] ~= nil)
 	end
-	local mountainBad, nMountain = {}, 0
-	for t in GameInfo.Terrains() do
-		if t.Mountain == true or t.Mountain == 1 then
-			nMountain = nMountain + 1
-			local m = "HSA_MOLIANG_MOUNTAIN_" .. t.TerrainType
-			if not (abMods["ABILITY_HSA_MOLIANG_MOUNTAIN"] or {})[m] or ArgValue(m, "TerrainType") ~= t.TerrainType or Num(ArgValue(m, "Valid")) ~= 1 then
-				mountainBad[#mountainBad + 1] = t.TerrainType
-			end
-		end
-	end
-	check("墨魉上山能力覆盖全部 " .. nMountain .. " 种山脉地形", nMountain > 0 and #mountainBad == 0, table.concat(mountainBad, ","))
+	-- modinfo 83：上山能力停用（实机：引擎不让陆地单位进山）。只保留定义（上面已查）好让 modinfo 82 的存档能载入；
+	-- 山脉上的奇观改为站在相邻格加速、落款，离线测试 12b 覆盖。
 	local view = abMods["ABILITY_HSA_BAIMIAO_VIEW"] or {}
 	check("写意视野能力：视野+1（晋升另+1）、视线穿过地貌和地形", view["HSA_BAIMIAO_SIGHT"] == true and view["HSA_BAIMIAO_SEE_FEATURES"] == true
 		and view["HSA_BAIMIAO_SEE_TERRAIN"] == true and Num(ArgValue("HSA_BAIMIAO_SIGHT", "Amount")) == 1)
@@ -654,7 +645,7 @@ local function CheckCharges(pid, player)
 		end
 		check("涤尘光环对自身生效：A 计 " .. own .. " 个来源（含自身）", Num(A:GetProperty("HSA_DUST_COUNT")) == own, A:GetProperty("HSA_DUST_COUNT"))
 	end
-	check("A/B 上山能力已打开", AbilityCount(A, "ABILITY_HSA_MOLIANG_MOUNTAIN") > 0 and AbilityCount(B, "ABILITY_HSA_MOLIANG_MOUNTAIN") > 0)
+	check("A/B 没有上山能力（modinfo 83 停用，旧档单位也已关掉）", AbilityCount(A, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0 and AbilityCount(B, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0)
 	check("写意视野能力只在 B（写意）身上", AbilityCount(B, "ABILITY_HSA_BAIMIAO_VIEW") > 0 and AbilityCount(A, "ABILITY_HSA_BAIMIAO_VIEW") == 0)
 	local base = {}
 	for id in tostring(GetBoard(player, "HSAT_FREE_BASE") or ""):gmatch("%d+") do base[tonumber(id)] = true end
