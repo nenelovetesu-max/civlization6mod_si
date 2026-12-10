@@ -275,6 +275,37 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 	('ABILITY_HSA_MOLIANG_LEGACY_RANGE', 'HSA_MOLIANG_LEGACY_RANGE');
 
+-- Units promoted to 涤尘 before modinfo 82 still hold the retired +1 movement in the save,
+-- while UpdateDustAura also gives them +1 from the aura itself. SyncMoliang switches this on
+-- for those legacy units so they lose the extra baked point.
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE', 1);
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+	('HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'MODIFIER_HSA_UNIT_ADJUST_MOVEMENT');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+	('HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'Amount', -1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'HSA_MOLIANG_LEGACY_DICHEN_MOVE');
+
+-- Units promoted to 点睛 before modinfo 82 hold only +2 extra attacks in the save instead of 99.
+-- SyncMoliang switches this on for those legacy units so they gain the same 99 extra attacks.
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 1);
+INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
+	('HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'MODIFIER_UNIT_ADJUST_NUM_ATTACKS');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+	('HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'Amount', 97);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'HSA_MOLIANG_LEGACY_DIANJING_ATTACKS');
+
 -- 写意 (BAIMIAO) sees through woods and rainforest: the Recon promotion Sentry's effects, copied
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_BAIMIAO', ModifierId FROM UnitPromotionModifiers WHERE UnitPromotionType = 'PROMOTION_SENTRY'

@@ -324,9 +324,12 @@ local function DBChecks()
 		abMods[r.UnitAbilityType][r.ModifierId] = true
 	end
 	for _, a in ipairs({ "ABILITY_HONGSHAN_MOLIANG_TERRAIN", "ABILITY_HONGSHAN_MOLIANG_WONDER", "ABILITY_HONGSHAN_MOLIANG_SIGNOFF",
-			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI", "ABILITY_HSA_MOLIANG_MOUNTAIN", "ABILITY_HSA_BAIMIAO_VIEW" }) do
+			"ABILITY_HSA_ZIZAI", "ABILITY_HSA_QIBI", "ABILITY_HSA_MOLIANG_MOUNTAIN", "ABILITY_HSA_BAIMIAO_VIEW",
+			"ABILITY_HSA_MOLIANG_LEGACY_RANGE", "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE", "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS" }) do
 		check("能力存在 " .. a, GameInfo.UnitAbilities[a] ~= nil)
 	end
+	check("旧档兼容能力数值：涤尘扣回1移动、点睛补+97攻击", tostring(ArgValue("HSA_MOLIANG_LEGACY_DICHEN_MOVE", "Amount")) == "-1"
+		and tostring(ArgValue("HSA_MOLIANG_LEGACY_DIANJING_ATTACKS", "Amount")) == "97")
 	-- modinfo 83：上山能力停用（实机：引擎不让陆地单位进山）。只保留定义（上面已查）好让 modinfo 82 的存档能载入；
 	-- 山脉上的奇观改为站在相邻格加速、落款，离线测试 12b 覆盖。
 	local view = abMods["ABILITY_HSA_BAIMIAO_VIEW"] or {}
@@ -646,6 +649,13 @@ local function CheckCharges(pid, player)
 		check("涤尘光环对自身生效：A 计 " .. own .. " 个来源（含自身）", Num(A:GetProperty("HSA_DUST_COUNT")) == own, A:GetProperty("HSA_DUST_COUNT"))
 	end
 	check("A/B 没有上山能力（modinfo 83 停用，旧档单位也已关掉）", AbilityCount(A, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0 and AbilityCount(B, "ABILITY_HSA_MOLIANG_MOUNTAIN") == 0)
+	local wantLegacyMove = (HasPromo(A, "DICHEN") and A:GetProperty("HSA_NEW_DICHEN") ~= 1) and 1 or 0
+	local wantLegacyAtk = (HasPromo(A, "DIANJING") and A:GetProperty("HSA_NEW_DIANJING") ~= 1) and 1 or 0
+	check("旧档兼容能力仅对旧档已晋升单位开启（涤尘/点睛）",
+		AbilityCount(A, "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE") == wantLegacyMove
+		and AbilityCount(A, "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS") == wantLegacyAtk
+		and AbilityCount(B, "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE") == 0
+		and AbilityCount(B, "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS") == 0)
 	check("写意视野能力只在 B（写意）身上", AbilityCount(B, "ABILITY_HSA_BAIMIAO_VIEW") > 0 and AbilityCount(A, "ABILITY_HSA_BAIMIAO_VIEW") == 0)
 	local base = {}
 	for id in tostring(GetBoard(player, "HSAT_FREE_BASE") or ""):gmatch("%d+") do base[tonumber(id)] = true end

@@ -1161,6 +1161,46 @@ local function SyncMoliang(pUnit)
 			end
 		end
 	end
+	-- Units promoted after modinfo 83 are marked before taking 涤尘 / 点睛 so pre-82
+	-- saves still get the retired -1 move adjustment and +97 extra attacks once.
+	if not HasPromo(pUnit, "DICHEN") then
+		if pUnit:GetProperty("HSA_NEW_DICHEN") ~= 1 then pUnit:SetProperty("HSA_NEW_DICHEN", 1) end
+	elseif pUnit:GetProperty("HSA_NEW_DICHEN") ~= 1 and pUnit:GetProperty("HSA_LEGACY_DICHEN_CHECKED") ~= 1 then
+		local legacyMove = "ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE"
+		local maxMoves = SafeCall(function() return pUnit:GetMaxMoves() end)
+		if GameInfo.UnitAbilities[legacyMove] and type(maxMoves) == "number" then
+			local ability = pUnit:GetAbility()
+			local count = ability and SafeCall(function() return ability:GetAbilityCount(legacyMove) end, 0) or 0
+			local dustMoves = 0
+			if ability then
+				for _, b in ipairs({ 1, 2, 4, 8, 16, 32, 64, 128 }) do
+					if SafeCall(function() return ability:GetAbilityCount("ABILITY_HSA_DUST_MOVE_" .. b) end, 0) > 0 then
+						dustMoves = dustMoves + b
+					end
+				end
+			end
+			local expected = (GameInfo.Units[UNIT_MOLIANG].BaseMoves or 3)
+				+ (HasPromo(pUnit, "QIBI") and 1 or 0)
+				+ (HasPromo(pUnit, "XIAOYAO") and 2 or 0)
+				+ dustMoves
+			if count == 0 and maxMoves > expected then
+				if SetAbility(pUnit, legacyMove, true) then
+					pUnit:SetProperty("HSA_LEGACY_DICHEN_CHECKED", 1)
+					Log("Moliang " .. pUnit:GetID() .. " legacy Dichen +1 move cleared (" .. maxMoves .. " -> " .. (maxMoves - 1) .. ")")
+				end
+			else
+				pUnit:SetProperty("HSA_LEGACY_DICHEN_CHECKED", 1)
+			end
+		end
+	end
+	if not HasPromo(pUnit, "DIANJING") then
+		if pUnit:GetProperty("HSA_NEW_DIANJING") ~= 1 then pUnit:SetProperty("HSA_NEW_DIANJING", 1) end
+	elseif pUnit:GetProperty("HSA_NEW_DIANJING") ~= 1 then
+		local legacyAttacks = "ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS"
+		if GameInfo.UnitAbilities[legacyAttacks] and SetAbility(pUnit, legacyAttacks, true) then
+			Log("Moliang " .. pUnit:GetID() .. " legacy Dianjing extra attacks raised")
+		end
+	end
 	if GameInfo.UnitAbilities["ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC"]
 		and pUnit:GetProperty("HSA_DIANJING_ATTACK_TURN") ~= nil then
 		local thisTurn = pUnit:GetProperty("HSA_DIANJING_ATTACK_TURN") == Game.GetCurrentGameTurn()
@@ -2945,7 +2985,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix67 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix68 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -2953,4 +2993,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix67" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix68" end
