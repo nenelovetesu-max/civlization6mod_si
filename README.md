@@ -35,7 +35,7 @@
 ### GitHub 手动安装（Windows）
 
 1. 退出游戏，下载并解压本页的 ZIP。
-2. 只把 `Hongshan Academy` 文件夹复制到下方目录。如果压缩包中有 `HSA SelfTest`，请跳过这个开发用自检模组。
+2. 打开解压后的文件夹，只把其中的 `Hongshan Academy` 文件夹复制到下方目录。
 
    ```text
    文档\My Games\Sid Meier's Civilization VI\Mods\
