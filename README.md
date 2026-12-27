@@ -30,12 +30,26 @@
 
 ### 安装与启用
 
-两种安装方式任选其一。切换版本前，请先取消旧版订阅或把旧版文件夹移出 `Mods`。
+以下方式任选其一。切换版本前，请先取消旧版订阅或把旧版文件夹移出 `Mods`。从 GitHub 下载需要仓库访问权限。
 
 - **Steam 创意工坊（推荐）**　打开[模组页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3855244859)，点击「订阅」，等待 Steam 下载完成。后续更新由 Steam 自动下载。
 - **GitHub 手动安装（Windows）**　退出游戏，下载并解压 ZIP。只把其中的 `Hongshan Academy` 文件夹复制到「文档」下的 `My Games\Sid Meier's Civilization VI\Mods\` 目录。确认清单路径为 `Mods\Hongshan Academy\HongshanAcademy.modinfo`。
 
-启动游戏，在「附加内容 → 模组」中启用「宏山科学院 · 祀」。创建游戏时选择**《风云变幻》规则集**，然后选择领袖「祀」。如果找不到祀，请检查规则集和清单路径。
+- **Git 命令行**　只需安装 Git，无需 GitHub CLI（`gh`）。在 `Mods` 目录外打开终端，首次下载时运行
+
+  ```sh
+  git clone https://github.com/nenelovetesu-max/1.git Hongshan-Si
+  ```
+
+  以后在同一位置运行以下命令更新下载的副本
+
+  ```sh
+  git -C Hongshan-Si pull --ff-only
+  ```
+
+  每次下载或更新后，退出游戏，将 `Hongshan-Si` 中的 `Hongshan Academy` 文件夹按上方手动安装步骤复制到 `Mods`。更新时先把旧版移出 `Mods`。
+
+**启用模组**　启动游戏，在「附加内容 → 模组」中启用「宏山科学院 · 祀」。创建游戏时选择**《风云变幻》规则集**，然后选择领袖「祀」。如果找不到祀，请检查规则集和清单路径。
 
 ---
 
@@ -67,11 +81,25 @@ The game first looks for unfinished Technologies and Civics from the wonder’s 
 
 ### Installation and setup
 
-Choose one installation method. Before switching, unsubscribe from the previous version or move its folder out of `Mods`.
+Choose one installation method. Before switching, unsubscribe from the previous version or move its folder out of `Mods`. Both GitHub download methods require repository access.
 
 - **Steam Workshop (recommended)** — Open the [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3855244859), select **Subscribe**, and wait for Steam to finish downloading. Steam will download future updates automatically.
 - **Manual installation from GitHub (Windows)** — Close the game, download the ZIP, and extract it. Copy only the `Hongshan Academy` folder into `Documents\My Games\Sid Meier's Civilization VI\Mods\`. Check that the manifest is at `Mods\Hongshan Academy\HongshanAcademy.modinfo`.
 
-Launch the game and enable **Hongshan Academy - Si** under **Additional Content → Mods**. When creating a game, select the **Gathering Storm** ruleset and choose **Si** as your leader. If Si is missing from the list, check the ruleset and the manifest path.
+- **Git command line** — You only need Git. GitHub CLI (`gh`) is optional. Open a terminal outside `Mods` and run this command once.
+
+  ```sh
+  git clone https://github.com/nenelovetesu-max/1.git Hongshan-Si
+  ```
+
+  For future updates, run this command from the same location.
+
+  ```sh
+  git -C Hongshan-Si pull --ff-only
+  ```
+
+  After each download or update, close the game and copy the `Hongshan Academy` folder from `Hongshan-Si` into `Mods` as described above. Move any previous copy out of `Mods` first.
+
+**Enable the mod** — Launch the game and enable **Hongshan Academy - Si** under **Additional Content → Mods**. When creating a game, select the **Gathering Storm** ruleset and choose **Si** as your leader. If Si is missing from the list, check the ruleset and the manifest path.
 
 [返回中文](#简体中文) · [Back to English](#english)
