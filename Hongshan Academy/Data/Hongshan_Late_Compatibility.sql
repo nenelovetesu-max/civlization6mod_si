@@ -9,32 +9,24 @@ SET PrereqTech = CASE WHEN EXISTS (SELECT 1 FROM Civics WHERE CivicType = 'CIVIC
 WHERE DistrictType = 'DISTRICT_HONGSHAN_YUANYUAN'
   AND EXISTS (SELECT 1 FROM Districts WHERE DistrictType = 'DISTRICT_NEIGHBORHOOD');
 
--- Read the same template as Hongshan_Project.sql after balance mods have set its cost (x4 since
--- modinfo 82, x2 before).
-WITH Template AS (
-    SELECT Cost, CostProgressionModel, CostProgressionParam1
-    FROM Projects
-    WHERE ProjectType IN ('PROJECT_ENHANCE_DISTRICT_THEATER', 'PROJECT_ENHANCE_DISTRICT_CAMPUS',
-                          'PROJECT_ENHANCE_DISTRICT_HOLY_SITE', 'PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB')
-    ORDER BY (ProjectType = 'PROJECT_ENHANCE_DISTRICT_THEATER') DESC, ProjectType
-    LIMIT 1
-)
+-- Reapply the shared Fireworks price after balance mods update the project table.
 UPDATE Projects
-SET Cost = (SELECT Cost * 4 FROM Template),
-    CostProgressionModel = (SELECT CostProgressionModel FROM Template),
-    CostProgressionParam1 = (SELECT CostProgressionParam1 FROM Template)
-WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS' AND EXISTS (SELECT 1 FROM Template);
+SET Cost = 50,
+    CostProgressionModel = 'COST_PROGRESSION_GAME_PROGRESS',
+    CostProgressionParam1 = 1500
+WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS';
 
 -- The gameplay script grants shared points instead of fixed points by class.
 DELETE FROM Project_GreatPersonPoints WHERE ProjectType = 'PROJECT_HONGSHAN_FIREWORKS';
 
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:
--- cost 100, +240 for every 墨魉 trained or bought (modinfo 88; 80 / +80 before), maintenance 5,
+-- cost 50, +20 for every 墨魉 trained or bought (modinfo 123; 60 / +20 in 122, 60 / +30 in 121,
+-- 60 / +60 in 93-120), maintenance 5,
 -- melee 20, ranged 10, range 2.
 UPDATE Units
-SET Cost = 100,
+SET Cost = 50,
     CostProgressionModel = 'COST_PROGRESSION_PREVIOUS_COPIES',
-    CostProgressionParam1 = 240,
+    CostProgressionParam1 = 20,
     Maintenance = 5,
     Combat = 20,
     RangedCombat = 10,

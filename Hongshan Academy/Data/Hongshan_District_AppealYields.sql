@@ -1,12 +1,7 @@
--- Yuanyuan Manor: Food, Gold, Tourism and Production are each 25% of the Manor's own Housing,
--- minimum 1 (modinfo 82): Appeal Housing plus the Housing from adjacent Mountains, wonders and a
--- River, the district on its own, without policies or buildings. The Lua script works the amount
--- out per Manor and writes it as 6 bit properties HSA_YYZ_Y_B0 .. _B5 on the Manor's tile; the
--- HSA_ATT_YYZ_* modifiers at the end of this file turn them into the district's Food, Gold and
--- Tourism (Production is a city yield, Hongshan_Civ_LuaYields.sql). The gameplay script attaches
--- the HSA_ATT_* modifiers once per player, so saves from older versions get them too.
--- Until modinfo 81 only Appeal Housing counted, by Appeal bands. Those modifiers keep their ids
--- with Amount 0 and no TraitModifiers rows, so instances in older saves resolve to zero.
+-- Yuanyuan Manor: Food, Gold, Tourism and Production are each 25% of appeal housing,
+-- rounded to the nearest whole point (minimum 1). Gameplay writes HSA_YYZ_Y_B0 .. _B5
+-- on the Manor tile for district Food, Gold and Tourism; Production is a city yield.
+-- Older appeal band modifier IDs stay inert so their saved instances resolve to zero.
 CREATE TEMP TABLE HSA_ManorYieldBands AS
 WITH Manor AS (
     SELECT DistrictType, Housing FROM Districts WHERE DistrictType = 'DISTRICT_HONGSHAN_YUANYUAN'

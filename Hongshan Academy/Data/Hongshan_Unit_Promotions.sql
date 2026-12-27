@@ -1,16 +1,11 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.6.29
 -- 墨魉 promotion tree (PROMOTION_CLASS_HSA_MOLIANG).
---   left : 自在 (+5 strength, +1 charge) -> 逍遥 (+2 move, +1 range, move after attacking, +1 charge)
---          -> 涤尘 (+1 charge; the 墨魉 itself and adjacent friendly combat units +2 strength and
---             +1 move per 涤尘 source, stacking without a cap; worked out by the Lua script)
---   right: 研墨 (+3 charges; the Pyramids' +2 is every 墨魉's own since v0.6.32-fix38) -> 起笔 (+1 move, +2 strength, +3 charges)
---          -> 写意 (key BAIMIAO: +3 charges, a new 墨魉 appears in the capital, +2 sight and sees
---             through every tile: the Spyglass / Sentry effects, copied, and ABILITY_HSA_BAIMIAO_VIEW)
---   final: 点睛 (needs 涤尘 or 写意): attacks unaffected by ZOC, any number of attacks while
---          movement is left (each costs 1 movement), +1 strength and +2 charges per era
---          (including the Ancient and current eras), and hidden respawn on combat death
---   modinfo 82: 逍遥 and 涤尘 swapped levels (names and effects together), and each level can be
---   reached from either side of the level below it.
+-- Left: 自在 (+5 strength, +1 charge), 逍遥 (+1 move, +1 charge, ignores ZOC and
+-- can move after attacking), 涤尘 (+1 charge; a stacking strength, movement and healing aura).
+-- Right: 研墨 (+3 charges), 起笔 (+1 move, +3 charges and a damage floor), 写意
+-- (+3 charges, +2 sight, sees through terrain and features, spawns a Moliang in the capital).
+-- 点睛: +1 range, attacks while movement remains, bonus damage, +3 charges per era
+-- including Ancient, and respawn after death. Gameplay.lua settles damage and healing.
 -- (Ignoring terrain is the unit's own ability now, Hongshan_Unit.sql.)
 -- Build charges, the 点睛 era bonuses and 写意's new 墨魉 are done by
 -- Scripts/Hongshan_Gameplay.lua (it checks which promotions a unit has).
@@ -141,18 +136,13 @@ INSERT INTO UnitPromotions SELECT * FROM HSA_TmpPromo
 	  AND EXISTS (SELECT 1 FROM UnitPromotionClasses WHERE PromotionClassType = 'PROMOTION_CLASS_HSA_MOLIANG');
 DROP TABLE HSA_TmpPromo;
 
--- prerequisites: several rows for one promotion = any one of them is enough. Each level can be
--- reached from either side of the level below it (modinfo 82), like the base game's melee tree.
+-- Prerequisites stay in each column. The final promotion accepts either column's last promotion.
 CREATE TEMP TABLE HSA_PromoLinks (Promotion TEXT, Prereq TEXT);
 INSERT INTO HSA_PromoLinks VALUES
 	('PROMOTION_HSA_XIAOYAO', 'PROMOTION_HSA_ZIZAI'),
-	('PROMOTION_HSA_XIAOYAO', 'PROMOTION_HSA_YANMO'),
 	('PROMOTION_HSA_QIBI', 'PROMOTION_HSA_YANMO'),
-	('PROMOTION_HSA_QIBI', 'PROMOTION_HSA_ZIZAI'),
 	('PROMOTION_HSA_DICHEN', 'PROMOTION_HSA_XIAOYAO'),
-	('PROMOTION_HSA_DICHEN', 'PROMOTION_HSA_QIBI'),
 	('PROMOTION_HSA_BAIMIAO', 'PROMOTION_HSA_QIBI'),
-	('PROMOTION_HSA_BAIMIAO', 'PROMOTION_HSA_XIAOYAO'),
 	('PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_DICHEN'),
 	('PROMOTION_HSA_DIANJING', 'PROMOTION_HSA_BAIMIAO');
 INSERT INTO UnitPromotionPrereqs (UnitPromotion, PrereqUnitPromotion)
@@ -193,7 +183,7 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_PROMO_DICHEN_MOVE', 'Amount', 0),   -- retired (modinfo 82): saved instances resolve to zero
 	('HSA_PROMO_QIBI_MOVE', 'Amount', 1),
 	('HSA_PROMO_DIANJING_MOVE', 'Amount', 1),
-	('HSA_PROMO_XIAOYAO_MOVE', 'Amount', 2),
+	('HSA_PROMO_XIAOYAO_MOVE', 'Amount', 2),   -- +1 in modinfo 94-96, +2 again since modinfo 97
 	('HSA_PROMO_DICHEN_AURA', 'ModifierId', 'HSA_DUST_STRENGTH'),
 	('HSA_DUST_STRENGTH', 'Amount', 2);
 INSERT INTO ModifierStrings (ModifierId, Context, Text) VALUES
@@ -205,7 +195,7 @@ INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_ZIZAI', 'HSA_PROMO_ZIZAI_CS' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_ZIZAI');
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_QIBI', 'HSA_PROMO_QIBI_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI');
--- 逍遥: +2 movement, +1 range, and move after attacking; its charge comes from the Lua script.
+-- 逍遥: +2 movement and move after attacking; its charge comes from the Lua script.
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_XIAOYAO', 'HSA_PROMO_XIAOYAO_MOVE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
 INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
@@ -217,12 +207,50 @@ INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 	SELECT 'PROMOTION_HSA_DIANJING', ModifierId FROM Modifiers WHERE ModifierId = 'COSSACK_MOVE_AND_ATTACK'
 	AND EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_DIANJING');
 
--- After attacking, the gameplay script activates the engine's native Zone of Control exemption.
-INSERT INTO Types (Type, Kind) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'KIND_ABILITY');
-INSERT INTO TypeTags (Type, Tag) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'CLASS_HONGSHAN_MOLIANG');
-INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES ('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 1);
+-- Keep the old ability so stored instances can be switched off on load.
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'KIND_ABILITY'),
+	('ABILITY_HSA_XIAOYAO_IGNORE_ZOC', 'KIND_ABILITY'),
+	('ABILITY_HSA_MOLIANG_PROMOTE_FREE', 'KIND_ABILITY'),
+	('MODIFIER_HSA_UNIT_PROMOTE_NO_FINISH_MOVES', 'KIND_MODIFIER');
+INSERT INTO TypeTags (Type, Tag) VALUES
+	('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 'CLASS_HONGSHAN_MOLIANG'),
+	('ABILITY_HSA_XIAOYAO_IGNORE_ZOC', 'CLASS_HONGSHAN_MOLIANG'),
+	('ABILITY_HSA_MOLIANG_PROMOTE_FREE', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+	('ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', 1),
+	('ABILITY_HSA_XIAOYAO_IGNORE_ZOC', 1),
+	('ABILITY_HSA_MOLIANG_PROMOTE_FREE', 1);
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
-	SELECT 'ABILITY_HSA_DIANJING_AFTER_ATTACK_ZOC', ModifierId FROM Modifiers WHERE ModifierId = 'IGNOREZOC_IGNORE_ZOC';
+	SELECT 'ABILITY_HSA_XIAOYAO_IGNORE_ZOC', ModifierId FROM Modifiers WHERE ModifierId = 'IGNOREZOC_IGNORE_ZOC';
+
+-- Match the stock Gran Colombia effect's player-units collection, filtered to Moliang.
+-- Keep the old ability ID for saved units; the Lua refresh attaches this player modifier.
+INSERT INTO Types (Type, Kind) VALUES
+    ('MODIFIER_HSA_MOLIANG_PROMOTION_CONTINUITY', 'KIND_MODIFIER');
+INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType) VALUES
+    ('MODIFIER_HSA_MOLIANG_PROMOTION_CONTINUITY', 'COLLECTION_PLAYER_UNITS', 'EFFECT_ADJUST_UNIT_PROMOTE_NO_FINISH_MOVES');
+INSERT INTO Requirements (RequirementId, RequirementType) VALUES
+    ('HSA_REQ_PROMOTE_MOLIANG', 'REQUIREMENT_UNIT_TYPE_MATCHES');
+INSERT INTO RequirementArguments (RequirementId, Name, Value) VALUES
+    ('HSA_REQ_PROMOTE_MOLIANG', 'UnitType', 'UNIT_HONGSHAN_MOLIANG');
+INSERT INTO RequirementSets (RequirementSetId, RequirementSetType) VALUES
+    ('HSA_RS_PROMOTE_MOLIANG', 'REQUIREMENTSET_TEST_ALL');
+INSERT INTO RequirementSetRequirements (RequirementSetId, RequirementId) VALUES
+    ('HSA_RS_PROMOTE_MOLIANG', 'HSA_REQ_PROMOTE_MOLIANG');
+-- Keep the legacy effect definition available to the saved instance until its ability is removed.
+INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType) VALUES
+    ('MODIFIER_HSA_UNIT_PROMOTE_NO_FINISH_MOVES', 'COLLECTION_OWNER', 'EFFECT_ADJUST_UNIT_PROMOTE_NO_FINISH_MOVES');
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
+    ('HSA_MOLIANG_PROMOTE_FREE', 'MODIFIER_HSA_UNIT_PROMOTE_NO_FINISH_MOVES', NULL),
+    ('HSA_ATT_MOLIANG_PROMOTE_FREE', 'MODIFIER_HSA_MOLIANG_PROMOTION_CONTINUITY', 'HSA_RS_PROMOTE_MOLIANG');
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+    ('HSA_MOLIANG_PROMOTE_FREE', 'NoFinishMoves', 1),
+    ('HSA_ATT_MOLIANG_PROMOTE_FREE', 'NoFinishMoves', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+    ('ABILITY_HSA_MOLIANG_PROMOTE_FREE', 'HSA_MOLIANG_PROMOTE_FREE');
+
+INSERT OR REPLACE INTO GlobalParameters (Name, Value) VALUES ('HSA_MOLIANG_PRACTICE_STEP', 15);
 
 -- Forbid ranged orders at zero movement even when the engine still allows extra attacks.
 INSERT INTO Types (Type, Kind) VALUES
@@ -239,15 +267,41 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 	('ABILITY_HSA_MOLIANG_NO_RANGED_MOVES', 'HSA_MOLIANG_DISABLE_RANGED');
 
--- Extra attacks use the engine's attack counter; the script settles their movement: each attack
--- costs 1 movement, so movement is the only limit (modinfo 82; +2 attacks before).
+-- One base attack plus two extras. The script shares that limit with custom air strikes and old saves.
 INSERT INTO Modifiers (ModifierId,ModifierType) VALUES
  ('HSA_DIANJING_EXTRA_ATTACKS','MODIFIER_UNIT_ADJUST_NUM_ATTACKS');
-INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',99);
+INSERT INTO ModifierArguments (ModifierId,Name,Value) VALUES ('HSA_DIANJING_EXTRA_ATTACKS','Amount',2);
 INSERT INTO UnitPromotionModifiers VALUES ('PROMOTION_HSA_DIANJING','HSA_DIANJING_EXTRA_ATTACKS');
 
--- 逍遥: +1 range (for the ranged attack). Our own type, with the effect of the base
--- "adjust attack range" modifier (the Siege promotion Forward Observers uses it).
+-- Use the engine's melee combat requirement without an attacker/defender requirement.
+-- Give this via a synced ability so already-promoted units also receive it on load.
+INSERT INTO RequirementSets (RequirementSetId, RequirementSetType) VALUES
+ ('HSA_XIAOYAO_MELEE_REQUIREMENTS', 'REQUIREMENTSET_TEST_ALL');
+INSERT INTO RequirementSetRequirements (RequirementSetId, RequirementId) VALUES
+ ('HSA_XIAOYAO_MELEE_REQUIREMENTS', 'MELEE_COMBAT_REQUIREMENTS');
+INSERT INTO Types (Type, Kind) VALUES
+ ('ABILITY_HSA_XIAOYAO_MELEE', 'KIND_ABILITY'),
+ ('ABILITY_HSA_MOLIANG_ATTACK_LIMIT', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+ ('ABILITY_HSA_XIAOYAO_MELEE', 'CLASS_HONGSHAN_MOLIANG'),
+ ('ABILITY_HSA_MOLIANG_ATTACK_LIMIT', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+ ('ABILITY_HSA_XIAOYAO_MELEE', 1),
+ ('ABILITY_HSA_MOLIANG_ATTACK_LIMIT', 1);
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
+ ('HSA_XIAOYAO_MELEE_STRENGTH', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', 'HSA_XIAOYAO_MELEE_REQUIREMENTS'),
+ ('HSA_MOLIANG_ATTACK_LIMIT', 'MODIFIER_PLAYER_UNIT_ADJUST_CANNOT_ATTACK', NULL);
+INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
+ ('HSA_XIAOYAO_MELEE_STRENGTH', 'Amount', 10),
+ ('HSA_MOLIANG_ATTACK_LIMIT', 'Disable', 'true');
+INSERT INTO ModifierStrings (ModifierId, Context, Text) VALUES
+ ('HSA_XIAOYAO_MELEE_STRENGTH', 'Preview', 'LOC_HSA_PROMO_XIAOYAO_MELEE_PREVIEW');
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+ ('ABILITY_HSA_XIAOYAO_MELEE', 'HSA_XIAOYAO_MELEE_STRENGTH'),
+ ('ABILITY_HSA_MOLIANG_ATTACK_LIMIT', 'HSA_MOLIANG_ATTACK_LIMIT');
+
+-- 点睛 and 写意 (modinfo 97): +1 range each. Retire the 逍遥 range modifier for saved instances.
+-- Use the base "adjust attack range" modifier (the Siege promotion Forward Observers uses it).
 INSERT INTO Types (Type, Kind) VALUES
 	('MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE', 'KIND_MODIFIER');
 INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType)
@@ -255,11 +309,37 @@ INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType)
 		(SELECT EffectType FROM DynamicModifiers WHERE ModifierType = 'MODIFIER_UNIT_ADJUST_ATTACK_RANGE'),
 		'EFFECT_ADJUST_UNIT_ATTACK_RANGE');
 INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
-	('HSA_PROMO_XIAOYAO_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
+	('HSA_PROMO_XIAOYAO_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE'),
+	('HSA_PROMO_DIANJING_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE'),
+	('HSA_PROMO_BAIMIAO_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-	('HSA_PROMO_XIAOYAO_RANGE', 'Amount', 1);
-INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
-	SELECT 'PROMOTION_HSA_XIAOYAO', 'HSA_PROMO_XIAOYAO_RANGE' WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_XIAOYAO');
+	('HSA_PROMO_XIAOYAO_RANGE', 'Amount', 0),
+	('HSA_PROMO_DIANJING_RANGE', 'Amount', 1),
+	('HSA_PROMO_BAIMIAO_RANGE', 'Amount', 1);
+-- The script turns these abilities on for units with the promotion (SyncMoliang).
+INSERT INTO Types (Type, Kind) VALUES
+	('ABILITY_HSA_DIANJING_RANGE', 'KIND_ABILITY'),
+	('ABILITY_HSA_BAIMIAO_RANGE', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES
+	('ABILITY_HSA_DIANJING_RANGE', 'CLASS_HONGSHAN_MOLIANG'),
+	('ABILITY_HSA_BAIMIAO_RANGE', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
+	('ABILITY_HSA_DIANJING_RANGE', 1),
+	('ABILITY_HSA_BAIMIAO_RANGE', 1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
+	('ABILITY_HSA_DIANJING_RANGE', 'HSA_PROMO_DIANJING_RANGE'),
+	('ABILITY_HSA_BAIMIAO_RANGE', 'HSA_PROMO_BAIMIAO_RANGE');
+
+-- Cancel the saved copy of the retired 逍遥 modifier only when it still grants range.
+INSERT INTO Types (Type, Kind) VALUES ('ABILITY_HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 'KIND_ABILITY');
+INSERT INTO TypeTags (Type, Tag) VALUES ('ABILITY_HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 'CLASS_HONGSHAN_MOLIANG');
+INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES ('ABILITY_HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 1);
+INSERT INTO Modifiers (ModifierId, ModifierType)
+VALUES ('HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 'MODIFIER_HSA_UNIT_ADJUST_ATTACK_RANGE');
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+VALUES ('HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 'Amount', -1);
+INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
+VALUES ('ABILITY_HSA_MOLIANG_LEGACY_XIAOYAO_RANGE', 'HSA_MOLIANG_LEGACY_XIAOYAO_RANGE');
 
 -- Existing units can retain a base range of 1 in saves made before the range change.
 INSERT INTO Types (Type, Kind) VALUES
@@ -291,8 +371,7 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 	('ABILITY_HSA_MOLIANG_LEGACY_DICHEN_MOVE', 'HSA_MOLIANG_LEGACY_DICHEN_MOVE');
 
--- Units promoted to 点睛 before modinfo 82 hold only +2 extra attacks in the save instead of 99.
--- SyncMoliang switches this on for those legacy units so they gain the same 99 extra attacks.
+-- Keep the old migration ability defined for existing saves. SyncMoliang turns it off.
 INSERT INTO Types (Type, Kind) VALUES
 	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'KIND_ABILITY');
 INSERT INTO TypeTags (Type, Tag) VALUES
@@ -302,7 +381,7 @@ INSERT INTO UnitAbilities (UnitAbilityType, Inactive) VALUES
 INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
 	('HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'MODIFIER_UNIT_ADJUST_NUM_ATTACKS');
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-	('HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'Amount', 97);
+	('HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'Amount', 0);
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId) VALUES
 	('ABILITY_HSA_MOLIANG_LEGACY_DIANJING_ATTACKS', 'HSA_MOLIANG_LEGACY_DIANJING_ATTACKS');
 
@@ -330,10 +409,7 @@ INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
 INSERT INTO Modifiers (ModifierId, ModifierType) VALUES
     ('HSA_PROMO_QIBI_CS', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH');
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-    ('HSA_PROMO_QIBI_CS', 'Amount', 2);
-INSERT INTO UnitPromotionModifiers (UnitPromotionType, ModifierId)
-    SELECT 'PROMOTION_HSA_QIBI', 'HSA_PROMO_QIBI_CS'
-    WHERE EXISTS (SELECT 1 FROM UnitPromotions WHERE UnitPromotionType = 'PROMOTION_HSA_QIBI');
+    ('HSA_PROMO_QIBI_CS', 'Amount', 0); -- retire the old bonus in saved instances
 INSERT INTO ModifierStrings (ModifierId, Context, Text) VALUES
     ('HSA_PROMO_QIBI_CS', 'Preview', 'LOC_HSA_PROMO_QIBI_PREVIEW');
 

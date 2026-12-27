@@ -1,2 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Context Name="Hongshan_MoliangPanel"/>
+<Context Name="Hongshan_MoliangPanel">
+    <WorldAnchor ID="Impact1" Hidden="1"><Image ID="Burst1" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
+    <WorldAnchor ID="Impact2" Hidden="1"><Image ID="Burst2" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
+    <WorldAnchor ID="Impact3" Hidden="1"><Image ID="Burst3" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
+    <WorldAnchor ID="Impact4" Hidden="1"><Image ID="Burst4" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
+</Context>

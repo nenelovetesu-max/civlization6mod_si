@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="89">
+<Mod id="e6057197-032d-4248-8abf-aa0ad3d56a3a" version="127">
 	<Properties>
 		<Name>宏山科学院 · 祀 (Hongshan Academy - Si)</Name>
 		<Teaser />
+		<Description>&#160;</Description>
 		<Authors>Hongshan Academy mod</Authors>
 		<AffectsSavedGames>1</AffectsSavedGames>
 		<CompatibleVersions>1.2,2.0</CompatibleVersions>
@@ -317,6 +318,8 @@
 			<File>Data/Hongshan_Colors.sql</File>
 		</UpdateColors>
 		<ImportFiles id="HSA_Textures" criteria="HSA_GatheringStorm">
+			<File>Textures/HSA_Dragon111.dds</File>
+			<File>Textures/HSA_Verdict111.dds</File>
 			<File>Textures/HSA_Civ_128.dds</File>
 			<File>Textures/HSA_Civ_200.dds</File>
 			<File>Textures/HSA_Civ_22.dds</File>
@@ -412,6 +415,8 @@
 			<File>UI/HSAWonderStart.lua</File>
 			<File>UI/HSAYieldRelay.lua</File>
 			<File>UI/HSAFireworksPoints.lua</File>
+			<File>UI/HSAMoliangAir.lua</File>
+			<File>UI/GreatPeoplePopup_Hongshan.lua</File>
 			<File>UI/HSAFireworksPanel.lua</File>
 			<File>UI/HSAYieldRelay.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
@@ -489,7 +494,7 @@
 			<Properties><Context>InGame</Context></Properties>
 			<File>UI/HSAYieldRelay.xml</File>
 		</AddUserInterfaces>
-		<AddUserInterfaces id="HSA_FireworksPanel" criteria="HSA_GatheringStorm">
+		<AddUserInterfaces id="HSA_FireworksCredits" criteria="HSA_GatheringStorm">
 			<Properties><Context>InGame</Context></Properties>
 			<File>UI/HSAFireworksPanel.xml</File>
 		</AddUserInterfaces>
@@ -498,6 +503,9 @@
 			<File>Platforms/Windows/Audio/Hongshan_Music.bnk</File>
 			<File>Platforms/Windows/Audio/Hongshan_Music.txt</File>
 			<File>Platforms/Windows/Audio/Hongshan_Music.xml</File>
+			<File>Platforms/Windows/Audio/HSA_MoliangFX.bnk</File>
+			<File>Platforms/Windows/Audio/HSA_MoliangFX.txt</File>
+			<File>Platforms/Windows/Audio/HSA_MoliangFX.xml</File>
 			<File>Platforms/Windows/Audio/474446781.wem</File>
 			<File>Platforms/Windows/Audio/931865925.wem</File>
 		</UpdateAudio>
@@ -587,6 +595,8 @@
 		<File>Icons/Hongshan_SignoffIcon.sql</File>
 		<File>UI/Hongshan_UnitPanel.lua</File>
 		<File>UI/HSASelectedUnit.lua</File>
+		<File>Textures/HSA_Dragon111.dds</File>
+		<File>Textures/HSA_Verdict111.dds</File>
 		<File>Textures/HSA_Civ_128.dds</File>
 		<File>Textures/HSA_Civ_200.dds</File>
 		<File>Textures/HSA_Civ_22.dds</File>
@@ -670,6 +680,9 @@
 		<File>Platforms/Windows/Audio/Hongshan_Music.bnk</File>
 		<File>Platforms/Windows/Audio/Hongshan_Music.txt</File>
 		<File>Platforms/Windows/Audio/Hongshan_Music.xml</File>
+		<File>Platforms/Windows/Audio/HSA_MoliangFX.bnk</File>
+		<File>Platforms/Windows/Audio/HSA_MoliangFX.txt</File>
+		<File>Platforms/Windows/Audio/HSA_MoliangFX.xml</File>
 		<File>Platforms/Windows/Audio/474446781.wem</File>
 		<File>Platforms/Windows/Audio/931865925.wem</File>
 		<File>UI/HSALeaderScene.lua</File>
@@ -679,6 +692,8 @@
 		<File>UI/HSAYieldRelay.lua</File>
 		<File>UI/HSAYieldRelay.xml</File>
 		<File>UI/HSAFireworksPoints.lua</File>
+		<File>UI/HSAMoliangAir.lua</File>
+		<File>UI/GreatPeoplePopup_Hongshan.lua</File>
 		<File>UI/HSAFireworksPanel.lua</File>
 		<File>UI/HSAFireworksPanel.xml</File>
         <File>UI/HSADiplomacyActionView.lua</File>
@@ -694,6 +709,8 @@
 		<File>Text/HSAWonderHover_Text.xml</File>
 		<File>HongshanAcademy.dep</File>
 		<File>ArtDefs/Districts.artdef</File>
+		<File>ArtDefs/HSA_Units.artdef</File>
+		<File>ArtDefs/HSA_VFX.artdef</File>
 		<File>Data/Hongshan_AI_War.sql</File>
 		<File>Data/Hongshan_AI_Moliang.sql</File>
 		<File>Data/Hongshan_Moments.xml</File>
@@ -701,5 +718,29 @@
 		<File>Textures/Moment_Hongshan_Moliang.dds</File>
 		<File>Platforms/Windows/BLPs/HSA_SaveIcons.blp</File>
 		<File>Platforms/MacOS/BLPs/HSA_SaveIcons.blp</File>
+		<File>Platforms/MacOS/BLPs/HSA_AyaoUnit.blp</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Death</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Idle</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Melee</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Move</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Ranged</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_DiffuseTint_HSA_Ayao_Body_null</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_DiffuseTint_HSA_Ayao_Detail_null</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_AO</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Gloss</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Normal0</File>
+		<File>Platforms/MacOS/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Normal1</File>
+		<File>Platforms/Windows/BLPs/HSA_AyaoUnit.blp</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Death</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Idle</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Melee</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Move</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/ANIMATION_HSA_Ayao_Ranged</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_DiffuseTint_HSA_Ayao_Body_null</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_DiffuseTint_HSA_Ayao_Detail_null</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_AO</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Gloss</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Normal0</File>
+		<File>Platforms/Windows/BLPs/SHARED_DATA/TEXTURE_HSA_Unit_Normal1</File>
 	</Files>
 </Mod>

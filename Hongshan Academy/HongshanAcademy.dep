@@ -323,7 +323,9 @@
 		</Element>
 		<Element>
 			<ConsumerName text="Units"/>
-			<ArtDefDependencyPaths/>
+			<ArtDefDependencyPaths>
+				<Element text="HSA_Units.artdef"/>
+			</ArtDefDependencyPaths>
 			<LibraryDependencies>
 				<Element text="Unit"/>
 				<Element text="VFX"/>
@@ -333,7 +335,9 @@
 		</Element>
 		<Element>
 			<ConsumerName text="VFX"/>
-			<ArtDefDependencyPaths/>
+			<ArtDefDependencyPaths>
+				<Element text="HSA_VFX.artdef"/>
+			</ArtDefDependencyPaths>
 			<LibraryDependencies>
 				<Element text="VFX"/>
 				<Element text="Light"/>
@@ -394,6 +398,20 @@
 				<Element text="StrategicView.artdef"/>
 				<Element text="Districts.artdef"/>
 			</ArtDefDependencyPaths>
+		</Element>
+		<Element>
+			<ArtDefPath text="HSA_Units.artdef"/>
+			<ArtDefDependencyPaths>
+				<Element text="Units.artdef"/>
+				<Element text="Cultures.artdef"/>
+				<Element text="Eras.artdef"/>
+				<Element text="HSA_Units.artdef"/>
+				<Element text="VFX.artdef"/>
+			</ArtDefDependencyPaths>
+		</Element>
+		<Element>
+			<ArtDefPath text="HSA_VFX.artdef"/>
+			<ArtDefDependencyPaths/>
 		</Element>
 	</ArtDefDependencies>
 	<LibraryDependencies>
@@ -513,7 +531,9 @@
 		</Element>
 		<Element>
 			<LibraryName text="Unit"/>
-			<PackageDependencies/>
+			<PackageDependencies>
+				<Element text="HSA_AyaoUnit.blp"/>
+			</PackageDependencies>
 		</Element>
 		<Element>
 			<LibraryName text="VFX"/>

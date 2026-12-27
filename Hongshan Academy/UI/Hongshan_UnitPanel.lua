@@ -19,6 +19,7 @@ end
 
 -- the wonder on a tile, finished ones included (shared with the plot tooltip)
 include("HSAWonderYields")
+include("HSAMoliangAir")
 
 -- Manual wonder production for the selected Moliang.
 local moliang = GameInfo.Units["UNIT_HONGSHAN_MOLIANG"]
@@ -35,9 +36,10 @@ local function ModParameter(name, default)
     end
     return value or default
 end
-local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 7.5)
+local percent = ModParameter("HSA_MOLIANG_RUSH_PERCENT", 5)
 -- 落款 (same numbers as Scripts/Hongshan_Gameplay.lua)
-local SIGNOFF_PCT, SIGNOFF_REFUND_PCT = 15, 1
+local SIGNOFF_PCT = ModParameter("HSA_MOLIANG_SIGNOFF_PERCENT", 10)
+local SIGNOFF_REFUND_PCT = 1
 
 -- The plot index of a wonder's construction site from the build queue, or nil.
 -- Accepts a plot index or a plot object; tries the index first, then the hash.
@@ -376,8 +378,42 @@ end
 local PICK_OVERLAY = "PlacementValidOverlay"
 local pick -- { kind = "rush" | "signoff", owner, unitID, plots = { [plotID] = true }, pressed }
 
+local airTag = DB.MakeHash("HSA_MoliangAirStrike")
+local airCommand = GameInfo.UnitOperations and GameInfo.UnitOperations["UNITOPERATION_RANGE_ATTACK"]
+local function AirTargets(unit)
+    local owner = unit:GetOwner()
+    local visibility = PlayersVisibility and PlayersVisibility[owner]
+    if not visibility or not HSAMoliangAir.CanFire(unit) or not Players[owner]:IsTurnActive() then return end
+    local diplomacy = Players[owner]:GetDiplomacy()
+    local candidates = {}
+    for _, other in ipairs(PlayerManager.GetAlive()) do
+        if other:GetID() ~= owner and diplomacy:IsAtWarWith(other:GetID()) then
+            for _, target in other:GetUnits():Members() do
+                local plot = HSAMoliangAir.TargetPlot(unit, target, diplomacy, visibility)
+                if plot then
+                    local plotID = plot:GetIndex()
+                    local hp = target:GetMaxDamage() - target:GetDamage()
+                    local previous = candidates[plotID]
+                    if not previous or hp < previous.hp or (hp == previous.hp and target:GetID() < previous.id) then
+                        candidates[plotID] = { hp = hp, id = target:GetID(), PlotID = plotID,
+                            Params = { OnStart = "HSA_MoliangAirStrike", UnitID = unit:GetID(),
+                                TargetOwner = target:GetOwner(), TargetID = target:GetID(), PlotID = plotID,
+                                Moves = unit:GetMovesRemaining(), Turn = Game.GetCurrentGameTurn(),
+                                Revision = unit:GetProperty("HSA_AIR_STRIKE_REV") or 0 } }
+                    end
+                end
+            end
+        end
+    end
+    local targets = {}
+    for _, candidate in pairs(candidates) do targets[#targets + 1] = candidate end
+    table.sort(targets, function(a, b) return a.PlotID < b.PlotID end)
+    return targets
+end
+
 local function PickTargets(unit, kind)
     if kind == "rush" then return RushState(unit, unit:GetProperty("HSA_CHARGES") or 0) end
+    if kind == "air" then return AirTargets(unit) end
     return SignoffState(unit)
 end
 
@@ -499,7 +535,7 @@ function OnInputHandler(input)
     if pick then
         local ok, taken = pcall(PickInput, input)
         if not ok then
-            print("Hongshan wonder pick: " .. tostring(taken))
+            print("Hongshan target selection: " .. tostring(taken))
             EndPick()
         elseif taken then
             return true
@@ -527,6 +563,32 @@ for _, name in ipairs({ "UnitMoveComplete", "UnitRemovedFromMap" }) do
 end
 if Events.LocalPlayerTurnEnd then Events.LocalPlayerTurnEnd.Add(EndPick) end
 
+local practiceTag = DB.MakeHash("HSA_MoliangPractice")
+local promoteCommand = GameInfo.UnitCommands["UNITCOMMAND_PROMOTE"]
+local pointing = GameInfo.UnitPromotions and GameInfo.UnitPromotions["PROMOTION_HSA_DIANJING"]
+local shownPractice
+local function AddPracticeAction(unit, actions)
+    if not pointing or not promoteCommand or not unit:GetExperience():HasPromotion(pointing.Index) then
+        shownPractice = nil
+        return
+    end
+    local owner, id = unit:GetOwner(), unit:GetID()
+    local rank = unit:GetProperty("HSA_PRACTICE_RANK") or 0
+    local progress = unit:GetProperty("HSA_PRACTICE_XP") or 0
+    shownPractice = { owner = owner, id = id, rank = rank, progress = progress }
+    local cost = (5 + rank) * ModParameter("HSA_MOLIANG_PRACTICE_STEP", 15)
+    local title = Locale.Lookup("LOC_HSA_MOLIANG_PRACTICE_NAME")
+    local tip = title .. "[NEWLINE]" .. Locale.Lookup("LOC_HSA_MOLIANG_PRACTICE_TT", progress, cost)
+    AddActionToTable(actions, promoteCommand, progress < cost or not Players[owner]:IsTurnActive(), tip, practiceTag, function()
+        local selected = SelectedMoliang()
+        if selected and selected:GetOwner() == owner and selected:GetID() == id then
+            UI.RequestPlayerOperation(owner, PlayerOperations.EXECUTE_SCRIPT, {
+                OnStart = "HSA_MoliangPractice", UnitID = id, Rank = rank, Turn = Game.GetCurrentGameTurn(),
+            })
+        end
+    end)
+end
+
 local baseActions = GetUnitActionsTable
 function GetUnitActionsTable(unit)
     local actions = baseActions(unit)
@@ -537,6 +599,16 @@ function GetUnitActionsTable(unit)
        or unit:GetOwner() ~= Game.GetLocalPlayer() then return actions end
     local charges = unit:GetProperty("HSA_CHARGES") or 0
     RangedAction(unit, actions)
+    AddPracticeAction(unit, actions)
+    local air = airCommand and AirTargets(unit)
+    if air and #air > 0 then
+        AddActionToTable(actions, airCommand, false, Locale.Lookup("LOC_HSA_MOLIANG_AIR_STRIKE"), airTag, function()
+            local selected = SelectedMoliang()
+            if selected and selected:GetOwner() == unit:GetOwner() and selected:GetID() == unit:GetID() then
+                ActivateTarget(selected, "air")
+            end
+        end)
+    end
     local targets, tip = CommandState(unit, charges)
     local owner, id = unit:GetOwner(), unit:GetID()
     local function click()
@@ -607,9 +679,46 @@ for _, name in ipairs({
 end
 RefreshRush()
 
-if Events.UnitPropertyChanged and Refresh then
-    Events.UnitPropertyChanged.Add(function(owner, id, name)
+if Refresh then
+    local function RefreshSelectedMoliang(owner, id)
         local unit = SelectedMoliang()
-        if name == "HSA_CHARGES" and unit and unit:GetOwner() == owner and unit:GetID() == id then Refresh(owner,id) end
-    end)
+        if unit and unit:GetOwner() == owner and unit:GetID() == id then Refresh(owner, id) end
+    end
+
+    if Events.UnitPropertyChanged then
+        Events.UnitPropertyChanged.Add(function(owner, id, name)
+            if name == "HSA_CHARGES" or name == "HSA_PRACTICE_RANK" or name == "HSA_PRACTICE_XP"
+                or name == "HSA_AIR_STRIKE_REV" or name == "HSA_ATTACKS_USED" or name == "HSA_ATTACK_TURN" then
+                RefreshSelectedMoliang(owner, id)
+            end
+        end)
+    end
+
+    -- The native promotion redraw can run before the movement/range state is synchronized.
+    local promotedOwner, promotedUnit
+    if Events.UnitPromoted then
+        Events.UnitPromoted.Add(function(owner, id)
+            local unit = SelectedMoliang()
+            if unit and unit:GetOwner() == owner and unit:GetID() == id then
+                promotedOwner, promotedUnit = owner, id
+            end
+        end)
+    end
+    if Events.GameCoreEventPlaybackComplete then
+        Events.GameCoreEventPlaybackComplete.Add(function()
+            local owner, id = promotedOwner, promotedUnit
+            promotedOwner, promotedUnit = nil, nil
+            local unit = SelectedMoliang()
+            if not unit then return end
+            local selectedOwner, selectedID = unit:GetOwner(), unit:GetID()
+            local shown = shownPractice
+            -- A synced property can reach the UI without a UnitPropertyChanged notification.
+            local changed = shown and shown.owner == selectedOwner and shown.id == selectedID
+                and (shown.rank ~= (unit:GetProperty("HSA_PRACTICE_RANK") or 0)
+                    or shown.progress ~= (unit:GetProperty("HSA_PRACTICE_XP") or 0))
+            if changed or (owner == selectedOwner and id == selectedID) then
+                Refresh(selectedOwner, selectedID)
+            end
+        end)
+    end
 end

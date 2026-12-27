@@ -93,5 +93,19 @@ INSERT INTO ExcludedAdjacencies (TraitType,YieldChangeId)
 SELECT 'TRAIT_HSA_EXCLUDE_WONDER_ADJACENCY', ID FROM Adjacency_YieldChanges
 WHERE ID GLOB 'HSA_NATIVE_?W_*';
 
+-- A Manor supplies +1 of the recipient district's primary adjacency yield, using the
+-- same leader filter as the wonder rows. The native placement preview reads these rows.
+INSERT INTO Adjacency_YieldChanges
+(ID,Description,YieldType,YieldChange,TilesRequired,AdjacentDistrict)
+SELECT 'HSA_NATIVE_YYZ_' || YieldType, 'LOC_HSA_YYZ_ADJACENCY_' || YieldType, YieldType, 1, 1,
+       'DISTRICT_HONGSHAN_YUANYUAN'
+FROM HSA_NWDistricts WHERE YieldType IS NOT NULL GROUP BY YieldType;
+INSERT INTO District_Adjacencies (DistrictType,YieldChangeId)
+SELECT DistrictType, 'HSA_NATIVE_YYZ_' || YieldType
+FROM HSA_NWDistricts WHERE YieldType IS NOT NULL;
+INSERT INTO ExcludedAdjacencies (TraitType,YieldChangeId)
+SELECT 'TRAIT_HSA_EXCLUDE_WONDER_ADJACENCY', ID FROM Adjacency_YieldChanges
+WHERE ID GLOB 'HSA_NATIVE_YYZ_*';
+
 DROP TABLE HSA_WonderOverlap;
 DROP TABLE HSA_NWDistricts;

@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<SoundBanksInfo Platform="Windows" BasePlatform="Windows" SchemaVersion="10" SoundbankVersion="113">
+	<RootPaths>
+		<ProjectRoot />
+		<SourceFilesRoot />
+		<SoundBanksRoot />
+		<ExternalSourcesInputFile />
+		<ExternalSourcesOutputRoot />
+	</RootPaths>
+	<DialogueEvents />
+	<StreamedFiles />
+	<MediaFilesNotInAnyBank />
+	<SoundBanks>
+		<SoundBank Id="1430561879" Language="SFX">
+			<ShortName>HSA_MoliangFX</ShortName>
+			<Path>HSA_MoliangFX.bnk</Path>
+			<IncludedEvents>
+				<Event Id="2043342622" Name="HSA_MOLIANG_COMBO" />
+				<Event Id="1212469270" Name="HSA_MOLIANG_EXECUTION" />
+			</IncludedEvents>
+			<IncludedMemoryFiles>
+				<File Id="810214509" Language="SFX">
+					<ShortName>HSA_MOLIANG_COMBO.wav</ShortName>
+					<Path>SFX\HSA_MOLIANG_COMBO_9E69E797.wem</Path>
+				</File>
+				<File Id="934640526" Language="SFX">
+					<ShortName>HSA_MOLIANG_EXECUTION.wav</ShortName>
+					<Path>SFX\HSA_MOLIANG_EXECUTION_9E69E797.wem</Path>
+				</File>
+			</IncludedMemoryFiles>
+		</SoundBank>
+	</SoundBanks>
+</SoundBanksInfo>

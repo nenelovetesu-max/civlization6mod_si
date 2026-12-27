@@ -3,21 +3,27 @@
 -- nothing) made from the Warrior's row, unlocked by Masonry:
 --   melee strength 20, and like the Persian Immortal also a ranged attack: ranged strength 10,
 --   range 2 (逍遥 adds +1 range, Hongshan_Unit_Promotions.sql);
---   cost 100, +240 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
---   Builder's; 80 / +80 until modinfo 87); gold (and, where the game allows it, faith) prices
---   follow the production cost the same way as for every other unit. Its promotion class is its
---   own, so the policy cards that speed up melee units do not apply. The first one costs about
---   what its six charges give back by hurrying an Ancient wonder; after that about one per era
---   pays for itself by signing off that era's wonder (see the README, modinfo 88);
---   maintenance 5. Free 墨魉 (the starting one, natural wonder discoveries, 写意) are made
---   by the Lua script: they do not raise the cost and their maintenance is paid back.
+--   cost 50, +20 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
+--   Builder's; 60 / +20 in modinfo 122, 60 / +30 in 121, 60 / +60 in 93-120, 100 / +240 in 88-92,
+--   80 / +80 until 87); gold (and,
+--   where the game allows it, faith) prices follow the production cost the same way as for
+--   every other unit. Its promotion class is its own, so the policy cards that speed up melee
+--   units do not apply. Each of the first seven costs no more than the cheapest Ancient
+--   wonder (180).
+--   Free 墨魉 (2-3 by turn 20, at least 4 in the Ancient era) and promotions (+100%
+--   experience) cut how many are trained: 3-4 in the Ancient era, then a Classical batch of
+--   5-7, up to 8 in the 5-10% of games that miss the Pyramids (+2 charges each), averaging
+--   36-48% of a Classical wonder (420). Sign Off gives 10% of a wonder's cost per charge
+--   (Hongshan_Unit_WonderRush.sql); maintenance 5. Free 墨魉 (the starting one, natural
+--   wonder discoveries, 写意) are made by the Lua script: they do not raise the cost and
+--   their maintenance is paid back.
 --   Great Generals of every era boost it (Hongshan_Unit_GeneralAura.sql).
 -- Can be built in every era (no upgrade, obsolete columns cleared in
 -- Hongshan_Opt_NoObsolete_*.sql). The starting Warrior is swapped for one (Lua).
 -- Hongshan_Late_Compatibility.sql sets the numbers again after balance mods.
 --   own promotion tree (Hongshan_Unit_Promotions.sql),
 --   starts with one promotion available (Lua).
---   ABILITY_HONGSHAN_MOLIANG_ERA_k: +k strength from 点睛 (+2k until modinfo 81), switched by the Lua script.
+--   ABILITY_HONGSHAN_MOLIANG_ERA_k: retired 点睛 strength, kept at zero for old saves.
 --   ABILITY_HONGSHAN_MOLIANG_GROWTH_k: hidden +2k inherent strength per era after Ancient.
 --   ABILITY_HONGSHAN_MOLIANG_TERRAIN: always on, ignores terrain movement costs.
 --   ABILITY_HSA_MOLIANG_RIVERS: crossing a river costs no extra movement (modinfo 88, switched on
@@ -52,9 +58,9 @@ UPDATE HSA_TmpUnits SET
 	Name        = 'LOC_UNIT_HONGSHAN_MOLIANG_NAME',
 	Description = 'LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION',
 	TraitType   = 'TRAIT_LEADER_UNIT_HONGSHAN_MOLIANG',
-	Cost        = 100,
+	Cost        = 50,
 	CostProgressionModel  = 'COST_PROGRESSION_PREVIOUS_COPIES',
-	CostProgressionParam1 = 240,
+	CostProgressionParam1 = 20,
 	PrereqTech  = 'TECH_MASONRY',
 	BaseMoves   = BaseMoves + 1,
 	Combat      = 20,
@@ -134,15 +140,15 @@ INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId) VALUES
 	('HSA_MOLIANG_GROWTH_CS_7', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', NULL),
 	('HSA_MOLIANG_GROWTH_CS_8', 'MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH', NULL);
 INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
-	('HSA_MOLIANG_ERA_CS_1', 'Amount', 1),
-	('HSA_MOLIANG_ERA_CS_2', 'Amount', 2),
-	('HSA_MOLIANG_ERA_CS_3', 'Amount', 3),
-	('HSA_MOLIANG_ERA_CS_4', 'Amount', 4),
-	('HSA_MOLIANG_ERA_CS_5', 'Amount', 5),
-	('HSA_MOLIANG_ERA_CS_6', 'Amount', 6),
-	('HSA_MOLIANG_ERA_CS_7', 'Amount', 7),
-	('HSA_MOLIANG_ERA_CS_8', 'Amount', 8),
-	('HSA_MOLIANG_ERA_CS_9', 'Amount', 9),
+	('HSA_MOLIANG_ERA_CS_1', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_2', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_3', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_4', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_5', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_6', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_7', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_8', 'Amount', 0),
+	('HSA_MOLIANG_ERA_CS_9', 'Amount', 0),
 	('HSA_MOLIANG_TERRAIN', 'Ignore', 1),
 	('HSA_MOLIANG_TERRAIN', 'Type', 'ALL'),
 	('HSA_MOLIANG_GROWTH_CS_1', 'Amount', 2),
@@ -250,3 +256,8 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value)
     SELECT 'HSA_MOLIANG_MOUNTAIN_' || TerrainType, 'Valid', 1 FROM Terrains WHERE Mountain = 1;
 INSERT INTO UnitAbilityModifiers (UnitAbilityType, ModifierId)
     SELECT 'ABILITY_HSA_MOLIANG_MOUNTAIN', 'HSA_MOLIANG_MOUNTAIN_' || TerrainType FROM Terrains WHERE Mountain = 1;
+
+-- Visible melee and ranged impacts use the dedicated in-game SFX bank.
+INSERT OR REPLACE INTO GlobalParameters (Name, Value) VALUES
+    ('HSA_MOLIANG_EXECUTION_SFX', 'HSA_MOLIANG_EXECUTION'),
+    ('HSA_MOLIANG_COMBO_SFX', 'HSA_MOLIANG_COMBO');

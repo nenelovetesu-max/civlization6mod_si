@@ -2,3 +2,8 @@
 .handoff/
 # 改动前的手工备份（*.bak-*）：之后由 Git 历史取代，本地照旧保留
 *.bak*
+
+# 本地开发记录和打包产物
+/HongshanAcademy_README.txt
+/祀外交台词清单.md
+/Hongshan Academy.zip

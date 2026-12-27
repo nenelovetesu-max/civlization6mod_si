@@ -1,9 +1,10 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.4.5
--- 山河为墨: until modinfo 81 every wonder also gave +1 of every yield (food, production, gold,
--- science, culture, faith); the Divine Inspiration effect, aimed at our own cities.
--- Retired in modinfo 82: the modifiers stay defined with Amount 0 and are no longer attached, so
--- instances in older saves resolve to zero. Sign Off overflow still pays all six yields (Lua).
-
+-- 山河为墨: every completed world wonder grants its city +1 of each standard yield.
+-- HSA_SI_WONDER_YIELD_* were trait modifiers until modinfo 81 and stay defined with Amount 0 and
+-- without a TraitModifiers row, so the instances older saves carry resolve to zero (a trait row
+-- added later is not attached to a save that already exists). The +1 comes from the
+-- HSA_ATT_SI_WONDER_YIELD_* copies below, which the gameplay script attaches once per player
+-- (AttachScriptModifiers): one copy in new games and in saves from every older version (modinfo 97).
 INSERT INTO Types (Type, Kind) VALUES
 	('MODIFIER_HSA_PLAYER_CITIES_ADJUST_WONDER_YIELD_CHANGE', 'KIND_MODIFIER');
 INSERT INTO DynamicModifiers (ModifierType, CollectionType, EffectType) VALUES
@@ -28,3 +29,9 @@ INSERT INTO ModifierArguments (ModifierId, Name, Value) VALUES
 	('HSA_SI_WONDER_YIELD_CULTURE', 'Amount', 0),
 	('HSA_SI_WONDER_YIELD_FAITH', 'YieldType', 'YIELD_FAITH'),
 	('HSA_SI_WONDER_YIELD_FAITH', 'Amount', 0);
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+SELECT 'HSA_ATT_SI_WONDER_YIELD_' || substr(ModifierId, 21), ModifierType, NULL
+FROM Modifiers WHERE ModifierId GLOB 'HSA_SI_WONDER_YIELD_*';
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+SELECT 'HSA_ATT_SI_WONDER_YIELD_' || substr(ModifierId, 21), Name, CASE WHEN Name = 'Amount' THEN 1 ELSE Value END
+FROM ModifierArguments WHERE ModifierId GLOB 'HSA_SI_WONDER_YIELD_*';

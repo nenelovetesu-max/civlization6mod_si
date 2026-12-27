@@ -1,11 +1,14 @@
 -- 壤流不息 (modinfo 82):
---   cities +10% Food, Production and Science, and +2% more of each for every district type and
+--   cities +10% Food, Production and Science, and +1% more of each for every district type and
 --   every world wonder the city has (completed; a district also unpillaged: MustBeFunctioning).
 --   The City Center and the wonder pseudo-district do not count;
 --   a unique district counts as the district it replaces, so a type counts once however many
 --   districts of it the city has;
---   Great Person points from districts themselves (District_GreatPersonPoints) +100%;
---   a completed world wonder gives one Eureka and one Inspiration (Scripts/Hongshan_Gameplay.lua).
+--   Great Person points from districts and their non-wonder buildings
+--     (District_GreatPersonPoints + Building_GreatPersonPoints) +100%;
+--   a completed world wonder gives one Eureka and one Inspiration (Civ trait),
+--     plus one free Technology and one free Civic (Si leader trait), stacking
+--     (Scripts/Hongshan_Gameplay.lua).
 -- Science and Production +10% are trait modifiers since v0.6.32-fix45. Everything added in
 -- modinfo 82 is named HSA_ATT_* and has no TraitModifiers row: the gameplay script attaches each
 -- one once per player, so new games and saves from older versions both get exactly one copy.
@@ -21,7 +24,7 @@ INSERT INTO TraitModifiers (TraitType, ModifierId)
 VALUES ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_SCIENCE'),
        ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_PRODUCTION');
 
--- +2% Food, Production and Science per district type. One group per base district type (or per
+-- +1% Food, Production and Science per district type. One group per base district type (or per
 -- unique district that replaces nothing): "the city has this district or one that replaces it".
 CREATE TEMP TABLE HSA_CivDistrictGroups AS
 SELECT DistrictType AS GroupType, DistrictType AS MemberType FROM Districts
@@ -49,7 +52,7 @@ SELECT DISTINCT 'HSA_ATT_CIV_DISTRICT_' || GroupType AS ModifierId,
        'HSA_ATT_RS_CITY_HAS_' || GroupType AS RequirementSetId
 FROM HSA_CivDistrictGroups
 UNION ALL
--- +2% per world wonder: the requirement sets of Hongshan_Leader_WonderReqs.sql (loaded earlier)
+-- +1% per world wonder: the requirement sets of Hongshan_Leader_WonderReqs.sql (loaded earlier)
 SELECT 'HSA_ATT_CIV_WONDER_' || b.BuildingType, 'HSA_RS_CITY_HAS_' || b.BuildingType
 FROM Buildings AS b
 WHERE b.IsWonder = 1
@@ -60,9 +63,31 @@ SELECT ModifierId, 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER', Requirem
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
 SELECT ModifierId, 'YieldType', 'YIELD_FOOD, YIELD_PRODUCTION, YIELD_SCIENCE' FROM HSA_CivPerItem
 UNION ALL
-SELECT ModifierId, 'Amount', '2, 2, 2' FROM HSA_CivPerItem;
+SELECT ModifierId, 'Amount', '1, 1, 1' FROM HSA_CivPerItem;
 DROP TABLE HSA_CivPerItem;
 DROP TABLE HSA_CivDistrictGroups;
+
+-- The population-yield effect accepts fractional rates and includes them in the city's
+-- actual yields. One city requirement prevents multiple Manors from repeating the bonus.
+INSERT INTO RequirementSets (RequirementSetId, RequirementSetType)
+VALUES ('HSA_RS_YYZ_CITY_OPERATIONAL', 'REQUIREMENTSET_TEST_ALL');
+INSERT INTO RequirementSetRequirements (RequirementSetId, RequirementId)
+VALUES ('HSA_RS_YYZ_CITY_OPERATIONAL', 'HSA_ATT_REQ_CITY_HAS_DISTRICT_HONGSHAN_YUANYUAN');
+
+WITH ManorYields(YieldType) AS (
+    VALUES ('YIELD_FOOD'), ('YIELD_PRODUCTION'), ('YIELD_GOLD'),
+           ('YIELD_SCIENCE'), ('YIELD_CULTURE'), ('YIELD_FAITH')
+)
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+SELECT 'HSA_ATT_YYZ_POP_' || YieldType, 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_PER_POPULATION',
+       'HSA_RS_YYZ_CITY_OPERATIONAL'
+FROM ManorYields;
+
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+SELECT ModifierId, 'YieldType', SUBSTR(ModifierId, LENGTH('HSA_ATT_YYZ_POP_') + 1)
+FROM Modifiers WHERE ModifierId GLOB 'HSA_ATT_YYZ_POP_*'
+UNION ALL
+SELECT ModifierId, 'Amount', '0.5' FROM Modifiers WHERE ModifierId GLOB 'HSA_ATT_YYZ_POP_*';
 
 -- Districts' own Great Person points +100%: the same points once more, per district type and class.
 INSERT INTO Requirements (RequirementId, RequirementType)
@@ -90,6 +115,55 @@ UNION ALL
 SELECT 'HSA_ATT_GPP_' || DistrictType || '_' || GreatPersonClassType, 'Amount', PointsPerTurn
 FROM District_GreatPersonPoints
 WHERE DistrictType IN (SELECT DistrictType FROM Districts) AND PointsPerTurn > 0;
+
+-- Non-wonder buildings inside districts (excluding City Center and Wonder pseudo-district):
+-- add their own Great Person points once more, requiring the building to be unpillaged.
+CREATE TEMP TABLE HSA_CivBuildingGPP (
+    BuildingType TEXT NOT NULL,
+    GreatPersonClassType TEXT NOT NULL,
+    PointsPerTurn INTEGER NOT NULL
+);
+INSERT INTO HSA_CivBuildingGPP (BuildingType, GreatPersonClassType, PointsPerTurn)
+SELECT bgp.BuildingType AS BuildingType,
+       bgp.GreatPersonClassType AS GreatPersonClassType,
+       SUM(bgp.PointsPerTurn) AS PointsPerTurn
+FROM Building_GreatPersonPoints AS bgp
+JOIN Buildings AS b ON b.BuildingType = bgp.BuildingType
+WHERE COALESCE(b.IsWonder, 0) = 0
+  AND b.PrereqDistrict IN (
+      SELECT DistrictType FROM Districts
+      WHERE DistrictType NOT IN ('DISTRICT_CITY_CENTER', 'DISTRICT_WONDER')
+  )
+  AND bgp.PointsPerTurn > 0
+GROUP BY bgp.BuildingType, bgp.GreatPersonClassType;
+
+INSERT OR IGNORE INTO Requirements (RequirementId, RequirementType)
+SELECT DISTINCT 'HSA_ATT_REQ_CITY_HAS_' || BuildingType, 'REQUIREMENT_CITY_HAS_BUILDING'
+FROM HSA_CivBuildingGPP;
+INSERT OR IGNORE INTO RequirementArguments (RequirementId, Name, Value)
+SELECT DISTINCT 'HSA_ATT_REQ_CITY_HAS_' || BuildingType, 'BuildingType', BuildingType
+FROM HSA_CivBuildingGPP
+UNION ALL
+SELECT DISTINCT 'HSA_ATT_REQ_CITY_HAS_' || BuildingType, 'MustBeFunctioning', 1
+FROM HSA_CivBuildingGPP;
+INSERT OR IGNORE INTO RequirementSets (RequirementSetId, RequirementSetType)
+SELECT DISTINCT 'HSA_ATT_RS_CITY_HAS_' || BuildingType, 'REQUIREMENTSET_TEST_ALL'
+FROM HSA_CivBuildingGPP;
+INSERT OR IGNORE INTO RequirementSetRequirements (RequirementSetId, RequirementId)
+SELECT DISTINCT 'HSA_ATT_RS_CITY_HAS_' || BuildingType, 'HSA_ATT_REQ_CITY_HAS_' || BuildingType
+FROM HSA_CivBuildingGPP;
+INSERT INTO Modifiers (ModifierId, ModifierType, SubjectRequirementSetId)
+SELECT 'HSA_ATT_GPP_BLDG_' || BuildingType || '_' || GreatPersonClassType,
+       'MODIFIER_PLAYER_CITIES_ADJUST_GREAT_PERSON_POINT',
+       'HSA_ATT_RS_CITY_HAS_' || BuildingType
+FROM HSA_CivBuildingGPP;
+INSERT INTO ModifierArguments (ModifierId, Name, Value)
+SELECT 'HSA_ATT_GPP_BLDG_' || BuildingType || '_' || GreatPersonClassType, 'GreatPersonClassType', GreatPersonClassType
+FROM HSA_CivBuildingGPP
+UNION ALL
+SELECT 'HSA_ATT_GPP_BLDG_' || BuildingType || '_' || GreatPersonClassType, 'Amount', PointsPerTurn
+FROM HSA_CivBuildingGPP;
+DROP TABLE HSA_CivBuildingGPP;
 
 -- Retired in modinfo 82: +1% Science and +1% Production per completed building in the City Center
 -- and Government Plaza (v0.6.32-fix45). Same ids, Amount 0 and no TraitModifiers rows, so

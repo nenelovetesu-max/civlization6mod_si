@@ -1,3 +1,7 @@
 # 按原样保存字节，不做换行转换：mod 里 CRLF 与 LF 文件混用，
 # HongshanBanks.ini 结尾少一个换行就会让游戏开局崩溃。
 * -text
+
+# 自检模组只用于开发，打包时排除。
+"HSA SelfTest" export-ignore
+"HSA SelfTest/**" export-ignore

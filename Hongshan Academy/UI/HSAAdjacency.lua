@@ -20,7 +20,7 @@ function HSAAdjacency.Classify(id, si)
     if si and adjacencies and adjacencies["HSA_NW_X2_" .. id] then return "hide" end
     if id:sub(1, 4) ~= "HSA_" then return "keep" end
     if id:find("^HSA_WBASE_") then return si and "hide" or "keep" end
-    if id:find("^HSA_WTOTAL_") or id:find("^HSA_NATIVE_[NW]W_") then return si and "si" or "hide" end
+    if id:find("^HSA_WTOTAL_") or id:find("^HSA_NATIVE_[NW]W_") or id:find("^HSA_NATIVE_YYZ_") then return si and "si" or "hide" end
     return "keep"
 end
 

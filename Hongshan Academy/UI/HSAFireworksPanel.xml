@@ -1,24 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Context Name="HSAFireworksPanel">
-    <GridButton ID="Open" Anchor="C,T" Offset="0,62" Size="230,34" Style="MainButton" Hidden="1"
-                ToolTip="LOC_HSA_FIREWORKS_POOL_HELP">
-        
-    </GridButton>
-    <Box ID="Panel" Anchor="C,C" Size="440,302" Color="13,31,47,252" Hidden="1">
-        <Label ID="Title" Anchor="C,T" Offset="0,16" Style="FontFlair20"/>
-        <Label Anchor="C,T" Offset="0,49" Style="FontNormal14" String="LOC_HSA_FIREWORKS_POOL_HELP" WrapWidth="408" Align="C,C"/>
-        <Container Anchor="C,T" Offset="0,104" Size="408,36">
-            <GridButton ID="Offer1" Offset="0,0" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer2" Offset="138,0" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer3" Offset="276,0" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer4" Offset="0,40" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer5" Offset="138,40" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer6" Offset="276,40" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer7" Offset="0,80" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer8" Offset="138,80" Size="132,34" Style="MainButton"></GridButton>
-            <GridButton ID="Offer9" Offset="276,80" Size="132,34" Style="MainButton"></GridButton>
-        </Container>
-        <Label ID="Empty" Anchor="C,C" Style="FontNormal14" String="LOC_HSA_FIREWORKS_POOL_EMPTY"/>
-        <GridButton ID="Close" Anchor="C,B" Offset="0,16" Size="180,34" Style="MainButton" String="LOC_CLOSE"/>
-    </Box>
+<Context Name="HSAFireworksCredits">
+    <Container ID="Root" Anchor="L,T" Size="1,1" Hidden="1"/>
 </Context>

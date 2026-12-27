@@ -317,28 +317,6 @@ local function PlaceWonder(sites, features, refreshArt)
     end
 end
 
--- Single-plot wonders: place with SetWonder on one clear plot instead of a
--- multi-plot footprint. Used for the user's fixed priority list.
-local function PlaceNamedWonder(sites, allowed, featureType, method, refreshArt)
-    local row = GameInfo.Features[featureType]
-    if not row or not allowed[row.FeatureType] then return end
-    for _, site in ipairs(sites) do
-        local plot = site.plot
-        if plot:GetFeatureType() < 0
-            and site.spacing >= (row.MinDistanceNW or 0)
-            and TerrainBuilder.CanHaveFeature(plot, row.Index, false)
-            and SetWonder(plot, row.Index, refreshArt) then
-            return site.distance, row.FeatureType, method
-        end
-    end
-end
-
--- Ik-Kil (伊卡-吉尔地下水坑) is a normal one-tile wonder; the user wants it
--- third, before the other single-tile and multi-tile groups.
-local function PlaceIkKil(sites, allowed, refreshArt)
-    return PlaceNamedWonder(sites, allowed, "FEATURE_IKKIL", "placed Ik-Kil", refreshArt)
-end
-
 local function PlaceFallback(sites, features, refreshArt)
     local byTerrain = {}
     local eligible = {}
@@ -419,7 +397,7 @@ end
 
 local function LogStartTerrain(origin)
     local x, y = origin:GetX(), origin:GetY()
-    local mountain, desert, floodplains, stone = 4, 4, 4, 4
+    local mountain, desert, floodplains, desertFloodplains, stone = 4, 4, 4, 4, 4
     local stoneIndex = GameInfo.Resources["RESOURCE_STONE"].Index
     for dx = -3, 3 do
         for dy = -3, 3 do
@@ -434,13 +412,16 @@ local function LogStartTerrain(origin)
                 end
                 if feature and string.find(feature.FeatureType, "FEATURE_FLOODPLAINS", 1, true) == 1 then
                     floodplains = math.min(floodplains, distance)
+                    if feature.FeatureType == "FEATURE_FLOODPLAINS" then
+                        desertFloodplains = math.min(desertFloodplains, distance)
+                    end
                 end
                 if plot:GetResourceType() == stoneIndex then stone = math.min(stone, distance) end
             end
         end
     end
-    print(string.format("HSA start bias: origin=%d,%d hills=%s riverside=%s mountain=%d desert=%d floodplains=%d stone=%d (4 means beyond 3)",
-        x, y, tostring(origin:IsHills()), tostring(origin:IsRiver()), mountain, desert, floodplains, stone))
+    print(string.format("HSA start bias: origin=%d,%d hills=%s riverside=%s mountain=%d desert=%d floodplains=%d desertFloodplains=%d stone=%d (4 means beyond 3)",
+        x, y, tostring(origin:IsHills()), tostring(origin:IsRiver()), mountain, desert, floodplains, desertFloodplains, stone))
 end
 
 
@@ -481,8 +462,6 @@ function HSAWonderStart.Ensure(player, excludedValues, selectedValues, origin, o
 
     local preferredDistance, preferred, preferredMethod = PlacePreferredWonder(sites, allowed, byIndex, nil, refreshArt)
     if preferredDistance then return preferredDistance, preferred, preferredMethod end
-    local ikkilDistance, ikkil, ikkilMethod = PlaceIkKil(sites, allowed, refreshArt)
-    if ikkilDistance then return ikkilDistance, ikkil, ikkilMethod end
 
     -- Single-tile wonders (Everest included, as the original game places it on
     -- one plot) come before the remaining multi-tile wonders.
@@ -537,6 +516,61 @@ local function IsHongshanPlayer(playerID)
     if not cfg or not cfg.GetCivilizationTypeName then return false end
     local ok, civType = pcall(function() return cfg:GetCivilizationTypeName() end)
     return ok and civType == HONGSHAN_CIV_TYPE
+end
+
+-- Only narrow the candidate list supplied by the map. With no match, leave
+-- all choices available for the next bias. Keep sparse keys for the map script.
+local function PreferNearby(asp, playerIndex, cacheKey, radius, matches)
+    if not asp.majorList or not IsHongshanPlayer(asp.majorList[playerIndex]) then return end
+    local choices = asp.playerStarts and asp.playerStarts[playerIndex]
+    if not choices or not Map.GetPlotXYWithRangeCheck or not asp.__StartBiasPlotRemoval then return end
+
+    -- HD can revisit the same player once per matching feature row.
+    asp[cacheKey] = asp[cacheKey] or {}
+    if asp[cacheKey][playerIndex] == choices then return end
+    asp[cacheKey][playerIndex] = choices
+    local first = next(choices)
+    if not first or not next(choices, first) then return end
+
+    local function nearby(origin)
+        local x, y = origin:GetX(), origin:GetY()
+        for dx = -radius, radius do
+            for dy = -radius, radius do
+                local p = Map.GetPlotXYWithRangeCheck(x, y, dx, dy, radius)
+                if p and matches(p) then return true end
+            end
+        end
+        return false
+    end
+
+    local near, count, last = {}, 0, nil
+    for key, plot in pairs(choices) do
+        if nearby(plot) then
+            near[key], count, last = true, count + 1, plot
+        end
+    end
+    if count == 0 then return end
+    for key in pairs(choices) do
+        if not near[key] then choices[key] = nil end
+    end
+    if count == 1 then asp:__StartBiasPlotRemoval(last, false, playerIndex) end
+end
+
+-- In Gathering Storm the unsuffixed feature is the desert variant only.
+function HSAWonderStart.PreferDesertFloodplains(asp, playerIndex)
+    local row = GameInfo.Features["FEATURE_FLOODPLAINS"]
+    if not row or row.Index == nil then return end
+    local index = row.Index
+    PreferNearby(asp, playerIndex, "hsaFloodplainsBiasChecked", 3, function(p)
+        return p:GetFeatureType() == index
+    end)
+end
+
+-- Some maps exclude starts farther from wonders than their feature search sees.
+function HSAWonderStart.PreferExistingWonder(asp, playerIndex)
+    PreferNearby(asp, playerIndex, "hsaWonderBiasChecked", RADIUS, function(p)
+        return p:IsNaturalWonder()
+    end)
 end
 
 local function SafeSelection(key)

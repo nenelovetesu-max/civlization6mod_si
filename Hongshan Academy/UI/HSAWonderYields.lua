@@ -526,8 +526,8 @@ local function WonderTotals(plot, wonder, signed, proposed)
             local fromSignoff = signed and SignoffYield(plot, row) or 0
             local fromSite = kept and (kept[row.Index] or 0) or 0
             local label = row.Name or ("LOC_" .. entry[1] .. "_NAME")
-            -- no +1 of each yield from 山河为墨 any more (modinfo 82, Data/Hongshan_Leader_WonderYields.sql)
-            local total = 2 * amount + fromSignoff + fromSite
+            -- 山河为墨 gives each completed world wonder one of every standard yield.
+            local total = 2 * amount + 1 + fromSignoff + fromSite
             AppendAmount(lines, entry[2], total, label)
         end
     end
@@ -565,7 +565,6 @@ end
 
 -- 缘缘庄: appeal housing plus adjacent mountains, wonders, and a river.
 local YYZ = GameInfo.Districts and GameInfo.Districts["DISTRICT_HONGSHAN_YUANYUAN"]
-local HOUSE_PER_MOUNTAIN, HOUSE_PER_WONDER, HOUSE_PER_RIVER = 1, 2, 1
 
 -- Appeal housing shared by gameplay and UI.
 local YYZ_APPEAL_HOUSING = {}
@@ -596,10 +595,32 @@ local function YuanyuanAppealHousing(appeal)
     return base
 end
 
--- 25% of a Manor's own housing, minimum 1. The gameplay script uses it for the Manor's
--- Food, Gold, Tourism and Production (HSA_YYZ_Y_* bits, Data/Hongshan_District_AppealYields.sql).
+-- Each Manor yield is 25% of its appeal housing, rounded with a minimum of 1.
 local function YuanyuanBaseYield(housing, ratio)
     return math.max(1, math.floor(housing * (ratio or 0.25) + 0.5))
+end
+
+-- One point per adjacent tile, counting mountain natural wonders only once.
+local function YuanyuanAdjacentHousing(plot)
+    local mountains, wonders = 0, 0
+    if not plot then return 0, 0, 0 end
+    for dir = 0, 5 do
+        local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
+        if adj then
+            if adj:IsNaturalWonder() then
+                wonders = wonders + 1
+            else
+                local wonder = WonderAt(adj)
+                if IsCompletedWonder(adj, wonder) then
+                    wonders = wonders + 1
+                elseif adj:IsMountain() then
+                    mountains = mountains + 1
+                end
+            end
+        end
+    end
+    local ok, river = pcall(function() return plot:IsRiver() end)
+    return mountains, wonders, (ok and (river == true or river == 1)) and 1 or 0
 end
 
 -- a title and the lines for a 缘缘庄 on this tile (existing, or being placed), or nil
@@ -608,23 +629,7 @@ local function YuanyuanDetails(plot, existing, data)
     local okAppeal, appeal = pcall(function() return plot:GetAppeal() end)
     if not okAppeal or type(appeal) ~= "number" then return nil end
     local base = YuanyuanAppealHousing(appeal)
-    local mountains, wonders = 0, 0
-    for dir = 0, 5 do
-        local adj = Map.GetAdjacentPlot(plot:GetX(), plot:GetY(), dir)
-        if adj then
-            if adj:IsMountain() then mountains = mountains + 1 end
-            if adj:IsNaturalWonder() then
-                wonders = wonders + 1
-            else
-                local w = WonderAt(adj)
-                if w and IsCompletedWonder(adj, w) then wonders = wonders + 1 end
-            end
-        end
-    end
-    local okRiver, river = pcall(function() return plot:IsRiver() end)
-    local fromMountains = mountains * HOUSE_PER_MOUNTAIN
-    local fromWonders = wonders * HOUSE_PER_WONDER
-    local fromRiver = (okRiver and river == true) and HOUSE_PER_RIVER or 0
+    local fromMountains, fromWonders, fromRiver = YuanyuanAdjacentHousing(plot)
     local extra = fromMountains + fromWonders + fromRiver
     local total = base + extra
     local lines = {}
@@ -634,8 +639,7 @@ local function YuanyuanDetails(plot, existing, data)
             if part[1] == "APPEAL" or part[2] ~= 0 then table.insert(lines,Locale.Lookup("LOC_HSA_HOUSE_FROM_" .. part[1],part[2])) end
         end
     end
-    -- appeal housing plus the adjacency housing (modinfo 82; appeal housing alone before)
-    local baseYield = YuanyuanBaseYield(total)
+    local baseYield = YuanyuanBaseYield(base)
     for _, entry in ipairs(YIELDS) do
         local id = entry[1]
         local native = existing and data and data.DistrictYields and data.DistrictYields[id]
@@ -729,6 +733,7 @@ HSAWonderYields = {
     WonderAt = WonderAt,
     YuanyuanDetails = YuanyuanDetails,
     YuanyuanAppealHousing = YuanyuanAppealHousing,
+    YuanyuanAdjacentHousing = YuanyuanAdjacentHousing,
     YuanyuanBaseYield = YuanyuanBaseYield,
     PlacementDistrict = PlacementDistrict,
     PlacementWonder = PlacementWonder,

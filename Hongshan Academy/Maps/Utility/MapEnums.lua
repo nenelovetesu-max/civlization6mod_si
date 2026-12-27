@@ -142,7 +142,7 @@ do
 			return ...;
 		end
 
-		local function EnsureWonderStartsOnce(stage)
+		local function LoadWonderStart(stage)
 			if type(include) ~= "function" then return end
 			local okLoad, errLoad = true, nil;
 			if type(HSAWonderStart) ~= "table" or type(HSAWonderStart.EnsureAllPlayers) ~= "function" then
@@ -152,10 +152,39 @@ do
 				print("HSA map hook (" .. tostring(stage) .. "): unable to load HSAWonderStart: " .. tostring(errLoad));
 				return;
 			end
-			local okRun, errRun = pcall(HSAWonderStart.EnsureAllPlayers, false, { source = stage, refreshArt = false });
+			return HSAWonderStart;
+		end
+
+		local function EnsureWonderStartsOnce(stage)
+			local start = LoadWonderStart(stage);
+			if not start then return end
+			local okRun, errRun = pcall(start.EnsureAllPlayers, false, { source = stage, refreshArt = false });
 			if not okRun then
 				print("HSA map hook (" .. tostring(stage) .. ") error: " .. tostring(errRun));
 			end
+		end
+
+		-- Vanilla checks resources first and HD checks terrain first. Apply the
+		-- same prefilter once per candidate list regardless of the map's order.
+		local function WrapBias(asp, method)
+			local original = asp[method];
+			if type(original) ~= "function" or original == state[method] then return end
+			state[method] = function(self, index, tier, minor, ...)
+				if minor or tier ~= 1 then return original(self, index, tier, minor, ...) end
+				local start = LoadWonderStart("start bias");
+				if start and start.PreferDesertFloodplains then
+					local ok, err = pcall(start.PreferDesertFloodplains, self, index);
+					if not ok then print("HSA floodplains bias: " .. tostring(err)) end
+				end
+				if method == "__StartBiasFeatures" and start and start.PreferExistingWonder then
+					return ReturnAfterHook(function()
+						local ok, err = pcall(start.PreferExistingWonder, self, index);
+						if not ok then print("HSA wonder bias: " .. tostring(err)) end
+					end, original(self, index, tier, minor, ...));
+				end
+				return original(self, index, tier, minor, ...);
+			end
+			asp[method] = state[method];
 		end
 
 		local function WrapMapHooks()
@@ -168,6 +197,13 @@ do
 				end
 				state.wrappedCreate = wrappedCreate;
 				asp.Create = wrappedCreate;
+			end
+
+			if type(asp) == "table" then
+				WrapBias(asp, "__StartBiasResources");
+				WrapBias(asp, "__StartBiasTerrains");
+				WrapBias(asp, "__StartBiasFeatures");
+				WrapBias(asp, "__StartBiasRivers");
 			end
 
 			local addGoodies = AddGoodies;
