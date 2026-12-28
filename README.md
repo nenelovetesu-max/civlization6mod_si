@@ -1,6 +1,6 @@
 # 宏山科学院 · 祀 | Hongshan Academy of Sciences — Si
 
-[简体中文](#简体中文) · [English](#english)　|　`v0.6.32-fix106` · Mod 130
+[简体中文](#简体中文) · [English](#english)　|　`v0.6.32-fix107` · Mod 131
 
 ## 简体中文
 
@@ -23,7 +23,7 @@
 
 ### 特色玩法
 
-- **奇观与城市**　建造世界奇观所需的生产力降低 20%，首座额外降低 50%。城市的粮食、生产力、科技值、文化值、金币和信仰值提高 20%，每多一种区域或奇观再提高 2%。区域及其正常运作的非奇观建筑提供双倍伟人点数。
+- **奇观与城市**　建造世界奇观所需的生产力降低 20%，首座额外降低 50%。所有城市的产出提高 10%，每多一种区域或奇观额外提高 1%。区域及其正常运作的非奇观建筑提供双倍伟人点数。
 - **墨魉**　研究「砌砖」后可训练。将墨魉移至奇观施工地块或相邻地块，每消耗 1 次建造次数，可投入相当于原始造价 5% 的生产力。选择「落款」会让墨魉隐退，一次用完剩余次数，每次投入 10%。溢出的次数可永久提高奇观产出。
 - **缘缘庄**　解锁「封建主义」后即可建造，取代社区。山脉、奇观和河流都能增加住房。缘缘庄建成且未被掠夺时，城内每位市民每回合额外贡献 0.5 点全产出。
 - **烟火生缘**　拥有缘缘庄的城市可开展此项目。完成后会尝试在空地上生成随机奢侈品，并把项目造价的 50% 存入共享伟人点数池。
@@ -74,7 +74,7 @@ The game first looks for unfinished Technologies and Civics from the wonder’s 
 
 ### Unique features
 
-- **Wonders and cities** — World Wonders cost 20% less Production, with an additional 50% discount for your first. Cities gain +20% Food, Production, Science, Culture, Gold, and Faith, plus another 2% for each distinct type of district or wonder in the city. Districts and their functioning non-wonder buildings generate double Great Person points.
+- **Wonders and cities** — World Wonders cost 20% less Production, with an additional 50% discount for your first. All cities gain +10% to all yields, plus another 1% for each distinct type of district or wonder in the city. Districts and their functioning non-wonder buildings generate double Great Person points.
 - **Moliang** — Unlocked with Masonry. Move onto or next to a wonder under construction and spend a build charge to contribute 5% of its original Production cost. **Sign Off** retires the unit and spends all remaining charges at 10% each. Excess charges permanently increase the wonder’s yields.
 - **Yuanyuan Manor** — Replaces the Neighborhood and unlocks with Feudalism. Adjacent Mountains, wonders, and rivers provide extra Housing. While the Manor is complete and unpillaged, each Citizen in the city provides +0.5 of each of the six standard yields per turn.
 - **Fireworks of Fate** — Cities with a Yuanyuan Manor can run this project. On completion, it creates a random Luxury Resource if a suitable tile is available and adds half the project’s Production cost to a shared pool of Great Person points.

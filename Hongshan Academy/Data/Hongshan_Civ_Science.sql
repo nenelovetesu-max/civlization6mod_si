@@ -1,6 +1,6 @@
 -- 壤流不息 (modinfo 82):
---   cities +20% of all six yields (Food, Production, Science, Culture, Gold, Faith), and
---   +2% more of each for every district type and
+--   cities +10% of all six yields (Food, Production, Science, Culture, Gold, Faith), and
+--   +1% more of each for every district type and
 --   every world wonder the city has (completed; a district also unpillaged: MustBeFunctioning).
 --   The City Center and the wonder pseudo-district do not count;
 --   a unique district counts as the district it replaces, so a type counts once however many
@@ -10,7 +10,7 @@
 --   a completed world wonder gives one Eureka and one Inspiration (Civ trait),
 --     plus one free Technology and one free Civic (Si leader trait), stacking
 --     (Scripts/Hongshan_Gameplay.lua).
--- Science and Production +20% are trait modifiers since v0.6.32-fix45. Everything added in
+-- Science and Production +10% are trait modifiers since v0.6.32-fix45. Everything added in
 -- modinfo 82 is named HSA_ATT_* and has no TraitModifiers row: the gameplay script attaches each
 -- one once per player, so new games and saves from older versions both get exactly one copy.
 -- Culture, Gold and Faith were added in modinfo 130, as HSA_ATT_* for the same reason.
@@ -22,17 +22,17 @@ VALUES ('HSA_CIV_SCIENCE', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER'),
        ('HSA_ATT_CIV_GOLD', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER'),
        ('HSA_ATT_CIV_FAITH', 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER');
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
-VALUES ('HSA_CIV_SCIENCE', 'YieldType', 'YIELD_SCIENCE'), ('HSA_CIV_SCIENCE', 'Amount', 20),
-       ('HSA_CIV_PRODUCTION', 'YieldType', 'YIELD_PRODUCTION'), ('HSA_CIV_PRODUCTION', 'Amount', 20),
-       ('HSA_ATT_CIV_FOOD', 'YieldType', 'YIELD_FOOD'), ('HSA_ATT_CIV_FOOD', 'Amount', 20),
-       ('HSA_ATT_CIV_CULTURE', 'YieldType', 'YIELD_CULTURE'), ('HSA_ATT_CIV_CULTURE', 'Amount', 20),
-       ('HSA_ATT_CIV_GOLD', 'YieldType', 'YIELD_GOLD'), ('HSA_ATT_CIV_GOLD', 'Amount', 20),
-       ('HSA_ATT_CIV_FAITH', 'YieldType', 'YIELD_FAITH'), ('HSA_ATT_CIV_FAITH', 'Amount', 20);
+VALUES ('HSA_CIV_SCIENCE', 'YieldType', 'YIELD_SCIENCE'), ('HSA_CIV_SCIENCE', 'Amount', 10),
+       ('HSA_CIV_PRODUCTION', 'YieldType', 'YIELD_PRODUCTION'), ('HSA_CIV_PRODUCTION', 'Amount', 10),
+       ('HSA_ATT_CIV_FOOD', 'YieldType', 'YIELD_FOOD'), ('HSA_ATT_CIV_FOOD', 'Amount', 10),
+       ('HSA_ATT_CIV_CULTURE', 'YieldType', 'YIELD_CULTURE'), ('HSA_ATT_CIV_CULTURE', 'Amount', 10),
+       ('HSA_ATT_CIV_GOLD', 'YieldType', 'YIELD_GOLD'), ('HSA_ATT_CIV_GOLD', 'Amount', 10),
+       ('HSA_ATT_CIV_FAITH', 'YieldType', 'YIELD_FAITH'), ('HSA_ATT_CIV_FAITH', 'Amount', 10);
 INSERT INTO TraitModifiers (TraitType, ModifierId)
 VALUES ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_SCIENCE'),
        ('TRAIT_CIVILIZATION_HONGSHAN_ACADEMY', 'HSA_CIV_PRODUCTION');
 
--- +2% of all six yields per district type. One group per base district type (or per
+-- +1% of all six yields per district type. One group per base district type (or per
 -- unique district that replaces nothing): "the city has this district or one that replaces it".
 CREATE TEMP TABLE HSA_CivDistrictGroups AS
 SELECT DistrictType AS GroupType, DistrictType AS MemberType FROM Districts
@@ -60,7 +60,7 @@ SELECT DISTINCT 'HSA_ATT_CIV_DISTRICT_' || GroupType AS ModifierId,
        'HSA_ATT_RS_CITY_HAS_' || GroupType AS RequirementSetId
 FROM HSA_CivDistrictGroups
 UNION ALL
--- +2% per world wonder: the requirement sets of Hongshan_Leader_WonderReqs.sql (loaded earlier)
+-- +1% per world wonder: the requirement sets of Hongshan_Leader_WonderReqs.sql (loaded earlier)
 SELECT 'HSA_ATT_CIV_WONDER_' || b.BuildingType, 'HSA_RS_CITY_HAS_' || b.BuildingType
 FROM Buildings AS b
 WHERE b.IsWonder = 1
@@ -71,7 +71,7 @@ SELECT ModifierId, 'MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER', Requirem
 INSERT INTO ModifierArguments (ModifierId, Name, Value)
 SELECT ModifierId, 'YieldType', 'YIELD_FOOD, YIELD_PRODUCTION, YIELD_SCIENCE, YIELD_CULTURE, YIELD_GOLD, YIELD_FAITH' FROM HSA_CivPerItem
 UNION ALL
-SELECT ModifierId, 'Amount', '2, 2, 2, 2, 2, 2' FROM HSA_CivPerItem;
+SELECT ModifierId, 'Amount', '1, 1, 1, 1, 1, 1' FROM HSA_CivPerItem;
 DROP TABLE HSA_CivPerItem;
 DROP TABLE HSA_CivDistrictGroups;
 
