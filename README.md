@@ -1,6 +1,6 @@
 # 宏山科学院 · 祀 | Hongshan Academy of Sciences — Si
 
-[简体中文](#简体中文) · [English](#english)　|　`v0.6.32-fix107` · Mod 131
+[简体中文](#简体中文) · [English](#english)　|　`v0.6.32-fix108` · Mod 132
 
 ## 简体中文
 

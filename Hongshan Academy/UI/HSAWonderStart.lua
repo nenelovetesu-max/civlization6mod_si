@@ -2,7 +2,7 @@
 -- and the map script's mountain/river preferences apply to both standard maps and YnAMP.
 HSAWonderStart = {}
 
-local RADIUS = 8
+local RADIUS = 6
 HSAWonderStart.Radius = RADIUS
 
 local function Distance(a, b)
