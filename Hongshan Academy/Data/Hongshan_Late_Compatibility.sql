@@ -22,14 +22,14 @@ DELETE FROM Project_GreatPersonPoints WHERE ProjectType = 'PROJECT_HONGSHAN_FIRE
 -- 墨魉's numbers (Hongshan_Unit.sql), set again in case a balance mod rewrote the unit table:
 -- cost 50, +20 for every 墨魉 trained or bought (modinfo 123; 60 / +20 in 122, 60 / +30 in 121,
 -- 60 / +60 in 93-120), maintenance 5,
--- melee 20, ranged 10, range 2.
+-- melee 25, ranged 15, range 2.
 UPDATE Units
 SET Cost = 50,
     CostProgressionModel = 'COST_PROGRESSION_PREVIOUS_COPIES',
     CostProgressionParam1 = 20,
     Maintenance = 5,
-    Combat = 20,
-    RangedCombat = 10,
+    Combat = 25,
+    RangedCombat = 15,
     Range = 2
 WHERE UnitType = 'UNIT_HONGSHAN_MOLIANG';
 

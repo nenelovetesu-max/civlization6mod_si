@@ -1,7 +1,7 @@
 -- 宏山科学院 · 祀 (Hongshan Academy - Si) v0.6.29
 -- Unique unit: 墨魉 (UNIT_HONGSHAN_MOLIANG), a standalone Ancient-era melee unit (replaces
 -- nothing) made from the Warrior's row, unlocked by Masonry:
---   melee strength 20, and like the Persian Immortal also a ranged attack: ranged strength 10,
+--   melee strength 25, and like the Persian Immortal also a ranged attack: ranged strength 15,
 --   range 2 (逍遥 adds +1 range, Hongshan_Unit_Promotions.sql);
 --   cost 50, +20 for every 墨魉 trained or bought (COST_PROGRESSION_PREVIOUS_COPIES, as the
 --   Builder's; 60 / +20 in modinfo 122, 60 / +30 in 121, 60 / +60 in 93-120, 100 / +240 in 88-92,
@@ -63,8 +63,8 @@ UPDATE HSA_TmpUnits SET
 	CostProgressionParam1 = 20,
 	PrereqTech  = 'TECH_MASONRY',
 	BaseMoves   = BaseMoves + 1,
-	Combat      = 20,
-	RangedCombat = 10,
+	Combat      = 25,
+	RangedCombat = 15,
 	Range       = 2,
 	Maintenance = 5;
 INSERT INTO Units SELECT * FROM HSA_TmpUnits;
