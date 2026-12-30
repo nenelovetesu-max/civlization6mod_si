@@ -3795,7 +3795,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix111 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix114 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3803,4 +3803,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix111" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix114" end

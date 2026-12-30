@@ -24,7 +24,8 @@ AddEvent("PlayerDefeat", OnLocalPlayerDefeat)
 -- Combat LOCATION is the impact tile, even if the defender died or was a city.
 -- Air strikes use the target plot committed by the gameplay script.
 -- Frame sheets rendered from the 3D target animations. Keep the anchors in map space.
--- Both 8x8 sheets use 256 px cells. Only the ranged animation was rebaked in 125.
+-- Each 5x4 dragon sheet stores 768 px frames. The clip shows one 256 UI-unit cell.
+-- Use the legacy 8x8 path for melee and for UI contexts still using the old XML.
 local impacts = {}
 local function UpdateImpacts(dt)
     for i,fx in pairs(impacts) do
@@ -37,7 +38,17 @@ local function UpdateImpacts(dt)
         elseif frame ~= fx.frame then
             if frame >= 16 and (fx.frame or -1) < 16 then print("HSA FX frame "..frame) end
             fx.frame = frame
-            fx.image:SetTextureOffsetVal((frame % 8)*256, math.floor(frame/8)*256)
+            if fx.hd then
+                local page = math.floor(frame / 20)
+                if fx.page ~= page then
+                    fx.image:SetTexture("HSA_DragonHD_"..page..".dds")
+                    fx.page = page
+                end
+                local cell = frame % 20
+                fx.image:SetOffsetVal(-(cell % 5)*256, -math.floor(cell/5)*256)
+            else
+                fx.image:SetTextureOffsetVal((frame % 8)*256, math.floor(frame/8)*256)
+            end
             fx.image:SetAlpha(math.min(1,(fx.frames-frame)*0.32))
         end
     end
@@ -58,9 +69,17 @@ local function ShowMoliangImpact(x, y, ranged)
     local image = Controls["Burst"..slot]
     local wx,wy,wz = UI.GridToWorld(x,y)
     anchor:SetWorldPositionVal(wx,wy,(wz or 0)+10)
-    image:SetTexture(ranged and "HSA_Dragon111.dds" or "HSA_Verdict111.dds")
-    image:SetOffsetVal(0,ranged and -62 or 0)
-    impacts[slot] = {anchor=anchor,image=image,x=x,y=y,age=0,frames=ranged and 60 or 36,duration=ranged and 1.70 or 1.20}
+    local clip = Controls["DragonClip"..slot]
+    local hd = clip ~= nil and not not ranged
+    if clip then clip:SetHide(not hd) end
+    image:SetHide(hd)
+    if hd then
+        image = Controls["Dragon"..slot]
+    else
+        image:SetTexture(ranged and "HSA_Dragon111.dds" or "HSA_Verdict111.dds")
+        image:SetOffsetVal(0,ranged and -62 or 0)
+    end
+    impacts[slot] = {anchor=anchor,image=image,hd=hd,x=x,y=y,age=0,frames=ranged and 60 or 36,duration=ranged and 1.70 or 1.20}
     ContextPtr:SetHide(false)
     anchor:SetHide(false)
     ContextPtr:SetUpdate(UpdateImpacts)
@@ -125,7 +144,7 @@ end
 AddEvent("GameCoreEventPlaybackComplete", DrainImpacts)
 AddEvent("GameCoreEventPublishComplete", DrainImpacts)
 AddEvent("CombatVisBegin", DrainImpacts)
-print("HSA FX 125 ready, gameplay relay="..tostring(ExposedMembers and ExposedMembers.HSA_MoliangImpacts ~= nil))
+print("HSA FX 138 ready, gameplay relay="..tostring(ExposedMembers and ExposedMembers.HSA_MoliangImpacts ~= nil))
 
 
 AddEvent("Combat", function(result)

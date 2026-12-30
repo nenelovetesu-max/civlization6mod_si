@@ -1,6 +1,26 @@
 <Context Name="Hongshan_MoliangPanel">
-    <WorldAnchor ID="Impact1" Hidden="1"><Image ID="Burst1" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
-    <WorldAnchor ID="Impact2" Hidden="1"><Image ID="Burst2" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
-    <WorldAnchor ID="Impact3" Hidden="1"><Image ID="Burst3" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
-    <WorldAnchor ID="Impact4" Hidden="1"><Image ID="Burst4" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" /></WorldAnchor>
+    <WorldAnchor ID="Impact1" Hidden="1">
+        <Image ID="Burst1" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" />
+        <ScrollPanel ID="DragonClip1" Anchor="C,C" Offset="0,-62" Size="256,256" FullClip="1" Disabled="1" ConsumeMouse="0" Hidden="1">
+            <Image ID="Dragon1" Anchor="L,T" Size="1280,1024" Texture="HSA_DragonHD_0.dds" StretchMode="Fill" ConsumeMouse="0" />
+        </ScrollPanel>
+    </WorldAnchor>
+    <WorldAnchor ID="Impact2" Hidden="1">
+        <Image ID="Burst2" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" />
+        <ScrollPanel ID="DragonClip2" Anchor="C,C" Offset="0,-62" Size="256,256" FullClip="1" Disabled="1" ConsumeMouse="0" Hidden="1">
+            <Image ID="Dragon2" Anchor="L,T" Size="1280,1024" Texture="HSA_DragonHD_0.dds" StretchMode="Fill" ConsumeMouse="0" />
+        </ScrollPanel>
+    </WorldAnchor>
+    <WorldAnchor ID="Impact3" Hidden="1">
+        <Image ID="Burst3" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" />
+        <ScrollPanel ID="DragonClip3" Anchor="C,C" Offset="0,-62" Size="256,256" FullClip="1" Disabled="1" ConsumeMouse="0" Hidden="1">
+            <Image ID="Dragon3" Anchor="L,T" Size="1280,1024" Texture="HSA_DragonHD_0.dds" StretchMode="Fill" ConsumeMouse="0" />
+        </ScrollPanel>
+    </WorldAnchor>
+    <WorldAnchor ID="Impact4" Hidden="1">
+        <Image ID="Burst4" Anchor="C,C" Size="256,256" Texture="HSA_Dragon111.dds" TextureOffset="0,0" ConsumeMouse="0" />
+        <ScrollPanel ID="DragonClip4" Anchor="C,C" Offset="0,-62" Size="256,256" FullClip="1" Disabled="1" ConsumeMouse="0" Hidden="1">
+            <Image ID="Dragon4" Anchor="L,T" Size="1280,1024" Texture="HSA_DragonHD_0.dds" StretchMode="Fill" ConsumeMouse="0" />
+        </ScrollPanel>
+    </WorldAnchor>
 </Context>
