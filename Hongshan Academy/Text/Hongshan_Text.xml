@@ -17,7 +17,7 @@
 		<Replace Tag="LOC_TRAIT_LEADER_HONGSHAN_SI_NAME" Language="zh_Hans_CN"><Text>山河为墨</Text></Replace>
 		<Replace Tag="LOC_TRAIT_LEADER_HONGSHAN_SI_DESCRIPTION" Language="zh_Hans_CN"><Text>领土内的奇观提供双倍产出和效果，并提供1点相邻区域加成。受奇观效果影响的地块收益可被保留。[NEWLINE][NEWLINE]建造世界奇观所需 [ICON_Production] 生产力-20%，若为文明首座奇观则额外-50%。奇观完工后额外提供1点全产出，1项免费科技和市政。</Text></Replace>
 		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_NAME" Language="zh_Hans_CN"><Text>壤流不息</Text></Replace>
-		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION" Language="zh_Hans_CN"><Text>所有城市的产出+20%。城市每拥有一种 [ICON_District] 区域或奇观，上述效果额外+2%。[NEWLINE][NEWLINE]区域及其建筑提供的 [ICON_GreatPerson] 伟人点数+100%。奇观完工后提供1项 [ICON_TechBoosted] 尤里卡和 [ICON_CivicBoosted] 鼓舞。</Text></Replace>
+		<Replace Tag="LOC_TRAIT_CIVILIZATION_HONGSHAN_ACADEMY_DESCRIPTION" Language="zh_Hans_CN"><Text>文明所有城市产出+20%。市内每有1种 [ICON_District] 区域或奇观，该城市的产出额外+2%。[NEWLINE][NEWLINE]区域及其建筑提供的 [ICON_GreatPerson] 伟人点数+100%。奇观完工后提供1项 [ICON_TechBoosted] 尤里卡和 [ICON_CivicBoosted] 鼓舞。</Text></Replace>
 		<Replace Tag="LOC_UNIT_HONGSHAN_MOLIANG_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
 		<Replace Tag="LOC_UNIT_HONGSHAN_MOLIANG_DESCRIPTION" Language="zh_Hans_CN"><Text>祀的特色近战单位。研究「砌砖」科技后可训练。[ICON_Movement] 移动力更高且移动时无视地形。获得的经验增加，[ICON_Promotion] 升级不会结束回合且初始可升级一次。每发现一处自然奇观，[ICON_Capital] 首都获得一只免费墨魉。[NEWLINE][NEWLINE]可以对附近的在建世界奇观消耗 [ICON_Charges] 建造次数加速建设，每次推进奇观原始造价的5%。也可以隐退，每次推进10%，每溢出1次返还奇观原始造价1%的 [ICON_Production] 生产力，并使随机一项产出永久+1。[NEWLINE]在已完工的世界奇观上隐退，每次使随机一项产出永久+0.5。</Text></Replace>
 		<Replace Tag="LOC_PROMOTION_CLASS_HSA_MOLIANG_NAME" Language="zh_Hans_CN"><Text>墨魉</Text></Replace>
