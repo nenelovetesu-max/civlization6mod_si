@@ -22,7 +22,7 @@
 --                modifiers attached once per player; +3 era score the first
 --                time each natural wonder joins our territory. Wonder era score is not
 --                doubled (v0.6.29). (The wonder's own effects are doubled by
---                Hongshan_Leader_WonderTwice_*.sql; wonders cost 20% less through a
+--                Hongshan_Leader_WonderTwice_*.sql; wonders cost 25% less (95% for the first) through a
 --                one-time construction credit.)
 --   3. 墨魉      the starting Warrior becomes a 墨魉; starting promotion; build
 --                charges: 1 of its own (+2 while we own the Pyramids), then 研墨 3, 起笔 3,
@@ -1820,13 +1820,13 @@ function ApplyWonderDiscount(city)
 
     local key = WonderDiscountKey(row)
     local paid = city:GetProperty(key)
-    -- The extra 50% belongs to the first wonder that receives a discount, in whichever city it
+    -- The extra 70% belongs to the first wonder that receives a discount, in whichever city it
     -- is built (v0.6.22 saves hold "<city>:<wonder>").
     local project = row.BuildingType
     local firstKey = "HSA_FIRST_WONDER_PROJECT"
     local reserved = player:GetProperty(firstKey)
     local reservedWonder = ReservedFirstWonder(player)
-    -- the reserved first wonder was finished by someone else: the extra 50% moves on
+    -- the reserved first wonder was finished by someone else: the extra 70% moves on
     if reservedWonder ~= nil and reservedWonder ~= project and not FirstWonderDone(player)
         and WonderBuiltByOther(owner, reservedWonder) then
         ReleaseFirstWonder(player, reservedWonder)
@@ -1834,7 +1834,8 @@ function ApplyWonderDiscount(city)
         reserved = nil
     end
     local first = not FirstWonderDone(player) and (reservedWonder == nil or reservedWonder == project)
-    local discount = math.min(base - 1, math.floor(base * (first and 0.70 or 0.20) + 0.5))
+    local percent = 25 + (first and 70 or 0)
+    local discount = math.min(base - 1, math.floor(base * percent / 100 + 0.5))
     if paid ~= nil and paid >= discount then return end
 
     if first then player:SetProperty(firstKey, project) end
@@ -3794,7 +3795,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix110 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix111 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3802,4 +3803,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix110" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix111" end
