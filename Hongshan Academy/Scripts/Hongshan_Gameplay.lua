@@ -2774,11 +2774,11 @@ end
 
 -- Session-only relay. Events.Combat belongs to gameplay and can be absent in UI.
 -- Keep the last 32 impacts, including repeated attacks on the same plot.
-local function QueueMoliangImpact(x, y, ranged)
+local function QueueMoliangImpact(x, y, ranged, owner)
     local q = ExposedMembers and ExposedMembers.HSA_MoliangImpacts
     if not q or type(x) ~= "number" or type(y) ~= "number" then return end
     local seq = q.serial + 1
-    q[(seq-1)%32+1] = {x=x, y=y, ranged=ranged == true}
+    q[(seq-1)%32+1] = {x=x, y=y, ranged=ranged == true, owner=owner}
     q.serial = seq
     Log("Moliang FX queued " .. seq .. (ranged and " combo" or " execution"))
 end
@@ -2810,10 +2810,10 @@ do
 			if kind == nil and unit then
 				ranged = Map.GetPlotDistance(unit:GetX(),unit:GetY(),pos.x,pos.y) > 1
 			end
-			QueueMoliangImpact(pos.x, pos.y, ranged)
+			QueueMoliangImpact(pos.x, pos.y, ranged, from.player)
 		elseif isUnit then
 			local _, victim = FindUnit(to.player,to.id)
-			if victim then QueueMoliangImpact(victim:GetX(),victim:GetY(),ranged) end
+			if victim then QueueMoliangImpact(victim:GetX(),victim:GetY(),ranged,from.player) end
 		end
 		local qibi = isUnit and (HasPromo(unit, "QIBI") or (snapshot and snapshot.promos.QIBI))
 		local dianjing = HasPromo(unit, "DIANJING") or (snapshot and snapshot.promos.DIANJING)
@@ -3235,7 +3235,7 @@ AddHandler(GameEvents, "HSA_MoliangAirStrike", function(playerID, params)
 	RecordMoliangAttack(unit)
 	SetProp(unit, "HSA_AIR_IMPACT", plot:GetIndex())
 	unit:SetProperty("HSA_AIR_STRIKE_REV", revision + 1)
-	QueueMoliangImpact(plot:GetX(), plot:GetY(), true)
+	QueueMoliangImpact(plot:GetX(), plot:GetY(), true, playerID)
 	if MoliangUnitDamage(target, baseDamage + floor) and extra > 0 then MoliangUnitDamage(target, extra) end
 	if dianjing then
 		unit:SetProperty("HSA_PRACTICE_XP", NumericProperty(unit, "HSA_PRACTICE_XP") + 1)
@@ -3795,7 +3795,7 @@ for _, v in pairs(PROMO) do
 end
 -- Hongshan_Unit_GeneralAura.sql counts the Great General requirement sets it opened to 墨魉
 local ggAuraSets = ModParameter("HSA_GG_AURA_SETS", 0)
-Log("loaded v0.6.32-fix114 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
+Log("loaded v0.6.32-fix117 (wonders " .. #WONDERS .. ", promotions " .. nPromos .. "/7"
 	.. ", unit " .. tostring(UNIT_MOLIANG) .. ", district " .. tostring(DISTRICT_YYZ)
 	.. ", project " .. tostring(PROJECT_FW) .. ", Great General aura sets " .. tostring(ggAuraSets) .. ")")
 if ggAuraSets == 0 then
@@ -3803,4 +3803,4 @@ if ggAuraSets == 0 then
 end
 -- HSA SelfTest looks for this once the loading screen closes: if it is missing, this file failed
 -- to load or stopped before its end (2026-12-03).
-if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix114" end
+if ExposedMembers then ExposedMembers.HSA_GAMEPLAY_LOADED = "v0.6.32-fix117" end
